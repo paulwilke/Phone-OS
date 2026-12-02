@@ -572,7 +572,7 @@ void test_a_present_position_wins_over_the_last_known_one() {
 // enforces for these keys).
 void test_shipped_languages_build_complete_messages_that_fit_one_sms() {
   i18n::Translator t;
-  for (const char* file : {"en.toml", "de.toml", "fr.toml"}) {
+  for (const char* file : {"en.toml", "de.toml", "fr.toml", "cs.toml", "sk.toml"}) {
     i18n::Catalog c;
     const std::string text = readFile(file);
     TEST_ASSERT_TRUE_MESSAGE(!text.empty() && c.parse(text.data(), text.size()), file);
@@ -585,7 +585,7 @@ void test_shipped_languages_build_complete_messages_that_fit_one_sms() {
   fix.hdop = 2000.0f;   // 9999 m, the widest accuracy
   const std::string longName(23, 'W');
 
-  for (const char* language : {"en", "de", "fr"}) {
+  for (const char* language : {"en", "de", "fr", "cs", "sk"}) {
     const SosPing::Wording w = wordingOf(t, language);
     TEST_ASSERT_TRUE_MESSAGE(w.complete(), language);
     for (SosPing::Kind kind : {SosPing::Kind::Emergency, SosPing::Kind::Pickup, SosPing::Kind::Query}) {

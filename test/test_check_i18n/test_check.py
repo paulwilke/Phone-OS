@@ -94,7 +94,7 @@ def main():
     # 2. a word of the page in the device set: a new key, in the device files, that only web code mentions
     tree = Tree()
     try:
-        for c in ("en", "de", "fr"):
+        for c in ("en", "de", "fr", "cs", "sk"):
             tree.write(f"lang/{c}.toml", tree.read(f"lang/{c}.toml").rstrip("\n") + '\nprobe.page = "Probe"\n')
         tree.write("src/web/WebApi.cpp", tree.read("src/web/WebApi.cpp") + '\n// ' + lit("probe", "page") + '\n')
         code, out = tree.run()
@@ -112,7 +112,7 @@ def main():
     # 3. a word of the device in the web set: a new key, in the web files, that only device code mentions
     tree = Tree()
     try:
-        for c in ("en", "de", "fr"):
+        for c in ("en", "de", "fr", "cs", "sk"):
             tree.write(f"lang/web/{c}.toml", tree.read(f"lang/web/{c}.toml").rstrip("\n") + '\nweb.probe = "Probe"\n')
         tree.write("src/app/AppCore.cpp", tree.read("src/app/AppCore.cpp") + '\n// ' + lit("web", "probe") + '\n')
         code, out = tree.run("--usage")

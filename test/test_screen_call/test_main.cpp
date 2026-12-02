@@ -255,7 +255,7 @@ void test_every_reason_is_told_in_the_language_of_the_moment() {
       {"modem restarted", "call.reason-modem-restarted", [](Page& p) { p.rig.modem.restartDuringCall(); }},
       {"not connected", "call.reason-not-connected", [](Page& p) { p.rig.modem.failDial("rejected"); }}};
   for (const Case& c : cases) {
-    for (const char* language : {"en", "de", "fr"}) {
+    for (const char* language : {"en", "de", "fr", "cs", "sk"}) {
       Page page;
       page.rig.language(language);
       page.dial();
@@ -312,7 +312,9 @@ void test_with_no_call_the_page_says_so_and_back_goes_back() {
 void test_the_buttons_work_by_touch_and_have_their_words_in_every_language() {
   const struct { const char* code; const char* hangUp; const char* reject; const char* answer; const char* quieter; const char* louder; } words[] = {
       {"en", "Hang up", "Reject", "Answer", "Quieter", "Louder"}, {"de", "Auflegen", "Ablehnen", "Annehmen", "Leiser", "Lauter"},
-      {"fr", "Raccrocher", "Refuser", "R\xC3\xA9" "pondre", "Moins fort", "Plus fort"}};
+      {"fr", "Raccrocher", "Refuser", "R\xC3\xA9" "pondre", "Moins fort", "Plus fort"},
+      {"cs", "Zav\xC4\x9Bsit", "Odm\xC3\xADtnout", "P\xC5\x99ijmout", "Ti\xC5\xA1""eji", "Hlasit\xC4\x9Bji"},
+      {"sk", "Zavesi\xC5\xA5", "Odmietnu\xC5\xA5", "Prija\xC5\xA5", "Tich\xC5\xA1ie", "Hlasnej\xC5\xA1""ie"}};
   for (const auto& w : words) {
     Page ringing;
     ringing.rig.language(w.code);

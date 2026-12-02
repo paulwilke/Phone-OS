@@ -21,11 +21,20 @@ enum class PluralRule : uint8_t {
   OneOther,
   // Form 0 for 0 and 1, form 1 otherwise. French, Portuguese.
   ZeroOneOther,
+  // Form 0 for exactly 1, form 1 for 2 to 4, form 2 otherwise (0 and 5 and more).
+  // Czech, Slovak.
+  OneFewOther,
 };
 
 // Number of forms a message needs under the rule.
 inline size_t pluralFormCount(PluralRule rule) {
-  return rule == PluralRule::Single ? 1 : 2;
+  switch (rule) {
+    case PluralRule::Single: return 1;
+    case PluralRule::OneOther:
+    case PluralRule::ZeroOneOther: return 2;
+    case PluralRule::OneFewOther: return 3;
+  }
+  return 1;
 }
 
 // Index of the form to use for `n`.
@@ -34,6 +43,7 @@ inline size_t pluralIndex(PluralRule rule, uint32_t n) {
     case PluralRule::Single: return 0;
     case PluralRule::OneOther: return n == 1 ? 0 : 1;
     case PluralRule::ZeroOneOther: return n <= 1 ? 0 : 1;
+    case PluralRule::OneFewOther: return n == 1 ? 0 : (n >= 2 && n <= 4) ? 1 : 2;
   }
   return 0;
 }
@@ -43,6 +53,7 @@ inline bool parsePluralRule(const char* name, PluralRule* out) {
   if (strcmp(name, "single") == 0) *out = PluralRule::Single;
   else if (strcmp(name, "one-other") == 0) *out = PluralRule::OneOther;
   else if (strcmp(name, "zero-one-other") == 0) *out = PluralRule::ZeroOneOther;
+  else if (strcmp(name, "one-few-other") == 0) *out = PluralRule::OneFewOther;
   else return false;
   return true;
 }

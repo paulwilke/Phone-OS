@@ -257,7 +257,8 @@ void test_a_frame_with_a_notice_in_english_and_german() {
 void test_school_time_and_a_locked_sim_are_named_on_the_bar_in_every_language() {
   const struct { const char* code; const char* school; const char* locked; } words[] = {
       {"en", "School time", "SIM locked"}, {"de", "Schulzeit", "SIM gesperrt"},
-      {"fr", "En classe", "SIM verrouill\xC3\xA9" "e"}};
+      {"fr", "En classe", "SIM verrouill\xC3\xA9" "e"},
+      {"cs", "\xC5\xA0" "kola", "SIM zam\xC4\x8D" "en\xC3\xA1"}, {"sk", "\xC5\xA0" "kola", "SIM zamknut\xC3\xA1"}};
   for (const auto& w : words) {
     DeviceRig rig(ProfileBuilder().schoolTime("tue", "14:00", "15:00").build());
     rig.language(w.code);
@@ -316,7 +317,7 @@ void test_a_number_is_never_shortened_in_a_notice() {
   Translator t = languages::loaded();
   const phone::ContactBook contacts = ProfileBuilder().build().contacts;
   const Notice n{NoticeKind::QueryRefused, kStranger, -1};
-  for (const char* language : {"en", "de", "fr"}) {
+  for (const char* language : {"en", "de", "fr", "cs", "sk"}) {
     t.select(language);
     // Narrow enough that a name would be shortened, wide enough that "..." would have room.
     const std::string line = wording::notice(n, contacts, t, 150);
