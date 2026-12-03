@@ -136,7 +136,7 @@
               "required": false,
               "secret": false,
               "apply": "restart",
-              "default": "en",
+              "default": "",
               "min_val": 0,
               "max_val": 10,
               "enums": "",

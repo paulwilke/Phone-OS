@@ -65,7 +65,7 @@ status page words them from the catalogs in PR 3.
 | `WrongType` | file, key-path, expected | A value of the wrong TOML type. |
 | `OutOfRange` | file, key-path | An integer or string length outside the allowed range. |
 | `BadEnum` | file, key-path, value | A string not in the allowed set. |
-| `BadCatalogCode` | file, key-path, code | The interface or SMS language is a code no catalog has (`ConfigLoader::checkLanguages`, called by the host once shipped and user catalogs are together; the interface then stays in English). |
+| `BadCatalogCode` | file, key-path, code | The interface language or a set SMS language (empty is allowed: the interface language is used) is a code no catalog has (`ConfigLoader::checkLanguages`, called by the host once shipped and user catalogs are together; the interface then stays in English). |
 | `ContactNoNumber` | entry-index | A `[[contact]]` entry without a `number` field. Skipped. |
 | `UnknownRole` | role | A contact role other than `parent` or `family`. Treated as `family`. |
 | `BadQuietHours` | result-name | A `[[quiet_hours]]` entry refused by `QuietHours::add`. |

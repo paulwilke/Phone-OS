@@ -85,7 +85,7 @@ inline constexpr KeyDef kKeys[] = {
      "config.interface.language.label", "config.interface.language.help", "interfaceLanguage", "basics"},
     // settings / [sms]
     {"settings", "sms", "language", KeyType::CatalogCode, false, false, Apply::Restart,
-     "en", 0, 10, "",
+     "", 0, 10, "",
      "config.sms.language.label", "config.sms.language.help", "smsLanguage", "basics"},
     {"settings", "sms", "extra_trigger_words", KeyType::StringList, false, false, Apply::Restart,
      "", 0, 0, "",

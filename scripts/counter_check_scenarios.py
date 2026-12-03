@@ -29,7 +29,7 @@ MUTATIONS = [
     ('network-drop', [('src/app/Messaging.cpp', 'void Messaging::flushQueue() {\n  if (outbox_.empty()) return;', 'void Messaging::flushQueue() {\n  return;')], 'the queue is never sent when the network is back'),
     ('contacts-only', [('src/app/Messaging.cpp', 'if (!profile_.mayReceiveFrom(sms.phone)) {', 'if (false) {')], 'a stranger\'s text is stored like any other'),
     ('contacts-only-calls', [('src/app/Calls.cpp', 'if (!profile_.mayReceiveFrom(ev.phone)) {\n    if (!rejectedUnknown_) {', 'if (false) {\n    if (!rejectedUnknown_) {')], 'a stranger\'s call rings like any other'),
-    ('language-during-emergency', [('src/app/Emergency.cpp', 'const std::string& language = profile_.smsLanguage;', 'const std::string language = translator_.language();')], "the SOS text follows the child's screen language"),
+    ('language-during-emergency', [('src/app/Emergency.cpp', 'const std::string& language = profile_.smsLanguageInEffect();', 'const std::string language = translator_.language();')], "the SOS text follows the child's screen language"),
     ('missed-call', [('src/ui/screens/MessageListScreen.cpp', 'if (words != worded_) {', 'if (false) {')], 'an open entry keeps the words of the language it was opened in'),
     ('user-catalog', [('src/boot/Runtime.cpp', '  config::ConfigLoader::loadUserCatalogs(capabilities.store, translator, diagnostics);', '')], 'the catalogs on the card are not read'),
     ('bad-catalog', [('src/config/ConfigLoader.cpp', 'if (!add(text, &errors)) {', 'if (!add(text, &errors) && false) {')], 'a user catalog that fails is no longer reported'),

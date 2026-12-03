@@ -89,7 +89,7 @@ Chaque clé est listée dans [configuration-reference.md](../configuration-refer
 
 ## Langues et comment en ajouter une
 
-L'anglais, l'allemand et le français sont dans l'appareil. La langue de l'enfant se choisit sur la page **Langue** ou avec `[interface] language` ; la langue des textos aux parents est `[sms] language` ; la page des parents a son propre sélecteur. Une langue qui n'est pas dans l'appareil s'ajoute sans programme informatique : copier `lang/en.toml` sur la carte sous `/lang/xx.toml`, changer `[meta]` (le code, les noms), traduire les mots et garder les `{espaces réservés}` ; un fichier peut faire au plus 32 768 octets. Les mots de la page des parents vont de la même façon dans `/lang/web/xx.toml`. Puis fixer `[interface] language = "xx"` et redémarrer. Comment essayer un catalogue sans l'appareil est dans [translating.md](../translating.md) (en anglais).
+L'anglais, l'allemand et le français sont dans l'appareil. La langue de l'enfant se choisit sur la page **Langue** ou avec `[interface] language` ; la langue des textos aux parents est `[sms] language`, et tant qu'elle n'est pas fixée, les textos partent dans la langue de l'enfant ; la page des parents a son propre sélecteur. Une langue qui n'est pas dans l'appareil s'ajoute sans programme informatique : copier `lang/en.toml` sur la carte sous `/lang/xx.toml`, changer `[meta]` (le code, les noms), traduire les mots et garder les `{espaces réservés}` ; un fichier peut faire au plus 32 768 octets. Les mots de la page des parents vont de la même façon dans `/lang/web/xx.toml`. Puis fixer `[interface] language = "xx"` et redémarrer. Comment essayer un catalogue sans l'appareil est dans [translating.md](../translating.md) (en anglais).
 
 ## Batterie et charge
 

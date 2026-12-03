@@ -1128,6 +1128,18 @@ const overlayWords = (pg) => pg.dataT.filter((e) => e.attrs['data-t'].startsWith
     'a device that does not name the offset it answered from is asked once and the end stays shown');
 }
 
+// ---------- the SMS language may stay empty ----------
+console.log('\nTest: a language select whose default is empty offers "same as the interface" first');
+{
+  const page = readFileSync(htmlPath, 'utf8');
+  assert(page.includes("var sameAsInterface = key['default'] === '';") && page.includes("t('config.sms.language.same.label')"),
+    'the form adds an empty first option for a catalog code whose default is empty');
+  assert(/"name":"language","type":"catalog_code"[^}]*"default":"","[^}]*"field":"smsLanguage"/.test(page), 'the SMS language defaults to empty in the schema');
+  for (const l of ['en', 'de', 'fr']) {
+    assert(/config\.sms\.language\.same\.label\s*= "[^"]+"/.test(readFileSync(resolve(ROOT, 'lang', 'web', l + '.toml'), 'utf8')), l + ' has the words for it');
+  }
+}
+
 // ---------- summary ----------
 console.log(`\n${pass + fail} checks: ${pass} passed, ${fail} failed.`);
 if (fail > 0) process.exit(1);

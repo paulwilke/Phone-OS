@@ -38,7 +38,8 @@ config.interface.language.help = "Language code of the interface (e.g. en, de, f
 
 config.sms.label = "SMS"
 config.sms.language.label = "SMS language"
-config.sms.language.help = "Language for SMS messages the device sends (e.g. en, de, fr)."
+config.sms.language.help = "Language of the SMS the device sends. Empty: the language of the interface."
+config.sms.language.same.label = "Same as the interface language"
 config.sms.extra_trigger_words.label = "Extra trigger words"
 config.sms.extra_trigger_words.help = "Additional words that trigger a remote location query, besides the built-in trigger words of all installed languages. Separate several with commas."
 

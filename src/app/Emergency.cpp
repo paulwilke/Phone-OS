@@ -22,7 +22,7 @@ static std::string raw(i18n::Translator& translator, const std::string& language
 }
 
 SosPing::Wording Emergency::wording() {
-  const std::string& language = profile_.smsLanguage;
+  const std::string& language = profile_.smsLanguageInEffect();
   SosPing::Wording w;
   w.emergency = raw(translator_, language, "sms.sos.emergency");
   w.emergencyAnonymous = raw(translator_, language, "sms.sos.emergency-anonymous");

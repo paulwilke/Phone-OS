@@ -89,7 +89,7 @@ Every key is listed in [configuration-reference.md](configuration-reference.md).
 
 ## Languages and how to add one
 
-English, German and French are in the device. The child's language is chosen on the page **Language** or with `[interface] language`; the language of the texts to the parents is `[sms] language`; the parents' page has its own selector. A language that is not in the device can be added without a computer program: copy `lang/en.toml` to the card as `/lang/xx.toml`, change `[meta]` (the code, the names), translate the words and keep the `{placeholders}`; a file may be at most 32,768 bytes. The words of the parents' page go to `/lang/web/xx.toml` in the same way. Then set `[interface] language = "xx"` and restart. How to try a catalog without the device is in [translating.md](translating.md).
+English, German and French are in the device. The child's language is chosen on the page **Language** or with `[interface] language`; the language of the texts to the parents is `[sms] language`, and while it is not set the texts go out in the child's language; the parents' page has its own selector. A language that is not in the device can be added without a computer program: copy `lang/en.toml` to the card as `/lang/xx.toml`, change `[meta]` (the code, the names), translate the words and keep the `{placeholders}`; a file may be at most 32,768 bytes. The words of the parents' page go to `/lang/web/xx.toml` in the same way. Then set `[interface] language = "xx"` and restart. How to try a catalog without the device is in [translating.md](translating.md).
 
 ## Battery and charging
 

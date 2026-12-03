@@ -354,6 +354,12 @@ void test_a_ready_made_message_goes_out_in_the_parents_language_not_the_childs()
   TEST_ASSERT_EQUAL_STRING("Ich bin unterwegs", page.rig.modem.sent()[0].body.c_str());
 }
 
+void test_without_an_sms_language_a_ready_made_message_goes_out_in_the_interface_language() {
+  Page page(ProfileBuilder().childName("Alex").freeText(false).interfaceLanguage("de").build());
+  page.key(Key::Select);
+  TEST_ASSERT_EQUAL_STRING("Ich bin unterwegs", page.rig.modem.sent()[0].body.c_str());
+}
+
 void test_a_tap_on_a_ready_made_message_sends_it_and_back_goes_back() {
   Page page(ProfileBuilder().childName("Alex").freeText(false).build());
   const Rect first = shows::where(page.rig.frame, "I am on my way", FontSize::Text, kContent, true).value();
@@ -491,6 +497,7 @@ int main(int, char**) {
   RUN_TEST(test_a_radio_contact_gets_the_message_over_the_radio);
   RUN_TEST(test_without_free_text_it_offers_ready_made_messages_and_a_tap_sends_one);
   RUN_TEST(test_a_ready_made_message_goes_out_in_the_parents_language_not_the_childs);
+  RUN_TEST(test_without_an_sms_language_a_ready_made_message_goes_out_in_the_interface_language);
   RUN_TEST(test_a_tap_on_a_ready_made_message_sends_it_and_back_goes_back);
   RUN_TEST(test_the_ready_made_messages_are_all_plain_sms_text_in_every_shipped_language);
   RUN_TEST(test_typing_160_characters_costs_at_most_one_refresh_a_key_and_few_full_ones);
