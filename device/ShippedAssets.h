@@ -1797,7 +1797,7 @@ recipient.cancel = "Zrušiť"
 recipient.none = "Nie je komu písať"
 
 sms.canned.on-my-way = "Som na ceste"
-sms.canned.arrived = "Prisiel som"
+sms.canned.arrived = "Som na mieste"
 sms.canned.call-me = "Zavolaj mi prosim"
 sms.canned.late = "Meskam"
 sms.canned.ok = "OK"
