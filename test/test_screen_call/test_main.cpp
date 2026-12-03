@@ -314,7 +314,7 @@ void test_the_buttons_work_by_touch_and_have_their_words_in_every_language() {
       {"en", "Hang up", "Reject", "Answer", "Quieter", "Louder"}, {"de", "Auflegen", "Ablehnen", "Annehmen", "Leiser", "Lauter"},
       {"fr", "Raccrocher", "Refuser", "R\xC3\xA9" "pondre", "Moins fort", "Plus fort"},
       {"cs", "Zav\xC4\x9Bsit", "Odm\xC3\xADtnout", "P\xC5\x99ijmout", "Ti\xC5\xA1""eji", "Hlasit\xC4\x9Bji"},
-      {"sk", "Zavesi\xC5\xA5", "Odmietnu\xC5\xA5", "Prija\xC5\xA5", "Tich\xC5\xA1ie", "Hlasnej\xC5\xA1""ie"}};
+      {"sk", "Zlo\xC5\xBEi\xC5\xA5", "Odmietnu\xC5\xA5", "Prija\xC5\xA5", "Tich\xC5\xA1ie", "Hlasnej\xC5\xA1""ie"}};
   for (const auto& w : words) {
     Page ringing;
     ringing.rig.language(w.code);
