@@ -147,7 +147,7 @@ messages.unconfirmed = "nepotvrdené"
 messages.delete-title = "Zmazať túto správu?"
 messages.delete-hint = "X: zmazať správu"
 messages.reply = "Odpovedať"
-messages.call-back = "Zavolať späť"
+messages.call-back = "Zavolať"
 messages.read = "Čítať"
 messages.keep = "Nechať"
 
