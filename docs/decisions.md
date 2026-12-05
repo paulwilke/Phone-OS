@@ -672,3 +672,14 @@ Decision: The second. `[sms] language` defaults to "" and `Profile::smsLanguageI
 Reason: The reader of an SMS is the parent, and the parent nearly always reads the language the device was set up in; a family with two languages sets the SMS language once and keeps it.
 Consequences: The child can change the interface language on the Language page (`AppCore::setInterfaceLanguage` writes it to the profile); with no SMS language set, the SMS then follow the child's choice. Parents who do not want that set `[sms] language` explicitly. Old configuration files without the key now send in the interface language instead of English. Tests: `test_config_loader` (`test_a_settings_file_without_an_sms_language_follows_the_interface_language`, `test_an_empty_sms_language_is_not_reported_as_a_bad_catalog_code`), `test_emergency` (`test_without_an_sms_language_the_sms_follows_the_interface_language`), `test_screen_compose` (`test_without_an_sms_language_a_ready_made_message_goes_out_in_the_interface_language`), `test_web_page`. The number D-69 follows the entries D-59 to D-68 of the open PR 89.
 Verified: host-tested; not verified on the device
+
+## D-70: The ready-made messages stay the fixed texts of the catalogs; parents do not write their own
+Date: 2026-12-05   Status: decided
+Decided by: owner (2026-12-05: "Ich finde die festen Texte reichen, weil die Kinder ja auch selbst tippen können")
+
+Context: The Slovak tester (PR 94, 2026-12-03) proposed that the parents write the six ready-made messages on their page, because a fixed text must suit boys and girls alike ("Prisiel som" / "Prisla som") and because own texts would give the families more freedom.
+Options: Keep the fixed texts of `sms.canned.*`, worded so that they are neutral. Let the parents write a list in `settings.toml`, with the catalog texts as the default (sent as written, in whatever language; limits for number, length and alphabet needed).
+Decision: The first. The texts stay those of the catalogs, shown in the child's language and sent in the SMS language (D-69); where a language marks the gender, the translation chooses a neutral wording (Slovak "Som na mieste").
+Reason: The fixed texts suffice; a child who needs more can type, where the parents allow free text (`[features] free_text`).
+Consequences: No code change. The open point that asked the question (49) is removed. A translator keeps the ready-made messages neutral; this is the rule to tell the reviewers of new languages.
+Verified: nothing to verify (no change)
