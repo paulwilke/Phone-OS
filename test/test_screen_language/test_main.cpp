@@ -35,7 +35,7 @@ void addUserLanguage(i18n::Translator& translator, const std::string& code, cons
 struct Page {
   DeviceRig rig;
   LanguageScreen screen;
-  Page() : rig(ProfileBuilder().childName("Alex").build()), screen(rig.context()) { start(); }
+  explicit Page(Profile profile = ProfileBuilder().childName("Alex").build()) : rig(profile), screen(rig.context()) { start(); }
   void start() {
     rig.poll();
     screen.onEnter();
@@ -116,7 +116,7 @@ void test_choosing_the_language_in_use_changes_nothing() {
 }
 
 void test_the_sms_language_stays_whatever_the_child_chooses() {
-  Page page;
+  Page page(ProfileBuilder().childName("Alex").smsLanguage("en").build());
   page.key(Key::Up);
   page.key(Key::Select);
   TEST_ASSERT_EQUAL_STRING("en", page.rig.core.profile().smsLanguage.c_str());

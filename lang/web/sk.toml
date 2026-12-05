@@ -38,7 +38,8 @@ config.interface.language.help = "Kód jazyka rozhrania (napr. sk, en, de). Nezn
 
 config.sms.label = "SMS"
 config.sms.language.label = "Jazyk SMS"
-config.sms.language.help = "Jazyk správ SMS, ktoré zariadenie posiela (napr. sk, en, de)."
+config.sms.language.help = "Jazyk správ SMS, ktoré zariadenie posiela. Prázdne: jazyk rozhrania."
+config.sms.language.same.label = "Rovnaký ako jazyk rozhrania"
 config.sms.extra_trigger_words.label = "Ďalšie spúšťacie slová"
 config.sms.extra_trigger_words.help = "Ďalšie slová, ktoré spustia dotaz na polohu na diaľku, popri zabudovaných spúšťacích slovách všetkých nainštalovaných jazykov. Viac slov oddeľ čiarkami."
 

@@ -672,3 +672,25 @@ Decision: Everything in one change, chosen by the owner. The rule `one-few-other
 Reason: A language on the device needs its letters and its plural forms; a page in Czech with a device in English would half serve a Czech family. Diacritics in an SMS would switch it to UCS-2 and split the SOS message with a position into several parts.
 Consequences: Five shipped languages; the fonts grow by roughly 4.5 KB of flash with their glyph tables (not measured in the firmware image). Tests: `test_i18n` (`test_the_one_few_other_rule_has_three_forms`, `test_a_catalog_under_one_few_other_needs_three_forms`, the shipped-language loops with cs and sk), `test_sos_ping` (every shipped language's SOS message fits one SMS; the Slovak pickup text was shortened for it), `check_i18n.py`. The words were written by an agent and not read by a native speaker (open point 15); how they fit the screens on the device is open point 48.
 Verified: host-tested (built by hand with g++, `pio test -e native` not run); not compiled for the device; not verified on the device
+
+## D-69: An SMS language that is not set is the language of the interface
+Date: 2026-12-03   Status: decided
+Decided by: owner (2026-12-03: "Ja, eigener PR", after a Slovak tester pointed out that the texts go out in another language than the one chosen); agent (how)
+
+Context: The ready-made messages are shown in the child's language and sent in `[sms] language`, which defaulted to "en" whatever `[interface] language` said. A Slovak child chose "Som na mieste" and the parents got "I have arrived" unless they had also set the SMS language. Most families read the language the child sees.
+Options: Keep "en" and explain it in the guide (every family that is not English has to find the second setting). An unset SMS language means the interface language (one setting for the usual case; an explicit SMS language still wins). Pin the SMS language to the interface language when the configuration is first saved (the value would stop following later changes made by the parents).
+Decision: The second. `[sms] language` defaults to "" and `Profile::smsLanguageInEffect()` is the interface language while it is empty; the SOS texts and the ready-made messages use it. The parents' form offers "Same as the interface language" as the first choice of the field.
+Reason: The reader of an SMS is the parent, and the parent nearly always reads the language the device was set up in; a family with two languages sets the SMS language once and keeps it.
+Consequences: The child can change the interface language on the Language page (`AppCore::setInterfaceLanguage` writes it to the profile); with no SMS language set, the SMS then follow the child's choice. Parents who do not want that set `[sms] language` explicitly. Old configuration files without the key now send in the interface language instead of English. Tests: `test_config_loader` (`test_a_settings_file_without_an_sms_language_follows_the_interface_language`, `test_an_empty_sms_language_is_not_reported_as_a_bad_catalog_code`), `test_emergency` (`test_without_an_sms_language_the_sms_follows_the_interface_language`), `test_screen_compose` (`test_without_an_sms_language_a_ready_made_message_goes_out_in_the_interface_language`), `test_web_page`. The number D-69 follows the entries D-59 to D-68 of the open PR 89.
+Verified: host-tested; not verified on the device
+
+## D-70: The ready-made messages stay the fixed texts of the catalogs; parents do not write their own
+Date: 2026-12-05   Status: decided
+Decided by: owner (2026-12-05: the fixed texts are enough, because the children can also type)
+
+Context: The Slovak tester (PR 94, 2026-12-03) proposed that the parents write the six ready-made messages on their page, because a fixed text must suit boys and girls alike ("Prisiel som" / "Prisla som") and because own texts would give the families more freedom.
+Options: Keep the fixed texts of `sms.canned.*`, worded so that they are neutral. Let the parents write a list in `settings.toml`, with the catalog texts as the default (sent as written, in whatever language; limits for number, length and alphabet needed).
+Decision: The first. The texts stay those of the catalogs, shown in the child's language and sent in the SMS language (D-69); where a language marks the gender, the translation chooses a neutral wording (Slovak "Som na mieste").
+Reason: The fixed texts suffice; a child who needs more can type, where the parents allow free text (`[features] free_text`).
+Consequences: No code change. The open point that asked the question (49) is removed. A translator keeps the ready-made messages neutral; this is the rule to tell the reviewers of new languages.
+Verified: nothing to verify (no change)

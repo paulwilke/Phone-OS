@@ -104,7 +104,7 @@ void ComposeScreen::fillCanned() {
   for (const char* key : kCannedKeys) {
     items.push_back({t().get(key), false});
     // The words that go out are the parents' language, not the screen's.
-    cannedBodies_.push_back(context().translator.getIn(context().app.profile().smsLanguage, key));
+    cannedBodies_.push_back(context().translator.getIn(context().app.profile().smsLanguageInEffect(), key));
   }
   list_.setItems(std::move(items));
 }

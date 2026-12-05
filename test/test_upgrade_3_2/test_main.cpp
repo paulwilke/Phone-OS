@@ -95,7 +95,8 @@ void test_the_settings_of_a_3_2_card_are_read() {
   TEST_ASSERT_FALSE(p.radioAllowed);
   // Keys that 3.2 never had get the defaults of 4.0.
   TEST_ASSERT_EQUAL_STRING("en", p.interfaceLanguage.c_str());
-  TEST_ASSERT_EQUAL_STRING("en", p.smsLanguage.c_str());
+  TEST_ASSERT_EQUAL_STRING("", p.smsLanguage.c_str());            // unset: the SMS follow the interface language
+  TEST_ASSERT_EQUAL_STRING("en", p.smsLanguageInEffect().c_str());
   TEST_ASSERT_EQUAL(1500, p.batteryCapacityMah);
   TEST_ASSERT_TRUE(p.modemApn.empty());
 }

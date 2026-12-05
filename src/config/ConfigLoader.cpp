@@ -652,7 +652,7 @@ bool ConfigLoader::checkLanguages(const Profile& profile, const i18n::Translator
   const bool interfaceOk = installed(profile.interfaceLanguage);
   if (!interfaceOk)
     diagnostics.push_back({Diagnostic::Code::BadCatalogCode, {"settings", "interface.language", profile.interfaceLanguage}});
-  if (!installed(profile.smsLanguage))
+  if (!profile.smsLanguage.empty() && !installed(profile.smsLanguage))
     diagnostics.push_back({Diagnostic::Code::BadCatalogCode, {"settings", "sms.language", profile.smsLanguage}});
   return interfaceOk;
 }

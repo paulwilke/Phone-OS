@@ -38,7 +38,8 @@ config.interface.language.help = "Kód jazyka rozhraní (např. en, de, fr, cs).
 
 config.sms.label = "SMS"
 config.sms.language.label = "Jazyk SMS"
-config.sms.language.help = "Jazyk SMS zpráv, které telefon posílá (např. en, de, fr, cs)."
+config.sms.language.help = "Jazyk SMS zpráv, které telefon posílá. Prázdné: jazyk rozhraní."
+config.sms.language.same.label = "Stejný jako jazyk rozhraní"
 config.sms.extra_trigger_words.label = "Další spouštěcí slova"
 config.sms.extra_trigger_words.help = "Další slova, která spustí dotaz na polohu na dálku, vedle vestavěných spouštěcích slov všech nainstalovaných jazyků. Více slov odděl čárkami."
 

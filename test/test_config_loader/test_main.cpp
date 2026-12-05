@@ -184,7 +184,7 @@ void test_empty_card_gives_defaults_and_missing_file_diagnostics() {
   auto r = loadWith(store);
 
   TEST_ASSERT_TRUE(r.profile.childName.empty());
-  TEST_ASSERT_EQUAL_STRING("en", r.profile.smsLanguage.c_str());
+  TEST_ASSERT_EQUAL_STRING("", r.profile.smsLanguage.c_str());
   TEST_ASSERT_EQUAL_STRING("en", r.profile.interfaceLanguage.c_str());
   TEST_ASSERT_TRUE(r.profile.messageVibration);
   TEST_ASSERT_TRUE(r.profile.callVibration);
@@ -668,6 +668,23 @@ void test_unknown_timezone_is_reported() {
 // File size limit
 // ---------------------------------------------------------------------------
 
+void test_a_settings_file_without_an_sms_language_follows_the_interface_language() {
+  FakeConfigStore store;
+  store.put("/config/settings.toml", "[interface]\nlanguage = \"de\"\n");
+  auto r = loadWith(store);
+  TEST_ASSERT_EQUAL_STRING("", r.profile.smsLanguage.c_str());
+  TEST_ASSERT_EQUAL_STRING("de", r.profile.smsLanguageInEffect().c_str());
+  TEST_ASSERT_FALSE(hasDiag(r.diagnostics, Diagnostic::Code::BadCatalogCode));
+}
+
+void test_an_empty_sms_language_is_not_reported_as_a_bad_catalog_code() {
+  i18n::Translator translator = languages::loaded();
+  Profile profile;
+  std::vector<Diagnostic> diags;
+  TEST_ASSERT_TRUE(ConfigLoader::checkLanguages(profile, translator, diags));
+  TEST_ASSERT_EQUAL(0, static_cast<int>(diags.size()));
+}
+
 void test_oversized_file_is_skipped_with_diagnostic() {
   FakeConfigStore store;
   // Build a file just over the limit
@@ -679,7 +696,7 @@ void test_oversized_file_is_skipped_with_diagnostic() {
   TEST_ASSERT_TRUE(hasDiag(r.diagnostics, Diagnostic::Code::OversizedFile));
   TEST_ASSERT_TRUE(hasDiagArg(r.diagnostics, Diagnostic::Code::OversizedFile, "settings"));
   // Defaults survive
-  TEST_ASSERT_EQUAL_STRING("en", r.profile.smsLanguage.c_str());
+  TEST_ASSERT_EQUAL_STRING("", r.profile.smsLanguage.c_str());
 }
 
 // ---------------------------------------------------------------------------
@@ -1162,6 +1179,8 @@ int main() {
   UNITY_BEGIN();
 
   RUN_TEST(test_empty_card_gives_defaults_and_missing_file_diagnostics);
+  RUN_TEST(test_a_settings_file_without_an_sms_language_follows_the_interface_language);
+  RUN_TEST(test_an_empty_sms_language_is_not_reported_as_a_bad_catalog_code);
   RUN_TEST(test_the_apn_defaults_to_empty_and_is_read_from_the_modem_section);
   RUN_TEST(test_an_apn_with_a_character_that_does_not_belong_in_one_is_refused);
   RUN_TEST(test_an_apn_of_100_characters_passes_and_one_of_101_does_not);

@@ -21,6 +21,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # All catalog keys used by the web page (web.* from lang/web/en.toml).
 # This list is the authoritative reference for check_i18n.py --usage.
+# The first choice of a language select that may stay empty (the SMS language): the interface language is used then.
+SAME_AS_INTERFACE = "config.sms.language.same.label"
+
 WEB_KEYS = [
     "web.title",
     "web.tab.status",
@@ -445,8 +448,16 @@ function buildField(key, value, namePrefix, noHint) {{
     var cur = document.createElement('option'); cur.value = value || '';
     cur.textContent = value || '';
     input.appendChild(cur);
+    // A key whose default is empty may stay unset: the first choice says what an empty value means.
+    var sameAsInterface = key['default'] === '';
     api('GET', '/api/languages').then(function(r) {{ return r.json(); }}).then(function(langs) {{
       input.innerHTML = '';
+      if (sameAsInterface) {{
+        var none = document.createElement('option'); none.value = '';
+        none.textContent = t('{SAME_AS_INTERFACE}');
+        if (!value) none.selected = true;
+        input.appendChild(none);
+      }}
       langs.forEach(function(l) {{
         var opt = document.createElement('option');
         opt.value = l.code; opt.textContent = l.native;

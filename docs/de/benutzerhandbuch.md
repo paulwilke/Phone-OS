@@ -89,7 +89,7 @@ Jeder Schlüssel ist in [configuration-reference.md](../configuration-reference.
 
 ## Sprachen und wie man eine hinzufügt
 
-Englisch, Deutsch und Französisch sind im Gerät. Die Sprache des Kindes wählt man auf der Seite **Sprache** oder mit `[interface] language`; die Sprache der Texte an die Eltern ist `[sms] language`; die Elternseite hat eine eigene Auswahl. Eine Sprache, die nicht im Gerät ist, lässt sich ohne Computerprogramm hinzufügen: `lang/en.toml` als `/lang/xx.toml` auf die Karte kopieren, `[meta]` ändern (den Code, die Namen), die Wörter übersetzen und die `{Platzhalter}` behalten; eine Datei darf höchstens 32.768 Byte haben. Die Wörter der Elternseite kommen genauso nach `/lang/web/xx.toml`. Dann `[interface] language = "xx"` setzen und neu starten. Wie man einen Katalog ohne das Gerät ausprobiert, steht in [translating.md](../translating.md) (englisch).
+Englisch, Deutsch und Französisch sind im Gerät. Die Sprache des Kindes wählt man auf der Seite **Sprache** oder mit `[interface] language`; die Sprache der Texte an die Eltern ist `[sms] language`, und solange sie nicht gesetzt ist, gehen die Texte in der Sprache des Kindes hinaus; die Elternseite hat eine eigene Auswahl. Eine Sprache, die nicht im Gerät ist, lässt sich ohne Computerprogramm hinzufügen: `lang/en.toml` als `/lang/xx.toml` auf die Karte kopieren, `[meta]` ändern (den Code, die Namen), die Wörter übersetzen und die `{Platzhalter}` behalten; eine Datei darf höchstens 32.768 Byte haben. Die Wörter der Elternseite kommen genauso nach `/lang/web/xx.toml`. Dann `[interface] language = "xx"` setzen und neu starten. Wie man einen Katalog ohne das Gerät ausprobiert, steht in [translating.md](../translating.md) (englisch).
 
 ## Akku und Laden
 

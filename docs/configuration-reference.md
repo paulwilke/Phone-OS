@@ -69,13 +69,12 @@ Takes effect on next start.
 
 | Key | Type | Default | Required | Apply |
 |-----|------|---------|----------|-------|
-| `language` | catalog_code | `en` | no | restart |
+| `language` | catalog_code | `—` | no | restart |
 | `extra_trigger_words` | string_list | `—` | no | restart |
 
 #### `language`
 
 Language code of an installed catalog (e.g. `en`, `de`, `fr`).
-Default: `en`.
 Takes effect on next start.
 
 #### `extra_trigger_words`

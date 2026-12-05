@@ -17,7 +17,7 @@ capacity_mah = 1500  # restart
 language = "en"  # restart
 
 [sms]
-language = "en"  # restart
+language = ""  # restart
 extra_trigger_words = []  # restart
 
 [features]

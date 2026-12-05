@@ -30,7 +30,8 @@ void test_defaults_match_the_defaults() {
   TEST_ASSERT_FALSE(p.parentTools);
   TEST_ASSERT_TRUE(p.commandNotice == CommandNotice::History);
   TEST_ASSERT_TRUE(p.logLevel == loglevel::Level::All);
-  TEST_ASSERT_EQUAL_STRING("en", p.smsLanguage.c_str());
+  TEST_ASSERT_EQUAL_STRING("", p.smsLanguage.c_str());   // empty: the SMS follow the interface language
+  TEST_ASSERT_EQUAL_STRING("en", p.smsLanguageInEffect().c_str());
   TEST_ASSERT_EQUAL_STRING(maplink::defaultTemplate(), p.mapTemplate.c_str());
   TEST_ASSERT_EQUAL_STRING("", p.childName.c_str());
   TEST_ASSERT_NULL(p.timeZone);

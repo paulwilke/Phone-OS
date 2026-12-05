@@ -89,6 +89,10 @@ public:
     profile_.smsLanguage = code;
     return *this;
   }
+  ProfileBuilder& interfaceLanguage(const std::string& code) {
+    profile_.interfaceLanguage = code;
+    return *this;
+  }
   ProfileBuilder& modemApn(const std::string& apn) {
     profile_.modemApn = apn;
     return *this;

@@ -574,6 +574,14 @@ void test_the_sms_is_worded_in_the_sms_language() {
   TEST_ASSERT_EQUAL_STRING("fr", r.translator.language().c_str());   // and the screen's language is untouched
 }
 
+void test_without_an_sms_language_the_sms_follows_the_interface_language() {
+  Rig r(ProfileBuilder().childName("Alex").interfaceLanguage("de").build());
+  r.emergency.begin();
+  r.emergency.choose(SosPing::Kind::Emergency);
+  r.run(30);
+  TEST_ASSERT_TRUE(contains(r.lastSent().body, "Alex sendet SOS"));
+}
+
 void test_an_unknown_sms_language_falls_back_to_english() {
   Rig r(ProfileBuilder().childName("Alex").smsLanguage("xx").build());
   r.emergency.begin();
@@ -664,6 +672,7 @@ int main() {
   RUN_TEST(test_a_query_during_an_sos_is_busy);
   RUN_TEST(test_a_query_while_the_choice_is_open_is_answered_and_the_choice_stays);
   RUN_TEST(test_the_sms_is_worded_in_the_sms_language);
+  RUN_TEST(test_without_an_sms_language_the_sms_follows_the_interface_language);
   RUN_TEST(test_an_unknown_sms_language_falls_back_to_english);
   RUN_TEST(test_the_name_and_the_map_template_go_into_the_text);
   RUN_TEST(test_a_changed_name_is_used_at_the_next_press);

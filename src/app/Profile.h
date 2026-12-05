@@ -72,7 +72,7 @@ struct Profile {
   // writes this value into it at start when they differ (docs/hardware/hardware-lessons.md).
   int batteryCapacityMah = 1500;
   std::string interfaceLanguage = "en";                // language code for the device UI; the child may change it in the options
-  std::string smsLanguage = "en";                      // the language of every SMS the device sends
+  std::string smsLanguage;                             // the language of every SMS the device sends; empty = the interface language
   // Further words that trigger the remote query, besides the trigger word of every language of
   // the catalogs.
   std::vector<std::string> extraTriggers;
@@ -83,6 +83,9 @@ struct Profile {
   // --- radio ---
   std::string radioName = "phone-os";  // this device's name in the radio network
   std::string radioPeer;                // default peer to send radio messages to
+
+  // The language the SMS go out in: the SMS language, or the interface language while that is not set.
+  const std::string& smsLanguageInEffect() const { return smsLanguage.empty() ? interfaceLanguage : smsLanguage; }
 
   // May the child call this number? It must be in the contact book (any spelling of the
   // number) or be the target of a call action.

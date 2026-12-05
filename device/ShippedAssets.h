@@ -2073,7 +2073,8 @@ config.interface.language.help = "Kód jazyka rozhraní (např. en, de, fr, cs).
 
 config.sms.label = "SMS"
 config.sms.language.label = "Jazyk SMS"
-config.sms.language.help = "Jazyk SMS zpráv, které telefon posílá (např. en, de, fr, cs)."
+config.sms.language.help = "Jazyk SMS zpráv, které telefon posílá. Prázdné: jazyk rozhraní."
+config.sms.language.same.label = "Stejný jako jazyk rozhraní"
 config.sms.extra_trigger_words.label = "Další spouštěcí slova"
 config.sms.extra_trigger_words.help = "Další slova, která spustí dotaz na polohu na dálku, vedle vestavěných spouštěcích slov všech nainstalovaných jazyků. Více slov odděl čárkami."
 
@@ -2308,7 +2309,8 @@ config.interface.language.help        = "Sprachcode der Oberfläche (z. B. en, d
 
 config.sms.label                      = "SMS"
 config.sms.language.label             = "SMS-Sprache"
-config.sms.language.help              = "Sprache der SMS, die das Gerät sendet (z. B. en, de, fr)."
+config.sms.language.help              = "Sprache der SMS, die das Gerät sendet (z. B. en, de, fr). Leer: die Sprache der Oberfläche."
+config.sms.language.same.label        = "Wie die Sprache der Oberfläche"
 config.sms.extra_trigger_words.label  = "Weitere Auslösewörter"
 config.sms.extra_trigger_words.help   = "Zusätzliche Wörter, die eine Ortsabfrage auslösen, neben den eingebauten Auslösewörtern aller installierten Sprachen. Mehrere durch Kommas trennen."
 
@@ -2545,7 +2547,8 @@ config.interface.language.help = "Language code of the interface (e.g. en, de, f
 
 config.sms.label = "SMS"
 config.sms.language.label = "SMS language"
-config.sms.language.help = "Language for SMS messages the device sends (e.g. en, de, fr)."
+config.sms.language.help = "Language of the SMS the device sends. Empty: the language of the interface."
+config.sms.language.same.label = "Same as the interface language"
 config.sms.extra_trigger_words.label = "Extra trigger words"
 config.sms.extra_trigger_words.help = "Additional words that trigger a remote location query, besides the built-in trigger words of all installed languages. Separate several with commas."
 
@@ -2780,7 +2783,8 @@ config.interface.language.help        = "Code de langue de l'interface (par ex. 
 
 config.sms.label                      = "SMS"
 config.sms.language.label             = "Langue des SMS"
-config.sms.language.help              = "Langue des SMS envoyés par l'appareil (par ex. en, de, fr)."
+config.sms.language.help              = "Langue des SMS envoyés par l'appareil (par ex. en, de, fr). Vide : la langue de l'interface."
+config.sms.language.same.label        = "Comme la langue de l'interface"
 config.sms.extra_trigger_words.label  = "Mots déclencheurs supplémentaires"
 config.sms.extra_trigger_words.help   = "Mots supplémentaires qui déclenchent une demande de position, en plus des mots intégrés de toutes les langues installées. Séparer plusieurs mots par des virgules."
 
@@ -3017,7 +3021,8 @@ config.interface.language.help = "Kód jazyka rozhrania (napr. sk, en, de). Nezn
 
 config.sms.label = "SMS"
 config.sms.language.label = "Jazyk SMS"
-config.sms.language.help = "Jazyk správ SMS, ktoré zariadenie posiela (napr. sk, en, de)."
+config.sms.language.help = "Jazyk správ SMS, ktoré zariadenie posiela. Prázdne: jazyk rozhrania."
+config.sms.language.same.label = "Rovnaký ako jazyk rozhrania"
 config.sms.extra_trigger_words.label = "Ďalšie spúšťacie slová"
 config.sms.extra_trigger_words.help = "Ďalšie slová, ktoré spustia dotaz na polohu na diaľku, popri zabudovaných spúšťacích slovách všetkých nainštalovaných jazykov. Viac slov oddeľ čiarkami."
 
