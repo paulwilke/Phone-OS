@@ -1,0 +1,40 @@
+# allow-non-english: this file holds the words of its language.
+# Slová demo stránky len pre hostiteľa (scripts/make_demo.py). Do zariadenia sa nenahrávajú: tento
+# adresár číta generátor dema a simulátor a kontroluje ho scripts/check_i18n.py.
+
+[meta]
+code   = "sk"
+name   = "Slovak"
+native = "Slovenčina"
+plural = "one-few-other"
+
+[strings]
+demo.title            = "Phone OS: Demo na preklikanie"
+demo.intro            = "Stláčaj tlačidlá pod obrazovkou ako na zariadení."
+demo.language         = "Jazyk"
+demo.key-up           = "Hore"
+demo.key-down         = "Dole"
+demo.key-select       = "Enter"
+demo.key-back         = "Späť"
+demo.key-home         = "Domov"
+demo.key-inbox        = "Správy"
+demo.key-compose      = "Písať"
+demo.start-over       = "Začni znovu"
+demo.state            = "Obrazovka {n} z {total}"
+demo.scenes           = "Obrazovky, ku ktorým tlačidlá nevedú"
+demo.back-to-walk     = "Späť na demo"
+demo.scene-unread           = "Zmeškaný hovor a neprečítané správy"
+demo.scene-incoming-call    = "Prichádzajúci hovor"
+demo.scene-call-connected   = "Počas hovoru"
+demo.scene-call-dialing     = "Vytáčanie"
+demo.scene-call-failed      = "Hovor sa nepodaril"
+demo.scene-no-network       = "Žiadna sieť"
+demo.scene-battery-low      = "Batéria je takmer prázdna"
+demo.scene-locked           = "Uzamknutá obrazovka"
+demo.scene-school-time      = "Školský čas"
+demo.scene-school-phone-refused = "Školský čas: telefón je uzamknutý"
+demo.scene-school-call-refused  = "Školský čas: odmietnutý hovor"
+demo.scene-parent-wifi = "Nástroje pre rodičov: stránka Wi-Fi, vypnuté"
+demo.scene-parent-wifi-on = "Nástroje pre rodičov: prístupový bod je zapnutý"
+demo.scene-parent-status = "Nástroje pre rodičov: stránka stavu"
+demo.scene-parent-number = "Zadávanie čísla mimo kontaktov"

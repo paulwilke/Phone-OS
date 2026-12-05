@@ -18,6 +18,31 @@ range 0020 007E
 # Latin-1 supplement, printable: no-break space to y with diaeresis.
 range 00A0 00FF
 
+# Latin Extended-A: the letters Czech and Slovak need that Latin-1 lacks.
+char 010C   # Č
+char 010D   # č
+char 010E   # Ď
+char 010F   # ď
+char 011A   # Ě
+char 011B   # ě
+char 0139   # Ĺ
+char 013A   # ĺ
+char 013D   # Ľ
+char 013E   # ľ
+char 0147   # Ň
+char 0148   # ň
+char 0154   # Ŕ
+char 0155   # ŕ
+char 0158   # Ř
+char 0159   # ř
+char 0160   # Š
+char 0161   # š
+char 0164   # Ť
+char 0165   # ť
+char 016F   # ů
+char 017D   # Ž
+char 017E   # ž
+
 # œ Œ Ÿ and the euro sign: French needs the first three, prices need the last.
 char 0152   # Œ
 char 0153   # œ

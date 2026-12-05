@@ -26,7 +26,7 @@ std::string readFile(const std::string& name) {
 }
 
 void loadCatalogs(i18n::Translator& translator) {
-  for (const char* file : {"en.toml", "de.toml", "fr.toml"}) {
+  for (const char* file : {"en.toml", "de.toml", "fr.toml", "cs.toml", "sk.toml"}) {
     i18n::Catalog catalog;
     const std::string text = readFile(file);
     TEST_ASSERT_TRUE_MESSAGE(!text.empty() && catalog.parse(text.data(), text.size()), file);

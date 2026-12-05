@@ -662,6 +662,17 @@ Reason: An emergency phone must be reachable again within minutes of coming out 
 Consequences: `src/drivers/A7682EDriver.{h,cpp}` (`Config::searchAgainIntervalMs`, the `Reselect` job reused); [modem-driver.md](modem/modem-driver.md). Test: `test_modem_driver` (`test_a_start_without_a_network_searches_again_every_few_minutes_until_it_registers`, with and without a network chosen by hand; it fails without the search again), and the D-40 test answers the two commands. Without a network the log gets one line every five minutes, twelve an hour. The check on the device is open point 39.
 Verified: host-tested; compiled; not verified on the device
 
+## D-60: Czech and Slovak are shipped languages, with a plural rule of three forms and 23 more letters in the font
+Date: 2026-12-02   Status: decided
+Decided by: owner (2026-12-02: add Czech and Slovak, all four catalogs of each, the code changes in the same PR); agent (how: the rule, the letters, SMS without diacritics)
+
+Context: The owner asked for Czech and Slovak catalogs translated from English. Both languages need three plural forms (1, 2 to 4, 5 and more; "1 zpráva", "3 zprávy", "5 zpráv"), and the device's rules had at most two. The display fonts drew only Latin-1, which lacks č ď ě ľ ĺ ň ŕ ř š ť ů ž; the Adobe Helvetica bitmap sources have the glyphs. The SMS texts must stay in the GSM 7-bit alphabet, which has none of these letters.
+Options: Ship only the parents' page and the project page in Czech and Slovak (no code change, the device stays in three languages). Ship everything in one change (a new rule, the letters in the font at about 5 KB of flash). Two changes, code first, texts after.
+Decision: Everything in one change, chosen by the owner. The rule `one-few-other` (form 0 for 1, form 1 for 2 to 4, form 2 otherwise) in `src/i18n/Plural.h` and `scripts/check_i18n.py`; 23 letters as `char` lines in `assets/fonts/charset.txt`, the fonts regenerated (the capital Ů is left out: its ring is the one glyph that reaches above the fonts' ascent and would have made every line of every screen one pixel taller, and no Czech word starts with ů); the `sms.*` texts of both languages written without diacritics, as Czech and Slovak texts usually are, so that an SMS keeps 160 characters instead of 70.
+Reason: A language on the device needs its letters and its plural forms; a page in Czech with a device in English would half serve a Czech family. Diacritics in an SMS would switch it to UCS-2 and split the SOS message with a position into several parts.
+Consequences: Five shipped languages; the fonts grow by roughly 4.5 KB of flash with their glyph tables (not measured in the firmware image). Tests: `test_i18n` (`test_the_one_few_other_rule_has_three_forms`, `test_a_catalog_under_one_few_other_needs_three_forms`, the shipped-language loops with cs and sk), `test_sos_ping` (every shipped language's SOS message fits one SMS; the Slovak pickup text was shortened for it), `check_i18n.py`. The words were written by an agent and not read by a native speaker (open point 15); how they fit the screens on the device is open point 48.
+Verified: host-tested (built by hand with g++, `pio test -e native` not run); not compiled for the device; not verified on the device
+
 ## D-69: An SMS language that is not set is the language of the interface
 Date: 2026-12-03   Status: decided
 Decided by: owner (2026-12-03: "Ja, eigener PR", after a Slovak tester pointed out that the texts go out in another language than the one chosen); agent (how)

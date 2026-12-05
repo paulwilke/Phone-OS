@@ -332,7 +332,7 @@ void test_the_motion_and_network_checks_open_their_pages() {
 }
 
 void test_the_grid_does_not_jump_when_a_check_reports() {
-  for (const char* language : {"en", "de", "fr", "qps-ploc"}) {
+  for (const char* language : {"en", "de", "fr", "cs", "sk", "qps-ploc"}) {
     Page page;
     page.rig.language(language);
     page.draw();

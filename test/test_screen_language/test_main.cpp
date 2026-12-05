@@ -127,7 +127,7 @@ void test_a_tap_on_a_language_chooses_it() {
   ListView probe;
   probe.setItems({{"a", true}});
   const int header = pageTitleHeight(kContent, page.rig.translator.get("language.title")) + 16 + 4;
-  const Rect row = probe.rowRect({kContent.x, kContent.y + header, kContent.w, kContent.h - header}, 2);   // the third: Francais
+  const Rect row = probe.rowRect({kContent.x, kContent.y + header, kContent.w, kContent.h - header}, 3);   // the fourth (cs, de, en, fr, sk): Francais
   TEST_ASSERT_TRUE(page.screen.handle(Input::touch(row.x + 10, row.y + 5)));
   TEST_ASSERT_EQUAL_STRING("fr", page.rig.translator.language().c_str());
 }

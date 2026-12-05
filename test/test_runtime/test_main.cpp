@@ -614,18 +614,18 @@ void test_the_shipped_languages_draw_the_home_screen_without_cut_off() {
   });
 }
 
-void test_the_three_languages_draw_three_different_pictures() {
-  FrameBuffer pictures[3];
-  const char* codes[3] = {"en", "de", "fr"};
-  for (int i = 0; i < 3; ++i) {
+void test_every_shipped_language_draws_its_own_picture() {
+  constexpr int kLanguages = 5;
+  FrameBuffer pictures[kLanguages];
+  const char* codes[kLanguages] = {"en", "de", "fr", "cs", "sk"};
+  for (int i = 0; i < kLanguages; ++i) {
     World w;
     w.store.put("/config/settings.toml", settings(codes[i]));
     w.boot(pictures[i]);
     w.run(1);
   }
-  TEST_ASSERT_FALSE(pictures[0] == pictures[1]);
-  TEST_ASSERT_FALSE(pictures[0] == pictures[2]);
-  TEST_ASSERT_FALSE(pictures[1] == pictures[2]);
+  for (int i = 0; i < kLanguages; ++i)
+    for (int j = i + 1; j < kLanguages; ++j) TEST_ASSERT_FALSE_MESSAGE(pictures[i] == pictures[j], (std::string(codes[i]) + " and " + codes[j]).c_str());
 }
 
 // ---- the other things the host does ---------------------------------------------------------------------
@@ -787,7 +787,7 @@ int main() {
   RUN_TEST(test_a_change_of_language_at_run_time_changes_the_next_frame_and_nothing_else);
   RUN_TEST(test_an_unknown_language_changes_nothing);
   RUN_TEST(test_the_shipped_languages_draw_the_home_screen_without_cut_off);
-  RUN_TEST(test_the_three_languages_draw_three_different_pictures);
+  RUN_TEST(test_every_shipped_language_draws_its_own_picture);
   RUN_TEST(test_the_web_service_is_the_real_one_and_answers_through_the_tcp_fake);
   RUN_TEST(test_the_server_runs_exactly_while_the_one_controller_says_wifi_is_up);
   RUN_TEST(test_the_page_keeps_an_answer_going_through_a_link_glitch);
