@@ -52,7 +52,7 @@ import charset  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CODEPOINTS = charset.load()[0]
-PLURAL_FORMS = {"single": 1, "one-other": 2, "zero-one-other": 2}
+PLURAL_FORMS = {"single": 1, "one-other": 2, "zero-one-other": 2, "one-few-other": 3}
 # Characters of the GSM 7-bit alphabet (basic table and extension table). A text sent
 # by SMS that contains anything else is sent as UCS-2, which fits 70 characters per
 # part instead of 160 and splits an emergency message into several parts.

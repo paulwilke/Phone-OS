@@ -606,7 +606,7 @@ void test_the_smoke_script_runs_through_the_real_wiring_and_matches_its_pictures
 void test_see_finds_a_word_by_its_catalog_key_in_every_language_and_says_what_is_missing() {
   Sim s;
   s.sim.advance(3000);
-  for (const char* language : {"en", "de", "fr"}) {
+  for (const char* language : {"en", "de", "fr", "cs", "sk"}) {
     TEST_ASSERT_TRUE(s.run(std::string("language ") + language));
     TEST_ASSERT_TRUE_MESSAGE(s.run("see home.phone"), language);
     TEST_ASSERT_TRUE_MESSAGE(s.run("see home.sos"), language);
@@ -641,7 +641,7 @@ void test_check_and_fails_report_what_differs() {
 
 void test_the_words_of_the_demo_page_are_in_the_simulators_languages_but_not_in_the_shipped_files() {
   Sim s;
-  for (const char* code : {"en", "de", "fr"}) {
+  for (const char* code : {"en", "de", "fr", "cs", "sk"}) {
     TEST_ASSERT_TRUE(s.sim.translator().select(code));
     TEST_ASSERT_TRUE_MESSAGE(s.sim.translator().get("demo.title") != "demo.title", code);   // a missing key answers with itself
     TEST_ASSERT_TRUE_MESSAGE(s.sim.translator().get("home.phone") != "home.phone", code);
@@ -743,13 +743,13 @@ void test_a_walk_that_reaches_a_limit_says_it_is_not_complete_and_nothing_else_c
 }
 
 // A walk follows every key and every tap of every state it has fully followed: each of the seven keys has an edge or is
-// noted as pressed without effect, a soft key that is drawn leads somewhere, and the three languages each have a start of
+// noted as pressed without effect, a soft key that is drawn leads somewhere, and the five languages each have a start of
 // their own. (The full graph is checked by scripts/make_demo.py on every build, at every depth.)
 void test_every_key_of_every_followed_state_has_an_edge_or_a_note_and_every_language_its_start() {
   sim::Crawler crawler(crawlOptions(), "sim/demo/world.txt");
-  const sim::Crawl crawl = crawler.run(1, {"en", "de", "fr"});
-  TEST_ASSERT_EQUAL(3u, crawl.starts.size());
-  for (const char* code : {"en", "de", "fr"}) {
+  const sim::Crawl crawl = crawler.run(1, {"en", "de", "fr", "cs", "sk"});
+  TEST_ASSERT_EQUAL(5u, crawl.starts.size());
+  for (const char* code : {"en", "de", "fr", "cs", "sk"}) {
     TEST_ASSERT_TRUE_MESSAGE(crawl.starts.count(code) == 1, code);
     TEST_ASSERT_EQUAL_STRING(code, crawl.nodes[static_cast<size_t>(crawl.starts.at(code))].language.c_str());
   }
@@ -767,7 +767,7 @@ void test_every_key_of_every_followed_state_has_an_edge_or_a_note_and_every_lang
       TEST_ASSERT_FALSE_MESSAGE(drawn && noted && key != "up" && key != "down", (node.screen + ": the soft key " + key + " is drawn and does nothing").c_str());
     }
   }
-  TEST_ASSERT_EQUAL(3u, followed);
+  TEST_ASSERT_EQUAL(5u, followed);
 }
 
 namespace {
@@ -843,14 +843,14 @@ void test_the_key_test_of_the_self_test_page_ends_by_itself_in_the_walk() {
 // The Language screen lists the languages the device has, and from each of them each other one can be chosen with the keys
 // and with a finger. The cursor starts on the language in use, so the same keys pick different rows in different
 // languages: a walk found in English and replayed in German chose German where it meant English.
-void test_the_language_page_lists_the_three_languages_and_each_can_be_chosen_from_each_other_by_key_and_tap() {
+void test_the_language_page_lists_every_shipped_language_and_each_can_be_chosen_from_each_other_by_key_and_tap() {
   sim::Options options = crawlOptions();
   options.pseudoLanguage = false;
   sim::Crawler crawler(options, "sim/demo/world.txt");
   // Home, the options tile, its language row, as in test_a_path_that_changes_a_setting...
   std::vector<std::string> toLanguage(10, "key down");
   for (const char* step : {"key select", "key down", "key down", "key select"}) toLanguage.push_back(step);
-  const std::vector<std::string> codes = {"de", "en", "fr"};   // the order of the page: by code
+  const std::vector<std::string> codes = {"cs", "de", "en", "fr", "sk"};   // the order of the page: by code
   for (size_t here = 0; here < codes.size(); ++here) {
     std::unique_ptr<sim::Simulator> at = crawler.reach(toLanguage, codes[here]);
     TEST_ASSERT_NOT_NULL_MESSAGE(at.get(), crawler.error().c_str());
@@ -858,7 +858,7 @@ void test_the_language_page_lists_the_three_languages_and_each_can_be_chosen_fro
     std::vector<ui::TouchTarget> rows;
     for (const ui::TouchTarget& target : sim::Crawler::targets(*at))
       if (!target.key) rows.push_back(target);
-    TEST_ASSERT_EQUAL_MESSAGE(3u, rows.size(), codes[here].c_str());   // exactly the three, no pseudo-language
+    TEST_ASSERT_EQUAL_MESSAGE(5u, rows.size(), codes[here].c_str());   // exactly the five, no pseudo-language
     for (size_t there = 0; there < codes.size(); ++there) {
       std::vector<std::string> byKey = toLanguage;
       for (size_t i = here; i < there; ++i) byKey.push_back("key down");
@@ -893,7 +893,7 @@ void test_the_pseudo_language_is_a_choice_of_the_simulator_and_not_of_the_demo()
     ++count;
     TEST_ASSERT_TRUE_MESSAGE(info.code != "qps-ploc", info.code.c_str());
   }
-  TEST_ASSERT_EQUAL(3u, count);
+  TEST_ASSERT_EQUAL(5u, count);
 }
 
 // The walk taps what the screens report: from the home screen the SOS tile leads to the SOS page and the Lock soft
@@ -1015,7 +1015,7 @@ void test_the_same_path_leads_to_the_same_screen_in_every_language() {
   sim::Crawler crawler(crawlOptions(), "sim/demo/world.txt");
   const sim::Crawl crawl = crawler.run(1);
   for (const sim::CrawlNode& node : crawl.nodes)
-    for (const char* language : {"de", "fr", "qps-ploc"}) {
+    for (const char* language : {"de", "fr", "cs", "sk", "qps-ploc"}) {
       std::unique_ptr<sim::Simulator> there = crawler.reach(node.path, language);
       TEST_ASSERT_EQUAL_STRING_MESSAGE(node.screen.c_str(), sim::Crawler::screenOf(*there).c_str(), language);
     }
@@ -1124,7 +1124,7 @@ int main() {
   RUN_TEST(test_hang_up_works_in_the_walk);
   RUN_TEST(test_a_ready_made_message_is_sent_in_the_walk_and_leads_to_the_home_screen);
   RUN_TEST(test_the_key_test_of_the_self_test_page_ends_by_itself_in_the_walk);
-  RUN_TEST(test_the_language_page_lists_the_three_languages_and_each_can_be_chosen_from_each_other_by_key_and_tap);
+  RUN_TEST(test_the_language_page_lists_every_shipped_language_and_each_can_be_chosen_from_each_other_by_key_and_tap);
   RUN_TEST(test_the_pseudo_language_is_a_choice_of_the_simulator_and_not_of_the_demo);
   RUN_TEST(test_the_walk_taps_the_targets_of_the_screens_and_the_graph_carries_their_rectangles);
   RUN_TEST(test_every_touch_target_a_screen_reports_is_used_when_its_middle_is_tapped);

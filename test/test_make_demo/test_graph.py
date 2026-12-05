@@ -15,7 +15,7 @@ spec = importlib.util.spec_from_file_location("make_demo", os.path.join(ROOT, "s
 make_demo = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(make_demo)
 
-CODES = ["en", "de", "fr"]
+CODES = ["en", "de", "fr", "cs", "sk"]
 KEYS = make_demo.KEYS
 
 failures = 0
@@ -51,10 +51,9 @@ def good_graph():
     for code in CODES:
         language = ids[(code, "language")]
         others = [c for c in CODES if c != code]
-        edges.append({"from": language, "key": "up", "to": ids[(others[0], "home")]})
-        edges.append({"from": language, "key": "down", "to": ids[(others[1], "home")]})
-        edges.append({"from": language, "tap": {"x": 0, "y": 40, "w": 240, "h": 30}, "to": ids[(others[0], "home")]})
-        edges.append({"from": language, "tap": {"x": 0, "y": 70, "w": 240, "h": 30}, "to": ids[(others[1], "home")]})
+        for i, other in enumerate(others):
+            edges.append({"from": language, "key": ["up", "down", "inbox", "compose"][i], "to": ids[(other, "home")]})
+            edges.append({"from": language, "tap": {"x": 0, "y": 40 + 30 * i, "w": 240, "h": 30}, "to": ids[(other, "home")]})
     # Every key a state does not lead anywhere with was pressed and changed nothing.
     for node in nodes:
         have = {e["key"] for e in edges if e["from"] == node["id"] and "key" in e}

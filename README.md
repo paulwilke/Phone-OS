@@ -9,7 +9,7 @@ the child. The interface is multilingual: English, German and French ship with i
 a language by writing one text file.
 
 **Try it in the browser:** [paulwilke.github.io/Phone-OS](https://paulwilke.github.io/Phone-OS/) shows every
-screen of the device with its keys and its touch screen, in the three languages. The pictures are drawn
+screen of the device with its keys and its touch screen, in the five languages. The pictures are drawn
 by the simulator from this code on every push to `main`, so the page never drifts from the firmware
 ([docs/process/site.md](docs/process/site.md)).
 
@@ -55,7 +55,7 @@ Requires [PlatformIO Core](https://docs.platformio.org/page/core/installation.ht
 pio test -e native                  # the host tests of the C++ code
 pio run -e sim                      # the simulator: the application on fakes, with a console
 .pio/build/sim/program --script sim/scripts/smoke.txt   # a scenario; without --script it is interactive (docs/simulator.md)
-python3 scripts/make_demo.py        # pictures of every page in three languages and a click-through demo in out/demo/ (docs/process/demo.md)
+python3 scripts/make_demo.py        # pictures of every page in five languages and a click-through demo in out/demo/ (docs/process/demo.md)
 python3 scripts/make_site.py        # the web page around that demo, out/site/ (docs/process/site.md)
 pio run -e device                   # the firmware for the T-Deck Pro MAX; compile-only
 pio run -e device -t upload         # flashes the connected device: the owner does this, nobody else
