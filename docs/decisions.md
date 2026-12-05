@@ -675,7 +675,7 @@ Verified: host-tested; not verified on the device
 
 ## D-70: The ready-made messages stay the fixed texts of the catalogs; parents do not write their own
 Date: 2026-12-05   Status: decided
-Decided by: owner (2026-12-05: "Ich finde die festen Texte reichen, weil die Kinder ja auch selbst tippen können")
+Decided by: owner (2026-12-05: the fixed texts are enough, because the children can also type)
 
 Context: The Slovak tester (PR 94, 2026-12-03) proposed that the parents write the six ready-made messages on their page, because a fixed text must suit boys and girls alike ("Prisiel som" / "Prisla som") and because own texts would give the families more freedom.
 Options: Keep the fixed texts of `sms.canned.*`, worded so that they are neutral. Let the parents write a list in `settings.toml`, with the catalog texts as the default (sent as written, in whatever language; limits for number, length and alphabet needed).
