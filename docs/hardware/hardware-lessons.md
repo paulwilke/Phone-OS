@@ -94,7 +94,7 @@ Outgoing calls hung the modem two seconds after dialling when the IMS was not re
 
 **Why it is easy to miss.** A device that starts without its expander still draws its screens and answers keys; only the modem, the receiver, the radio and the motor stay without supply, and one probe at start decides that for the whole run. The flood hides itself: by the time someone reads the log, the lines before it are gone.
 
-**Driver rule.** (D-74) A switch that is retried at every pass logs its first failure and the end of the run, never every try. The start asks a silent expander a second time after 100 ms and writes the outcome to the card. A bus recovery (nine clocks on SCL before the probe) is the next step if the second try is not enough.
+**Driver rule.** (D-75) A switch that is retried at every pass logs its first failure and the end of the run, never every try. The start asks a silent expander a second time after 100 ms and writes the outcome to the card. A bus recovery (nine clocks on SCL before the probe) is the next step if the second try is not enough.
 
 **Owner's check.** Open point 50: after flashing, the log on the card has "Board: expander answers, started" (or "answers at the second try"); after several resets in a row, the same. If "silent at two tries" appears: note whether it was right after a flash or after resets, and how many.
 

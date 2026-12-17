@@ -22,7 +22,7 @@ namespace board {
 
 constexpr uint32_t kResetLowMs = 20;
 constexpr uint32_t kResetSettleMs = 50;
-// The pause before the second try of a silent expander (issue 103, D-74). Its cause is not known, so the
+// The pause before the second try of a silent expander (issue 103, D-75). Its cause is not known, so the
 // length is not measured: long enough for a chip or a bus that is still settling after a reset, short enough
 // not to matter in a start that takes seconds.
 constexpr uint32_t kExpanderRetryMs = 100;

@@ -19,7 +19,7 @@ bool Positioning::active() { return power_.isEnabled(PowerDomain::Positioning); 
 // differs, so a switch that failed is tried again at the next poll instead of being forgotten.
 // A switch that keeps failing is logged at its first failure and once more when it ends, with
 // the number of tries: logged at every poll, it wrote about 50 lines a second while the expander
-// was silent and rotated the history of the days before off the card (issue 103, D-74).
+// was silent and rotated the history of the days before off the card (issue 103, D-75).
 void Positioning::apply() {
   bool any = false;
   for (bool w : wanted_) any = any || w;
