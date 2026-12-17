@@ -10,7 +10,7 @@ The trade-off: a modem that stays registered costs about a day of battery life, 
 
 `PowerCoordination` fills the last three from the modem: registered is `Ready` or a call state; `voiceSettled` is a `voiceStatus()` of `Ready` or `SmsOnly` (`Unknown`, an IMS question that was not answered, waits like `ImsMissing`); `registeredSeconds` counts from the pass in which it first saw the modem registered, and every new registration (after a lost network, a restart of the modem, switching it on) starts it again at 0.
 
-`PowerDecision`: `modemShouldSleep`, `cpuMaySleep` with `cpuSleepMs` (at most that long, then something is due again), and `radioShouldBePowered`.
+`PowerDecision`: `modemShouldSleep`, `cpuMaySleep` with `cpuSleepMs` (at most that long, then something is due again), `radioShouldBePowered`, and `standby`: nobody uses the device (on the battery, no call, no pending work, quiet for `kIdleSeconds`, the display off, no WLAN). `standby` does not depend on the modem; the battery's reserve line acts only in standby ([battery.md](../hardware/battery.md), D-71).
 
 ## The rules
 

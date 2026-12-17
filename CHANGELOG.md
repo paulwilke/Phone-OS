@@ -2,6 +2,12 @@
 
 Each release names what changed for the people who use the device, what was removed and what is not verified. "Host-tested" means a test under `pio test -e native` or a Python or Node test; "compiled" means only built; "verified on the device" means seen on the real hardware, as the "Verified" line of the decision in [docs/decisions.md](docs/decisions.md) records it with a date. An entry says what was known at its release; what was seen on the device later is in those lines. The notes of a release are in `docs/release-<major>.<minor>.md`.
 
+## 4.2.12
+
+What the empty battery of 2026-12-12 showed, acted on. Host-tested and compiled; not verified on the device yet.
+
+- **The device keeps a reserve for one more start** (D-71, issue 97). Switched off at 3300 mV after a day in standby, the device could not be used again: switched on for one SMS, the start sagged the voltage and it switched itself off again a minute later. Now a device that nobody uses switches off at about 3450 mV with the picture "Battery low: a reserve is kept for one call or SMS"; switched on again, it runs while it is used, down to 3300 mV as before, and goes off at the reserve again a minute after it is locked and left alone. In standby the device is off about one and a half to two hours earlier at the end of a discharge. Host-tested and compiled; not verified on the device.
+
 ## 4.2.11
 
 What was added to `main` after the 4.2.10 of 2026-10-24 was flashed: the first release with the parents' per-tab help, the setting that refuses remote position queries, the security page and the hardened parsers. Host-tested and compiled; none of it is verified on the device yet.

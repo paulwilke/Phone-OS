@@ -4,6 +4,8 @@
 
 #include <unity.h>
 
+#include <string>
+
 #include <app/PowerPolicy.h>
 
 void setUp() {}
@@ -297,6 +299,36 @@ void test_sleep_implies_all_its_conditions_in_every_combination() {
   }
 }
 
+// Standby (D-71): exactly when nobody uses the device, whatever the modem may do. A modem without a network or with
+// sleep forbidden must not keep a device that nobody uses from keeping its reserve.
+void test_standby_is_exactly_a_quiet_locked_device_on_the_battery_with_nothing_to_do() {
+  for (unsigned bits = 0; bits < 2048; ++bits) {
+    PowerInputs in = idleDevice();
+    in.callActive = bits & 1;
+    in.pendingWork = bits & 2;
+    in.modemSleepAllowed = bits & 4;
+    in.cellularEnabled = bits & 8;
+    in.displayOn = bits & 16;
+    in.externalPower = bits & 32;
+    in.modemRegistered = bits & 64;
+    in.wifiActive = bits & 128;
+    const bool quiet = bits & 256;
+    in.lastInputSeconds = quiet ? 0 : in.nowSeconds;
+    in.voiceSettled = bits & 512;
+    in.radioRunning = bits & 1024;
+    const bool expected =
+        quiet && !in.displayOn && !in.wifiActive && !in.callActive && !in.pendingWork && !in.externalPower;
+    TEST_ASSERT_EQUAL_MESSAGE(expected, PowerPolicy::decide(in).standby, std::to_string(bits).c_str());
+  }
+}
+
+void test_a_key_press_ends_standby_and_the_idle_time_brings_it_back() {
+  PowerInputs in = idleDevice();
+  TEST_ASSERT_TRUE(PowerPolicy::decide(in).standby);
+  in.lastInputSeconds = in.nowSeconds - (PowerPolicy::kIdleSeconds - 1);
+  TEST_ASSERT_FALSE(PowerPolicy::decide(in).standby);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_a_quiet_device_lets_everything_sleep);
@@ -319,5 +351,7 @@ int main(int, char**) {
   RUN_TEST(test_no_sleep_time_without_permission);
   RUN_TEST(test_the_radio_follows_only_its_own_input_in_every_combination);
   RUN_TEST(test_sleep_implies_all_its_conditions_in_every_combination);
+  RUN_TEST(test_standby_is_exactly_a_quiet_locked_device_on_the_battery_with_nothing_to_do);
+  RUN_TEST(test_a_key_press_ends_standby_and_the_idle_time_brings_it_back);
   return UNITY_END();
 }
