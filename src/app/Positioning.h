@@ -62,6 +62,8 @@ public:
 
 private:
   void apply();
+  // Writes the closing line of a run of failed switches, if there is one, and forgets the run.
+  void endFailures(bool switched);
 
   Clock& clock_;
   Power& power_;
@@ -72,4 +74,6 @@ private:
   bool haveFix_ = false;
   GnssFix last_;
   uint32_t lastAt_ = 0;
+  uint32_t failures_ = 0;   // failed switches in a row, all in the direction of failingOn_
+  bool failingOn_ = false;
 };

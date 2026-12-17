@@ -3,6 +3,8 @@
 
 #include <unity.h>
 
+#include <string>
+
 #include <ProfileBuilder.h>
 #include <app/Positioning.h>
 #include <fakes/FakeClock.h>
@@ -28,6 +30,11 @@ struct Rig {
 
   Rig() { clock.setEpochUtc(1789475520); }
   bool on() { return power.isEnabled(PowerDomain::Positioning); }
+  int count(const std::string& part) {
+    int n = 0;
+    for (const std::string& line : log.lines()) n += line.find(part) != std::string::npos;
+    return n;
+  }
   // Advances time one second at a time and polls, like the main loop.
   void run(uint32_t seconds) {
     for (uint32_t i = 0; i < seconds; ++i) {
@@ -230,6 +237,80 @@ void test_a_fix_from_before_the_last_switch_on_is_not_used() {
   TEST_ASSERT_TRUE(last.lat > 48.19);                    // the new position replaced the old one
 }
 
+// Issue 103: with the expander silent after a flash, every pass of the loop logged the failed switch, about 50
+// lines a second, and the log rotated the history of the days before off the card.
+void test_a_switch_that_keeps_failing_is_logged_once_and_once_more_when_it_works() {
+  Rig r;
+  r.power.failDomain(PowerDomain::Positioning, true);
+  r.positioning.want(Reason::PositionPage, true);
+  for (int i = 0; i < 1000; ++i) r.positioning.poll();
+  TEST_ASSERT_EQUAL(1, r.count("Positioning cannot be switched on"));
+  TEST_ASSERT_EQUAL(1, (int)r.log.lines().size());
+  r.power.failDomain(PowerDomain::Positioning, false);
+  r.positioning.poll();
+  r.positioning.poll();
+  TEST_ASSERT_TRUE(r.on());
+  TEST_ASSERT_EQUAL(2, (int)r.log.lines().size());
+  TEST_ASSERT_EQUAL_STRING("Positioning switched on; failed tries: 1001", r.log.lines()[1].c_str());
+}
+
+void test_a_switch_off_that_keeps_failing_is_logged_once() {
+  Rig r;
+  r.positioning.want(Reason::PositionPage, true);
+  r.power.failDomain(PowerDomain::Positioning, true);
+  r.positioning.want(Reason::PositionPage, false);
+  for (int i = 0; i < 1000; ++i) r.positioning.poll();
+  TEST_ASSERT_EQUAL(1, r.count("Positioning cannot be switched off"));
+  r.power.failDomain(PowerDomain::Positioning, false);
+  r.positioning.poll();
+  TEST_ASSERT_FALSE(r.on());
+  TEST_ASSERT_EQUAL(1, r.count("Positioning switched off; failed tries: 1001"));
+}
+
+void test_a_failing_start_up_fix_writes_four_lines_in_three_minutes() {
+  Rig r;
+  r.power.failDomain(PowerDomain::Positioning, true);
+  r.positioning.startStartupFix();
+  for (uint32_t s = 0; s < Positioning::kStartupFixSeconds; ++s) {
+    for (int pass = 0; pass < 50; ++pass) r.positioning.poll();  // the loop's pace on the device
+    r.clock.advanceSeconds(1);
+  }
+  r.positioning.poll();  // tries once more, then the time is out: 1 + 9000 + 1 tries
+  const auto lines = r.log.lines();
+  TEST_ASSERT_EQUAL(4, (int)lines.size());
+  TEST_ASSERT_EQUAL_STRING("Positioning: start-up fix requested (time and first position)", lines[0].c_str());
+  TEST_ASSERT_EQUAL_STRING("Positioning cannot be switched on", lines[1].c_str());
+  TEST_ASSERT_EQUAL_STRING("Positioning: start-up fix without result, receiver off", lines[2].c_str());
+  TEST_ASSERT_EQUAL_STRING("Positioning not switched on and no longer wanted; failed tries: 9002", lines[3].c_str());
+}
+
+void test_a_new_run_of_failures_is_logged_again() {
+  Rig r;
+  r.power.failDomain(PowerDomain::Positioning, true);
+  r.positioning.want(Reason::SosPing, true);
+  r.positioning.poll();
+  r.positioning.want(Reason::SosPing, false);        // the run ends without a switch ...
+  r.positioning.want(Reason::RemoteQuery, true);     // ... and the next failure is news again
+  r.positioning.poll();
+  TEST_ASSERT_EQUAL(2, r.count("Positioning cannot be switched on"));
+  TEST_ASSERT_EQUAL(1, r.count("Positioning not switched on and no longer wanted; failed tries: 2"));
+}
+
+void test_a_run_that_changes_direction_is_closed_before_the_next_begins() {
+  Rig r;
+  r.power.failDomain(PowerDomain::Positioning, true);
+  r.positioning.want(Reason::TestPage, true);         // fails on
+  r.power.failDomain(PowerDomain::Positioning, false);
+  r.power.setEnabled(PowerDomain::Positioning, true);  // switched on behind the back of Positioning
+  r.power.failDomain(PowerDomain::Positioning, true);
+  r.positioning.want(Reason::TestPage, false);        // fails off
+  const auto lines = r.log.lines();
+  TEST_ASSERT_EQUAL(3, (int)lines.size());
+  TEST_ASSERT_EQUAL_STRING("Positioning cannot be switched on", lines[0].c_str());
+  TEST_ASSERT_EQUAL_STRING("Positioning not switched on and no longer wanted; failed tries: 1", lines[1].c_str());
+  TEST_ASSERT_EQUAL_STRING("Positioning cannot be switched off", lines[2].c_str());
+}
+
 void test_the_startup_fix_is_logged() {
   Rig r;
   r.gnss.fixAfter(0, 48.1, 11.5, 1.0f);
@@ -287,6 +368,11 @@ int main() {
   RUN_TEST(test_the_last_fix_keeps_its_age_whoever_asked_for_the_receiver);
   RUN_TEST(test_a_fix_from_before_the_last_switch_on_is_not_used);
   RUN_TEST(test_the_startup_fix_is_logged);
+  RUN_TEST(test_a_switch_that_keeps_failing_is_logged_once_and_once_more_when_it_works);
+  RUN_TEST(test_a_switch_off_that_keeps_failing_is_logged_once);
+  RUN_TEST(test_a_failing_start_up_fix_writes_four_lines_in_three_minutes);
+  RUN_TEST(test_a_new_run_of_failures_is_logged_again);
+  RUN_TEST(test_a_run_that_changes_direction_is_closed_before_the_next_begins);
   RUN_TEST(test_a_start_up_fix_runs_out_its_time_even_if_the_receiver_cannot_be_switched_on);
   RUN_TEST(test_the_end_of_a_startup_fix_is_not_claimed_by_other_reasons);
   RUN_TEST(test_the_receiver_answers_for_the_sos_ping_only_while_it_runs);
