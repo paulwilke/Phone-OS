@@ -88,6 +88,16 @@ Outgoing calls hung the modem two seconds after dialling when the IMS was not re
 
 **Driver rule.** Lowered in D-47 (the release after 4.2.9): EDV2 3440 mV, EDV1 3390 mV, EDV0 3300 mV, each placed on the voltages of the two discharges ([fuel-gauge-data-memory.md](fuel-gauge-data-memory.md), `src/board/FuelGauge.h`). A lower EDV2 keeps a hold at 7 % going for about 45 minutes more, until the full charge has converged. **Owner's check:** open point 3: the start line "set to 3300/3390/3440 mV, compensation off (they were 3300/3420/3470 mV, compensation off)", then a discharge to the switch-off with the gauge's 0 % within about half an hour of it and, once the full charge has converged, no hold at 7 %.
 
+## The expander was silent after a flash, and the log flood took the days before with it
+
+**What was seen** (2026-12-17, firmware 4.2.12, flashed over USB: esptool's reset, then a few resets by opening the console port). The XL9555 expander did not answer at start. The card's log had "Positioning: start-up fix requested", "Positioning cannot be switched on", "Modem: the expander refused to switch the supply on", "Boot: the runtime runs, firmware 4.2.12", "Modem: switched on", and then "Positioning cannot be switched on" about 50 times a second, once per pass of the loop. Within a minute `system.log` rotated and `system.old.log` was replaced, so the history of the days before was gone; the SD card also reported "Check status failed" a few times. The line that says whether the expander answered went to the console only, so the card showed the silent expander only through the modem's line. A restart over the console (`deviceconfig.py restart`) brought it back ("Board: expander answers, started") and the device ran normally. The code of 4.2.12 does not touch the expander or the I2C bus; the cause on the bus is not known.
+
+**Why it is easy to miss.** A device that starts without its expander still draws its screens and answers keys; only the modem, the receiver, the radio and the motor stay without supply, and one probe at start decides that for the whole run. The flood hides itself: by the time someone reads the log, the lines before it are gone.
+
+**Driver rule.** (D-74) A switch that is retried at every pass logs its first failure and the end of the run, never every try. The start asks a silent expander a second time after 100 ms and writes the outcome to the card. A bus recovery (nine clocks on SCL before the probe) is the next step if the second try is not enough.
+
+**Owner's check.** Open point 50: after flashing, the log on the card has "Board: expander answers, started" (or "answers at the second try"); after several resets in a row, the same. If "silent at two tries" appears: note whether it was right after a flash or after resets, and how many.
+
 ## Smaller facts that cost time
 
 - **The charger changed during the production series.** Newer boards carry an SY6970 on I2C address 0x6A, older ones a BQ25896 on 0x6B. A driver that looks at only one address treats the bus as broken.

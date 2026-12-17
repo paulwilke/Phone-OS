@@ -224,13 +224,18 @@ void setup() {
   Serial.setTxTimeoutMs(0);  // never wait for a computer to read the console
   Wire.begin(board::pin::kI2cSda, board::pin::kI2cScl);
   Wire.setClock(100000);
-  const bool up = board::powerUp(expander, gpio, delays);
-  serialLog.log(std::string("Board: expander ") + (expander.ready() ? "answers" : "silent: modem, radio, receiver and motor stay off") +
-                (up ? ", started" : ", started with errors"));
+  const board::PowerUpReport up = board::powerUp(expander, gpio, delays);
 
   // The card first: what the other parts say about themselves is then written to it.
   boardSpi();  // starts the one SPI bus before anything on it is asked
   sdCard.begin(eventLog);
+  // On the card too, not only on the console: a silent expander was seen in the log only as a modem that
+  // could not be switched on (issue 103).
+  eventLog.log(std::string("Board: expander ") +
+               (!up.expander ? "silent at two tries: modem, radio, receiver and motor stay off"
+                : up.expanderTries > 1 ? "answers at the second try"
+                                       : "answers") +
+               (up.ok() ? ", started" : ", started with errors"));
   // The idle level of the three wake lines, with the pull-ups of board::powerUp in place: a line that idles low
   // is armed to wake on high (device/Sleep.h, D-34), and this line says which it is, on the cable too.
   eventLog.log(std::string("Wake lines: keyboard ") + (gpio.read(board::pin::kKeyboardInterrupt) ? "high" : "low") +
