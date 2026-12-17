@@ -76,6 +76,15 @@ public:
     f.close();
     return written == len;
   }
+  bool writeAt(const std::string& path, uint64_t offset, const uint8_t* data, size_t len) override {
+    if (!mounted_) return false;
+    // "r+" keeps the file and its size: the only mode that writes inside a file (the library's FILE_WRITE empties it).
+    File f = SD.open(path.c_str(), "r+");
+    if (!f || f.isDirectory()) return false;
+    const bool ok = offset + len <= f.size() && f.seek((uint32_t)offset) && f.write(data, len) == len;
+    f.close();
+    return ok;
+  }
   bool rename(const std::string& from, const std::string& to) override { return mounted_ && SD.rename(from.c_str(), to.c_str()); }
   bool removeFile(const std::string& path) override { return mounted_ && SD.remove(path.c_str()); }
   bool makeDirectory(const std::string& path) override { return mounted_ && SD.mkdir(path.c_str()); }

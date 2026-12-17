@@ -102,6 +102,12 @@ config.radio.peer.help = "Názov zariadenia, ktorému sa posielajú rádiové sp
 
 # Home screen: which tiles of the second page the child sees
 config.home.label = "Domovská obrazovka: druhá strana"
+config.recorder.label = "Diktafón"
+config.recorder.help = "Záznamy zostávajú na karte a nikdy sa neposielajú mobilnou sieťou."
+config.recorder.enabled.label = "Diktafón"
+config.recorder.enabled.help = "Zobrazí diktafón na domovskej obrazovke. Nie počas školy. Nahrávať iných ľudí bez ich súhlasu môže byť protizákonné."
+config.recorder.longest_minutes.label = "Najdlhší záznam (minúty)"
+config.recorder.longest_minutes.help = "Záznam do zastavenia skončí po toľkých minútach. Hodina nahrávania stojí asi hodinu batérie."
 config.home.network.label = "Dlaždica \"Sieť\""
 config.home.gps.label = "Dlaždica \"GPS\""
 config.home.clock.label = "Dlaždica \"Hodiny\""

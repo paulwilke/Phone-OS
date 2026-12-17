@@ -45,6 +45,9 @@ public:
   // a failed write may leave part of the data in the file.
   virtual bool writeFile(const std::string& path, const uint8_t* data, size_t len) = 0;
   virtual bool appendFile(const std::string& path, const uint8_t* data, size_t len) = 0;
+  // Overwrites `len` bytes from `offset` inside an existing file without changing its size. False when the file
+  // is missing or shorter than offset + len.
+  virtual bool writeAt(const std::string& path, uint64_t offset, const uint8_t* data, size_t len) = 0;
   virtual bool rename(const std::string& from, const std::string& to) = 0;
   virtual bool removeFile(const std::string& path) = 0;
   // One level only: the parent must exist.

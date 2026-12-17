@@ -56,6 +56,14 @@
 #include "../ui/screens/StatusScreen.h"
 #include "../ui/screens/WifiScreen.h"
 #include "SensorMotionSource.h"
+#include "AppServices.h"
+#include "../apps/Apps.h"
+#include "../hal/Sound.h"
+#if PHONE_OS_APP_RECORDER
+#include "../apps/recorder/Recorder.h"
+#include "../apps/recorder/RecorderView.h"
+#include "../ui/screens/AppHostScreen.h"
+#endif
 #include "../web/WebAssets.h"
 #include "../web/WebService.h"
 
@@ -80,6 +88,7 @@ struct Capabilities {
   MotionSensor* motion = nullptr;  // its presence puts the motion tile on the home screen
   const char* hardware = "";       // the board, for the status page; empty: no line
   MessageLog* messageLog = nullptr;  // the history's file; without it the history lives in memory only
+  Sound* sound = nullptr;          // the codec's microphone and speaker; without it no app that needs them (D-77)
 };
 
 class Runtime {
@@ -118,6 +127,9 @@ public:
   bool restartRequested() const { return core_.restartRequested() || web_.restartRequested(); }
 
   AppCore& core() { return core_; }
+#if PHONE_OS_APP_RECORDER
+  apps::Recorder& recorder() { return recorder_; }
+#endif
   ui::ScreenStack& stack() { return stack_; }
   WebService& web() { return web_; }
   i18n::Translator& translator() { return translator_; }
@@ -159,6 +171,15 @@ private:
   ui::MotionScreen motion_;
   ui::SelfTestScreen selfTest_;
   WebService web_;
+#if PHONE_OS_APP_RECORDER
+  // The voice recorder (D-77): its folder on the card, its logic, its page in the device's frame.
+  AppServices appServices_;
+  NoSound noSound_;
+  apps::Folder recorderFolder_;
+  apps::Recorder recorder_;
+  apps::RecorderView recorderView_;
+  ui::AppHostScreen recorderPage_;
+#endif
 
   uint32_t lastFrameMs_ = 0;
   bool frameDue_ = true;

@@ -2,6 +2,14 @@
 
 Each release names what changed for the people who use the device, what was removed and what is not verified. "Host-tested" means a test under `pio test -e native` or a Python or Node test; "compiled" means only built; "verified on the device" means seen on the real hardware, as the "Verified" line of the decision in [docs/decisions.md](docs/decisions.md) records it with a date. An entry says what was known at its release; what was seen on the device later is in those lines. The notes of a release are in `docs/release-<major>.<minor>.md`.
 
+## 4.3.0
+
+The first app built into the firmware. Host-tested, run in the simulator and compiled; the sound path was probed on the device, the recorder itself is not verified on the device yet.
+
+- **A voice recorder, off until the parents switch it on** (D-77, issue 98). `[recorder] enabled = true` (parents' page, Basics) gives the child a tile **Recorder**: **Record a minute**, each press or tap one more; **Record nonstop** until **Stop**, at most `[recorder] longest_minutes` (120). Not during school time; a call, the lock, leaving the page and a weak battery end a recording and keep it. At most 100 recordings, never deleted by itself; the child deletes after a question. The recordings are WAV files in `/memos/` on the card, fetched with the parents' password on the page or with `scripts/memos.py`, never sent over the mobile network. A start after a crash while the recorder was open switches it off again. A build leaves it out with `-D PHONE_OS_APP_RECORDER=0`.
+- **Download on the Files tab reads the whole file, byte for byte** (D-77). It read only the first 12 KB of a file, as text.
+- **A recording that ends by itself no longer locks the device at once.** The time until the device locks itself starts again when a recording ends, so that the child can read how it ended.
+
 ## 4.2.12
 
 What the empty battery of 2026-12-12 showed, acted on. Host-tested and compiled; not verified on the device yet.

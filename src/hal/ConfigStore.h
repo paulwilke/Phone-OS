@@ -53,4 +53,20 @@ public:
   // The entries of a directory in `out`, in no particular order. False when the
   // directory does not exist.
   virtual bool list(const std::string& dir, std::vector<FileEntry>& out) = 0;
+
+  // For a file that grows while it is written (a recording, D-77), where write() would copy it every time.
+  // **Not safe like write()**: a failure may leave part of `data` at the end. Creates the file (and a missing
+  // directory of one level). A store that cannot grow a file returns false, which is what these defaults do.
+  virtual bool append(const std::string& path, std::string_view data) {
+    (void)path, (void)data;
+    return false;
+  }
+  // Overwrites bytes inside a file that already reaches offset + data.size() (the length fields of a WAV header,
+  // written when a recording ends). False when the file is shorter or does not exist.
+  virtual bool writeAt(const std::string& path, uint64_t offset, std::string_view data) {
+    (void)path, (void)offset, (void)data;
+    return false;
+  }
+  // Free bytes on the medium; -1 when it is not known.
+  virtual int64_t freeBytes() { return -1; }
 };

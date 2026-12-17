@@ -67,6 +67,33 @@ public:
     files_[key(path)] = {path, std::string(data)};
     return true;
   }
+  bool append(const std::string& path, std::string_view data) override {
+    if (!safepath::valid(path.c_str()) || path.back() == '/' || failAll_ || !makeParent(path)) return false;
+    if (free_ >= 0 && (int64_t)data.size() > free_) return false;
+    File& f = files_[key(path)];
+    f.path = path;
+    if (failNext_) {
+      failNext_ = false;
+      f.data.append(data.substr(0, data.size() / 2));
+      return false;
+    }
+    f.data.append(data);
+    if (free_ >= 0) free_ -= (int64_t)data.size();
+    ++appends_;
+    return true;
+  }
+  bool writeAt(const std::string& path, uint64_t offset, std::string_view data) override {
+    if (!safepath::valid(path.c_str()) || failAll_) return false;
+    const auto it = files_.find(key(path));
+    if (it == files_.end() || offset + data.size() > it->second.data.size()) return false;
+    it->second.data.replace((size_t)offset, data.size(), data);
+    return true;
+  }
+  int64_t freeBytes() override { return free_; }
+  // The free space append() counts down from; -1 (the default) for "not known", which never runs out.
+  void setFreeBytes(int64_t bytes) { free_ = bytes; }
+  // How many append() calls succeeded.
+  int appends() const { return appends_; }
   bool remove(const std::string& path) override {
     if (!safepath::valid(path.c_str())) return false;
     return files_.erase(key(path)) > 0;
@@ -144,4 +171,6 @@ private:
   std::map<std::string, std::string> dirs_;  // lower case -> as written
   bool failNext_ = false;
   bool failAll_ = false;
+  int64_t free_ = -1;
+  int appends_ = 0;
 };

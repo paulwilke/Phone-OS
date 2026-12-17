@@ -163,6 +163,13 @@ inline constexpr KeyDef kKeys[] = {
     {"settings", "home", "status", KeyType::Bool, false, false, Apply::Restart,
      "true", 0, 0, "",
      "config.home.status.label", "config.home.status.help", "home.status", "advanced"},
+    // settings / [recorder]
+    {"settings", "recorder", "enabled", KeyType::Bool, false, false, Apply::Restart,
+     "false", 0, 0, "",
+     "config.recorder.enabled.label", "config.recorder.enabled.help", "recorder.enabled", "basics"},
+    {"settings", "recorder", "longest_minutes", KeyType::Integer, false, false, Apply::Restart,
+     "120", 10, 480, "",
+     "config.recorder.longest_minutes.label", "config.recorder.longest_minutes.help", "recorder.longestMinutes", "basics"},
     // settings / [quiet_hours]
     {"settings", "quiet_hours", "days", KeyType::WeekdaySet, true, false, Apply::Restart,
      "", 0, 0, "",
@@ -250,6 +257,8 @@ inline constexpr SectionDef kSections[] = {
      "config.radio.label", "", ""},
     {"settings", "home", false,
      "config.home.label", "", ""},
+    {"settings", "recorder", false,
+     "config.recorder.label", "config.recorder.help", ""},
     {"settings", "quiet_hours", true,
      "config.quiet_hours.label", "config.quiet_hours.help", "quietHours"},
     {"settings", "tiles", true,

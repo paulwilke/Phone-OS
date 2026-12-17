@@ -46,6 +46,9 @@ public:
   bool write(const std::string& path, std::string_view data) override;
   bool remove(const std::string& path) override;
   bool list(const std::string& dir, std::vector<FileEntry>& out) override;
+  bool append(const std::string& path, std::string_view data) override;
+  bool writeAt(const std::string& path, uint64_t offset, std::string_view data) override;
+  int64_t freeBytes() override;
 
 private:
   enum class From : uint8_t { Start, End, Offset };
