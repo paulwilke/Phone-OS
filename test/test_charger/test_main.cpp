@@ -139,6 +139,7 @@ void onDefaults(FakeI2cBus& bus) {
 
 void test_the_limit_for_a_cell_is_065_c_in_steps_of_64() {
   TEST_ASSERT_EQUAL(960, chargeCurrentLimitMa(1500));
+  TEST_ASSERT_EQUAL(896, chargeCurrentLimitMa(1400));  // the default cell (D-72)
   TEST_ASSERT_EQUAL(640, chargeCurrentLimitMa(1000));
   TEST_ASSERT_EQUAL(2048, chargeCurrentLimitMa(5000));  // never above the chip's default
   TEST_ASSERT_EQUAL(64, chargeCurrentLimitMa(0));

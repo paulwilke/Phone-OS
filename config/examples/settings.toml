@@ -11,7 +11,7 @@ map_url = "https://maps.google.com/?q={lat},{lon}"  # restart
 apn = ""  # restart
 
 [battery]
-capacity_mah = 1500  # restart
+capacity_mah = 1400  # restart
 
 [interface]
 language = "en"  # restart

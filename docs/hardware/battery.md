@@ -15,7 +15,7 @@ The fuel gauge (a BQ27220) counts charge, but it only counts well once it has le
 
 ## The marks of the cell
 
-`kBatteryEmptyMv` 3300 and `kBatteryFullMv` 4200 (`src/hal/Power.h`) are the ends of the battery bar and what the status page shows next to the voltage. 3300 is where the firmware switches the device off (below); 4200 is the charger's target (4208 mV). The cell is a 3.7 V lithium-polymer cell of 1500 mAh according to the maker's page; its data sheet is not in this repository, and the maker's page names no protection circuit or cut-off voltage. Before 4.2.0 the empty mark was 3430, where **this** cell was flat under 140 mA on 2026-10-09; the device kept running below it.
+`kBatteryEmptyMv` 3300 and `kBatteryFullMv` 4200 (`src/hal/Power.h`) are the ends of the battery bar and what the status page shows next to the voltage. 3300 is where the firmware switches the device off (below); 4200 is the charger's target (4208 mV). The cell is a 3.7 V lithium-polymer cell of 1400 mAh (D-72: the maker's page says 1500, a cell taken out of a T-Deck MAX said 1400, and the gauge learned 1325 to 1397 mAh here); its data sheet is not in this repository, and the maker's page names no protection circuit or cut-off voltage. Before 4.2.0 the empty mark was 3430, where **this** cell was flat under 140 mA on 2026-10-09; the device kept running below it.
 
 The voltage table (`percentFromVoltage`) was measured down to 3430 mV; from there to 3300 mV it is a straight line from 3 % to 0 %, which is an extension and not a measurement.
 

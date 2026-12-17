@@ -794,10 +794,10 @@ bool hasBatteryDiagnostic(const ConfigLoader::Result& r, Diagnostic::Code code) 
 
 }  // namespace
 
-void test_the_battery_capacity_defaults_to_1500_and_is_read_from_the_battery_section() {
+void test_the_battery_capacity_defaults_to_1400_and_is_read_from_the_battery_section() {
   FakeConfigStore store;
-  TEST_ASSERT_EQUAL(1500, loadWith(store).profile.batteryCapacityMah);
-  TEST_ASSERT_EQUAL(1400, loadBattery("capacity_mah = 1400").profile.batteryCapacityMah);
+  TEST_ASSERT_EQUAL(1400, loadWith(store).profile.batteryCapacityMah);
+  TEST_ASSERT_EQUAL(1500, loadBattery("capacity_mah = 1500").profile.batteryCapacityMah);
 }
 
 void test_the_default_battery_capacity_is_the_one_the_board_code_assumes() {
@@ -809,7 +809,7 @@ void test_a_battery_capacity_outside_100_to_10000_is_refused_and_the_default_sta
   for (const char* line : bad) {
     const auto r = loadBattery(line);
     TEST_ASSERT_TRUE_MESSAGE(hasBatteryDiagnostic(r, Diagnostic::Code::OutOfRange), line);
-    TEST_ASSERT_EQUAL_MESSAGE(1500, r.profile.batteryCapacityMah, line);
+    TEST_ASSERT_EQUAL_MESSAGE(1400, r.profile.batteryCapacityMah, line);
   }
   TEST_ASSERT_EQUAL(100, loadBattery("capacity_mah = 100").profile.batteryCapacityMah);
   TEST_ASSERT_EQUAL(10000, loadBattery("capacity_mah = 10000").profile.batteryCapacityMah);
@@ -1186,7 +1186,7 @@ int main() {
   RUN_TEST(test_an_apn_of_100_characters_passes_and_one_of_101_does_not);
   RUN_TEST(test_an_apn_that_is_not_a_string_or_a_key_nobody_knows_is_reported);
   RUN_TEST(test_the_apn_survives_the_writer);
-  RUN_TEST(test_the_battery_capacity_defaults_to_1500_and_is_read_from_the_battery_section);
+  RUN_TEST(test_the_battery_capacity_defaults_to_1400_and_is_read_from_the_battery_section);
   RUN_TEST(test_the_default_battery_capacity_is_the_one_the_board_code_assumes);
   RUN_TEST(test_a_battery_capacity_outside_100_to_10000_is_refused_and_the_default_stays);
   RUN_TEST(test_a_battery_capacity_that_is_not_an_integer_or_a_key_nobody_knows_is_reported);

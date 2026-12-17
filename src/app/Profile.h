@@ -70,7 +70,7 @@ struct Profile {
   std::string modemApn;
   // The size of the battery in mAh. The fuel gauge ships with a factory size that is not ours, and the device
   // writes this value into it at start when they differ (docs/hardware/hardware-lessons.md).
-  int batteryCapacityMah = 1500;
+  int batteryCapacityMah = 1400;   // the T-Deck MAX cell (D-72, issue 96)
   std::string interfaceLanguage = "en";                // language code for the device UI; the child may change it in the options
   std::string smsLanguage;                             // the language of every SMS the device sends; empty = the interface language
   // Further words that trigger the remote query, besides the trigger word of every language of

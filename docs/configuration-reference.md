@@ -45,12 +45,12 @@ Takes effect on next start.
 
 | Key | Type | Default | Required | Apply |
 |-----|------|---------|----------|-------|
-| `capacity_mah` | integer | `1500` | no | restart |
+| `capacity_mah` | integer | `1400` | no | restart |
 
 #### `capacity_mah`
 
 Integer, 100–10000.
-Default: `1500`.
+Default: `1400`.
 Takes effect on next start.
 
 ### `[interface]`

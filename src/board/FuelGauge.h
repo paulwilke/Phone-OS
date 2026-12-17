@@ -2,7 +2,7 @@
 
 // The fuel gauge, a BQ27220 at 0x55. It counts charge instead of guessing from the voltage, but it ships
 // with a battery size that is not ours: the device's gauge held the factory 3000 mAh while the battery is
-// 1500 mAh, so it reported about half the real charge (docs/hardware/hardware-lessons.md). At start the capacity is
+// about 1400 mAh, so it reported about half the real charge (docs/hardware/hardware-lessons.md). At start the capacity is
 // therefore read and, only when it differs from the configured one, written.
 //
 // Reading is plain I2C through the seam. Writing the capacity is a procedure of its own on this chip
@@ -94,7 +94,7 @@ struct CapacityResult {
 
 // The size the profile assumes when the configuration does not say (Profile::batteryCapacityMah; a test pins
 // that the two agree). The firmware uses it before the configuration is read.
-constexpr uint16_t kDefaultBatteryMah = 1500;
+constexpr uint16_t kDefaultBatteryMah = 1400;   // the cell inside the T-Deck MAX, not the 1500 of the maker's page (D-72)
 constexpr uint16_t kMinBatteryMah = 100;
 constexpr uint16_t kMaxBatteryMah = 10000;
 
