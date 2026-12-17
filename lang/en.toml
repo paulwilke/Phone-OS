@@ -165,6 +165,7 @@ recipient.new-number = "New number"
 recipient.cancel = "Cancel"
 recipient.none = "Nobody to write to"
 
+sms.canned.pick-me-up = "Come pick me up"
 sms.canned.on-my-way = "I am on my way"
 sms.canned.arrived = "I have arrived"
 sms.canned.call-me = "Please call me"

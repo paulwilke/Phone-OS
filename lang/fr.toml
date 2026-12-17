@@ -56,6 +56,7 @@ recipient.new-number  = "Nouveau numéro"
 recipient.cancel      = "Annuler"
 recipient.none        = "Personne à qui écrire"
 
+sms.canned.pick-me-up = "Viens me chercher, vite"
 sms.canned.on-my-way = "Je suis en route"
 sms.canned.arrived   = "Je suis arrivé"
 sms.canned.call-me   = "Peux-tu m'appeler ?"

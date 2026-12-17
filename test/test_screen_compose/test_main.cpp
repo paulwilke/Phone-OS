@@ -256,7 +256,7 @@ void test_with_free_text_the_ready_made_messages_are_one_key_away_and_typing_sta
   page.key(Key::Select);                                          // choosing one sends it, in the parents' language
   page.key(Key::Select);
   TEST_ASSERT_EQUAL(1, page.rig.modem.sent().size());
-  TEST_ASSERT_EQUAL_STRING("I am on my way", page.rig.modem.sent()[0].body.c_str());
+  TEST_ASSERT_EQUAL_STRING("Come pick me up", page.rig.modem.sent()[0].body.c_str());
   TEST_ASSERT_EQUAL_STRING("home", page.rig.nav.last().c_str());
 }
 
@@ -331,7 +331,7 @@ void test_a_radio_contact_gets_the_message_over_the_radio() {
 void test_without_free_text_it_offers_ready_made_messages_and_a_tap_sends_one() {
   Page page(ProfileBuilder().childName("Alex").freeText(false).build());
   TEST_ASSERT_TRUE(page.says("Send one of these:", FontSize::Small));
-  for (const char* words : {"I am on my way", "I have arrived", "Please call me", "I will be late", "OK"})   // five fit the window, the sixth is behind it
+  for (const char* words : {"Come pick me up", "I am on my way", "I have arrived", "Please call me", "I will be late"})   // five fit the window, the rest are behind it
     TEST_ASSERT_TRUE_MESSAGE(page.says(words) || shows::text(page.rig.frame, words, FontSize::Text, kContent, true), words);
   TEST_ASSERT_EQUAL_STRING("", page.screen.text().c_str());
   page.type("free text");                                            // typing is not offered
@@ -341,8 +341,16 @@ void test_without_free_text_it_offers_ready_made_messages_and_a_tap_sends_one() 
   page.key(Key::Down);
   page.key(Key::Select);
   TEST_ASSERT_EQUAL(1, page.rig.modem.sent().size());
-  TEST_ASSERT_EQUAL_STRING("I have arrived", page.rig.modem.sent()[0].body.c_str());
+  TEST_ASSERT_EQUAL_STRING("I am on my way", page.rig.modem.sent()[0].body.c_str());
   TEST_ASSERT_EQUAL_STRING("home", page.rig.nav.last().c_str());
+}
+
+// D-74: with an empty battery there is no time to type; the request to be picked up is the first row, one key away.
+void test_the_first_ready_made_message_asks_to_be_picked_up_and_one_key_sends_it() {
+  Page page(ProfileBuilder().childName("Alex").freeText(false).build());
+  page.key(Key::Select);
+  TEST_ASSERT_EQUAL(1, page.rig.modem.sent().size());
+  TEST_ASSERT_EQUAL_STRING("Come pick me up", page.rig.modem.sent()[0].body.c_str());
 }
 
 void test_a_ready_made_message_goes_out_in_the_parents_language_not_the_childs() {
@@ -350,6 +358,7 @@ void test_a_ready_made_message_goes_out_in_the_parents_language_not_the_childs()
   page.rig.language("fr");
   page.screen.render(page.rig.frame);
   TEST_ASSERT_TRUE(page.says("Je suis en route") || shows::text(page.rig.frame, "Je suis en route", FontSize::Text, kContent, true));
+  page.key(Key::Down);
   page.key(Key::Select);
   TEST_ASSERT_EQUAL_STRING("Ich bin unterwegs", page.rig.modem.sent()[0].body.c_str());
 }
@@ -357,16 +366,16 @@ void test_a_ready_made_message_goes_out_in_the_parents_language_not_the_childs()
 void test_without_an_sms_language_a_ready_made_message_goes_out_in_the_interface_language() {
   Page page(ProfileBuilder().childName("Alex").freeText(false).interfaceLanguage("de").build());
   page.key(Key::Select);
-  TEST_ASSERT_EQUAL_STRING("Ich bin unterwegs", page.rig.modem.sent()[0].body.c_str());
+  TEST_ASSERT_EQUAL_STRING("Brauche dich, hol mich ab", page.rig.modem.sent()[0].body.c_str());
 }
 
 void test_a_tap_on_a_ready_made_message_sends_it_and_back_goes_back() {
   Page page(ProfileBuilder().childName("Alex").freeText(false).build());
-  const Rect first = shows::where(page.rig.frame, "I am on my way", FontSize::Text, kContent, true).value();
+  const Rect first = shows::where(page.rig.frame, "Come pick me up", FontSize::Text, kContent, true).value();
   TEST_ASSERT_TRUE(page.screen.handle(Input::touch(first.x + 5, first.y + 5)));      // the first row, shown selected
-  TEST_ASSERT_EQUAL_STRING("I am on my way", page.rig.modem.sent()[0].body.c_str());
+  TEST_ASSERT_EQUAL_STRING("Come pick me up", page.rig.modem.sent()[0].body.c_str());
   page.rig.session.recipient = kParentOne;
-  for (int i = 0; i < 5; ++i) page.key(Key::Down);                                   // the sixth is behind the window
+  for (int i = 0; i < 6; ++i) page.key(Key::Down);                                   // the seventh is behind the window
   const Rect row = shows::where(page.rig.frame, "Thank you", FontSize::Text, kContent, true).value();
   TEST_ASSERT_TRUE(page.screen.handle(Input::touch(row.x + 5, row.y + 5)));
   TEST_ASSERT_EQUAL_STRING("Thank you", page.rig.modem.sent()[1].body.c_str());
@@ -379,12 +388,14 @@ void test_the_ready_made_messages_are_all_plain_sms_text_in_every_shipped_langua
   // They go out as one SMS: a text with an accent is sent as UCS-2, which holds 70 characters, so each must fit
   // in 70 and be made of printable characters. (A word like "später" is right German; plain ASCII is not asked for.)
   i18n::Translator t = languages::loaded();
-  for (const std::string& code : {std::string("en"), std::string("de"), std::string("fr")}) {
-    for (const char* key : {"sms.canned.on-my-way", "sms.canned.arrived", "sms.canned.call-me", "sms.canned.late", "sms.canned.ok", "sms.canned.thanks"}) {
+  for (const std::string& code : {std::string("en"), std::string("de"), std::string("fr"), std::string("cs"), std::string("sk")}) {
+    for (const char* key : {"sms.canned.pick-me-up", "sms.canned.on-my-way", "sms.canned.arrived", "sms.canned.call-me", "sms.canned.late", "sms.canned.ok", "sms.canned.thanks"}) {
       const std::string text = t.getIn(code, key);
       TEST_ASSERT_TRUE_MESSAGE(!text.empty() && text != key, (code + " " + key).c_str());
       TEST_ASSERT_TRUE_MESSAGE(utf8::count(text.c_str(), text.size()) <= 70, (code + " " + key).c_str());
       for (unsigned char c : text) TEST_ASSERT_TRUE_MESSAGE(c >= 0x20 && c != 0x7F, (code + " " + key).c_str());
+      // A catalog row of the list is not shortened: it must fit the row (the list's width less its bar and insets).
+      TEST_ASSERT_TRUE_MESSAGE(text::width(font(FontSize::Text), text) <= kContent.w - 6 - 8, (code + " " + key).c_str());
     }
   }
 }
@@ -496,6 +507,7 @@ int main(int, char**) {
   RUN_TEST(test_school_time_does_not_stop_a_message);
   RUN_TEST(test_a_radio_contact_gets_the_message_over_the_radio);
   RUN_TEST(test_without_free_text_it_offers_ready_made_messages_and_a_tap_sends_one);
+  RUN_TEST(test_the_first_ready_made_message_asks_to_be_picked_up_and_one_key_sends_it);
   RUN_TEST(test_a_ready_made_message_goes_out_in_the_parents_language_not_the_childs);
   RUN_TEST(test_without_an_sms_language_a_ready_made_message_goes_out_in_the_interface_language);
   RUN_TEST(test_a_tap_on_a_ready_made_message_sends_it_and_back_goes_back);
