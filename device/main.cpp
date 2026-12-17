@@ -122,8 +122,9 @@ std::unique_ptr<board::BoardGnss> gnss;
 std::unique_ptr<boot::Runtime> runtime;
 int batteryMah = board::kDefaultBatteryMah;
 bool powerOffLogged = false;
-bool lowVoltageOff = false;           // the switch-off was asked by the guard, not by a person
+board::SwitchOff lowVoltageOff = board::SwitchOff::None;   // the switch-off was asked by the guard, not by a person
 board::LowVoltageGuard lowVoltageGuard;
+bool inStandby = false;               // the last pass's PowerDecision::standby, for the guard's reserve line
 board::LoopStats loopStats;
 uint32_t lastVoltageCheckMs = 0;
 const char* const kBoardName = "T-Deck Pro MAX";   // on the status page and the splash picture
@@ -304,15 +305,20 @@ void loop() {
 
   {
     SectionTimer timer(Section::Housekeeping);
-    // The cell is protected by the firmware (D-5): a minute below the limit on the battery switches off.
+    // The cell is protected by the firmware (D-5): a minute below the empty line on the battery switches off, and a
+    // minute in standby below the reserve line too, so that the device can be switched on once more (D-71).
     if (now - lastVoltageCheckMs >= 5000) {
       lastVoltageCheckMs = now;
       const int mv = power->batteryMillivolts();
       const bool onBattery = !power->externalPower();
-      if (!onBattery) lowVoltageOff = false;   // a switch-off the cable refused is asked again after the next discharge
-      if (lowVoltageGuard.update(now, mv, onBattery) && !lowVoltageOff) {
-        lowVoltageOff = true;
-        eventLog.log("Battery: " + std::to_string(mv) + " mV for a minute, switching off to protect the cell");
+      if (!onBattery) lowVoltageOff = board::SwitchOff::None;   // a switch-off the cable refused is asked again after the next discharge
+      const board::SwitchOff why = lowVoltageGuard.update(now, mv, onBattery, inStandby);
+      if (why != board::SwitchOff::None && lowVoltageOff == board::SwitchOff::None) {
+        lowVoltageOff = why;
+        eventLog.log("Battery: " + std::to_string(mv) +
+                     (why == board::SwitchOff::Reserve
+                          ? " mV for a minute in standby, switching off and keeping the reserve"
+                          : " mV for a minute, switching off to protect the cell"));
         runtime->core().requestPowerOff();
       }
     }
@@ -322,6 +328,7 @@ void loop() {
   {
     SectionTimer timer(Section::Step);
     decision = runtime->step(now);
+    inStandby = decision.standby;
   }
 
   {

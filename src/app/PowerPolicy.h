@@ -64,6 +64,9 @@ struct PowerDecision {
   // Power for the radio chip: true only while the radio software really uses it.
   // Cutting power while it is in use leaves the radio library confused.
   bool radioShouldBePowered = false;
+  // Nobody uses the device: on the battery, no call, nothing to send or search, no key for kIdleSeconds, locked,
+  // the parents' page closed. The battery's reserve line switches off only then (D-71).
+  bool standby = false;
 };
 
 class PowerPolicy {

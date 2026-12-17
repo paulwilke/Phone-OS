@@ -94,4 +94,6 @@ Vorbereitung: SIM-Karte und SD-Karte stecken, das Gerät am USB-Kabel. Zwei Kont
 | 9.7 | Einen Text mit einem Emoji senden | kommt an, Protokoll "UCS2" | | |
 | 9.8 | `apn` aus `settings.toml` entfernen (Kopie behalten), Neustart | Protokoll "Cellular: APN ... chosen for the operator ...", dann "IMS registered"; Anruf funktioniert; danach die Einstellung zurücksetzen, wenn nicht | | |
 | 9.9 | Ohne Kabel die Batterie laufen lassen (ein Tag, Modem an) | bei 3300 mV schaltet das Gerät ab mit dem Bild "Akku leer" und der Protokollzeile "switching off to protect the cell"; kein Abschalten bei den Spitzen eines Anrufs | | |
+| 9.10 | Ohne Kabel die Batterie im Ruhezustand (gesperrt, nicht benutzt) leer laufen lassen (ab 4.2.12) | bei etwa 3450 mV schaltet das Gerät ab mit dem Bild "Akku fast leer: eine Reserve bleibt für einen Anruf oder eine SMS" und der Protokollzeile "in standby, switching off and keeping the reserve" | | |
+| 9.11 | Danach wieder einschalten, eine SMS schicken und kurz anrufen | das Gerät bleibt an, solange es benutzt wird; erst eine Minute nach dem Sperren schaltet es wieder ab (Reserve) oder bei 3300 mV ("Akku leer") | | |
 

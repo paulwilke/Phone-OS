@@ -25,6 +25,9 @@ enum class PowerDomain : uint8_t {
 // mark the cell is flat; this is not the cell's safe limit, which nothing in this repository knows (the data
 // sheet of the cell is not here), and nothing below it is protected by the firmware.
 constexpr int kBatteryEmptyMv = 3300;   // where the firmware switches off (D-5); this cell was flat at 3430 under 140 mA
+// Where a device in standby switches off and keeps the rest for one more start (D-71): in standby at about 60 mA the
+// gauge said 5 % here, and the cell gave about 110 mAh more to the empty mark (energy log of 2026-12-11 to 12).
+constexpr int kBatteryReserveMv = 3450;
 constexpr int kBatteryFullMv = 4200;
 // At or below this percentage on the battery the interface says the battery is almost empty.
 constexpr int kBatteryLowPercent = 10;

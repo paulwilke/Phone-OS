@@ -17,6 +17,7 @@ PowerDecision PowerPolicy::decide(const PowerInputs& in) {
   // A last input in the future (the clock jumped) counts as no quiet at all: when in doubt, stay awake.
   const uint32_t idle = in.nowSeconds > in.lastInputSeconds ? in.nowSeconds - in.lastInputSeconds : 0;
   const bool quiet = idle >= kIdleSeconds;
+  out.standby = quiet && !in.displayOn && !in.wifiActive;
 
   // Rules 2, 3, 7 and 9. A modem that is switched off is not put to sleep.
   const bool imsWaitOver = in.voiceSettled || in.registeredSeconds >= kImsWaitSeconds;
