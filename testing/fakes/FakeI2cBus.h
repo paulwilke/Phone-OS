@@ -9,6 +9,8 @@
 //   setRegister(address, reg, value), setRegisters(address, reg, {bytes…})   scripting
 //   setRegister16(address, reg, value)                                       little endian
 //   removeChip(address)                                                      the chip stops answering
+//   silentFor(address, n)                                                    the next n calls to the chip are not
+//                                                                            acknowledged, then it answers again
 //   refuseWrites(address, bool)                                              the chip acknowledges but a write fails
 //   refuseRegisterWrite(address, reg)                                        a write that touches this register fails
 //   addFifo(address, dataReg, countReg)  reading dataReg takes the next queued byte (0 when empty); reading
@@ -43,7 +45,7 @@ public:
   explicit FakeI2cBus(const FakeDelay* time = nullptr) : time_(time) {}
 
   bool write(uint8_t address, const uint8_t* data, size_t len) override {
-    if (!chips_.count(address)) return false;
+    if (!answers(address)) return false;
     log(address, true, std::vector<uint8_t>(data, data + len));
     pendingReply_.erase(address);
     replyAt_[address] = 0;
@@ -66,7 +68,7 @@ public:
   }
 
   bool read(uint8_t address, uint8_t* out, size_t len) override {
-    if (!chips_.count(address)) return false;
+    if (!answers(address)) return false;
     const auto pending = pendingReply_.find(address);
     if (pending != pendingReply_.end()) {
       // Reads continue where the last one stopped, so a long reply can be taken in pieces.
@@ -92,7 +94,7 @@ public:
   }
 
   bool writeRead(uint8_t address, const uint8_t* data, size_t len, uint8_t* out, size_t outLen) override {
-    if (!chips_.count(address)) return false;
+    if (!answers(address)) return false;
     ++repeatedStarts_[address];
     log(address, true, std::vector<uint8_t>(data, data + len));
     pendingReply_.erase(address);
@@ -106,6 +108,7 @@ public:
   // Scripting.
   void addChip(uint8_t address) { chips_.insert(address); }
   void removeChip(uint8_t address) { chips_.erase(address); }
+  void silentFor(uint8_t address, int calls) { silent_[address] = calls; }
   void setRegister(uint8_t address, uint8_t reg, uint8_t value) { regs_[{address, reg}] = value; }
   void setRegisters(uint8_t address, uint8_t reg, const std::vector<uint8_t>& bytes) {
     for (uint8_t b : bytes) regs_[{address, reg++}] = b;
@@ -156,6 +159,13 @@ public:
   }
 
 private:
+  bool answers(uint8_t address) {
+    if (!chips_.count(address)) return false;
+    int& silent = silent_[address];
+    if (silent == 0) return true;
+    --silent;
+    return false;
+  }
   size_t fifoSize(uint8_t address, uint8_t dataReg) { return fifos_[{address, dataReg}].size(); }
   void log(uint8_t address, bool isWrite, std::vector<uint8_t> data) {
     log_.push_back({time_ ? time_->elapsedMs() : 0, address, isWrite, std::move(data)});
@@ -163,6 +173,7 @@ private:
 
   const FakeDelay* time_;
   std::set<uint8_t> chips_;
+  std::map<uint8_t, int> silent_;
   std::set<uint8_t> refuseAll_;
   std::set<std::pair<uint8_t, uint8_t>> refuseReg_;
   std::map<std::pair<uint8_t, uint8_t>, uint8_t> regs_;
