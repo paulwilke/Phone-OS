@@ -165,6 +165,7 @@ recipient.new-number = "Nové číslo"
 recipient.cancel = "Zrušit"
 recipient.none = "Není komu psát"
 
+sms.canned.pick-me-up = "Vyzvedni me, potrebuji te"
 sms.canned.on-my-way = "Uz jdu"
 sms.canned.arrived = "Jsem tady"
 sms.canned.call-me = "Zavolej mi"

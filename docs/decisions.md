@@ -728,6 +728,17 @@ Reason: The table comes from `lang/`, so a new language cannot be forgotten on t
 Consequences: `test_shipped_languages` (the default table is `lang/`, English first, each catalog of its own code), `test_shipped_languages_chosen` (cs and sk switched off leave en, de, fr). Not host-tested: `ShippedCatalogs.h` itself, which needs the device's heap functions; it only walks the table. Czech and Slovak on the device are open point 48.
 Verified: host-tested; compiled; not verified on the device
 
+## D-74: A seventh ready-made message asks to be picked up, and it comes first
+Date: 2026-12-17   Status: decided
+Decided by: owner (2026-12-17: a message like "I need you, pick me up" was missing when the bus did not come and the battery was too low to type); agent (the words, that it is first, the width check)
+
+Context: On 2026-12-17 the child needed to be picked up; the battery was almost empty and there was no time to type. The six ready-made messages (D-70) have "Please call me" and "I will be late", but nothing that asks to be fetched. Something as specific as "the bus did not come" is too narrow for a ready-made message.
+Options: A seventh message at the end of the list. The same message first. The SOS "pick me up" (a different flow, with a countdown and the position) for this case.
+Decision: `sms.canned.pick-me-up` as the first row: "Come pick me up", German "Brauche dich, hol mich ab", French "Viens me chercher, vite", Czech "Vyzvedni me, potrebuji te", Slovak "Pridi pre mna, prosim" (the last two without diacritics, D-60). One key on the page sends it.
+Reason: In that moment the first row is the one that is reached; the SOS is for danger, not for a missed bus.
+Consequences: The other six move down one row. A catalog row of a list is not shortened, so a test now holds every ready-made message of every shipped language to the width of a row (the first wording, "Please pick me up, I need you", was 251 px for a row of 226; the second, "Pick me up, I need you", fit in English but not in the pseudo-language of the layout tests, which makes every word 40 % longer). Tests: `test_the_first_ready_made_message_asks_to_be_picked_up_and_one_key_sends_it` and the width check in `test_screen_compose`.
+Verified: host-tested; compiled; not verified on the device
+
 ## D-75: A power switch that keeps failing is logged once, and a silent expander is tried a second time at start
 Date: 2026-12-17   Status: decided
 Decided by: owner (2026-12-17: issue 103, what "done" means); agent (the closing line with its count, the pause of 100 ms, the start line on the card)
