@@ -20,6 +20,18 @@ void test_a_chip_nobody_added_does_not_acknowledge() {
   TEST_ASSERT_FALSE(bus.probe(0x20));
 }
 
+void test_a_silent_chip_ignores_the_given_number_of_calls_then_answers() {
+  FakeI2cBus bus;
+  bus.addChip(0x20);
+  bus.silentFor(0x20, 2);
+  uint8_t v = 0;
+  TEST_ASSERT_FALSE(bus.probe(0x20));
+  TEST_ASSERT_FALSE(bus.readRegister(0x20, 0x02, v));
+  TEST_ASSERT_TRUE(bus.probe(0x20));
+  TEST_ASSERT_TRUE(bus.readRegister(0x20, 0x02, v));
+  TEST_ASSERT_EQUAL(3, bus.transactions().size());  // the probe, the register byte and its read; the ignored calls are not logged
+}
+
 void test_a_write_lands_in_the_registers_and_reads_back() {
   FakeI2cBus bus;
   bus.addChip(0x20);
@@ -105,6 +117,7 @@ void test_the_uart_delivers_what_was_fed_and_keeps_what_was_sent() {
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_a_chip_nobody_added_does_not_acknowledge);
+  RUN_TEST(test_a_silent_chip_ignores_the_given_number_of_calls_then_answers);
   RUN_TEST(test_a_write_lands_in_the_registers_and_reads_back);
   RUN_TEST(test_a_16_bit_register_is_little_endian);
   RUN_TEST(test_a_refused_write_fails_and_changes_nothing);

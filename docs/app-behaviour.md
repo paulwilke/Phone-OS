@@ -77,6 +77,11 @@ Tests in `test/test_positioning/`.
 | POS-16 | A start-up fix runs out its time even if the receiver cannot be switched on | `test_a_start_up_fix_runs_out_its_time_even_if_the_receiver_cannot_be_switched_on` | — | done |
 | POS-17 | Other reasons never end or log a start-up fix that was not requested | `test_the_end_of_a_startup_fix_is_not_claimed_by_other_reasons` | — | done |
 | POS-18 | The start-up fix is logged when it starts and when it ends | `test_the_startup_fix_is_logged` | — | done |
+| POS-19 | A switch-on that keeps failing is logged at its first failure and once more, with the number of tries, when it works | `test_a_switch_that_keeps_failing_is_logged_once_and_once_more_when_it_works` | — | done |
+| POS-20 | A switch-off that keeps failing is logged once, and once more when it works | `test_a_switch_off_that_keeps_failing_is_logged_once` | — | done |
+| POS-21 | A start-up fix whose receiver cannot be switched on writes four lines in its three minutes at the loop's pace of 50 passes a second | `test_a_failing_start_up_fix_writes_four_lines_in_three_minutes` | — | done |
+| POS-22 | A run of failures that ended because no reason holds the receiver is closed with its count, and the next failure is logged again | `test_a_new_run_of_failures_is_logged_again` | — | done |
+| POS-23 | A run of failures that changes direction is closed before the next is logged | `test_a_run_that_changes_direction_is_closed_before_the_next_begins` | — | done |
 
 ## SchoolTime
 
