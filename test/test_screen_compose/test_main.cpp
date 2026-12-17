@@ -256,7 +256,7 @@ void test_with_free_text_the_ready_made_messages_are_one_key_away_and_typing_sta
   page.key(Key::Select);                                          // choosing one sends it, in the parents' language
   page.key(Key::Select);
   TEST_ASSERT_EQUAL(1, page.rig.modem.sent().size());
-  TEST_ASSERT_EQUAL_STRING("Pick me up, I need you", page.rig.modem.sent()[0].body.c_str());
+  TEST_ASSERT_EQUAL_STRING("Come pick me up", page.rig.modem.sent()[0].body.c_str());
   TEST_ASSERT_EQUAL_STRING("home", page.rig.nav.last().c_str());
 }
 
@@ -331,7 +331,7 @@ void test_a_radio_contact_gets_the_message_over_the_radio() {
 void test_without_free_text_it_offers_ready_made_messages_and_a_tap_sends_one() {
   Page page(ProfileBuilder().childName("Alex").freeText(false).build());
   TEST_ASSERT_TRUE(page.says("Send one of these:", FontSize::Small));
-  for (const char* words : {"Pick me up, I need you", "I am on my way", "I have arrived", "Please call me", "I will be late"})   // five fit the window, the rest are behind it
+  for (const char* words : {"Come pick me up", "I am on my way", "I have arrived", "Please call me", "I will be late"})   // five fit the window, the rest are behind it
     TEST_ASSERT_TRUE_MESSAGE(page.says(words) || shows::text(page.rig.frame, words, FontSize::Text, kContent, true), words);
   TEST_ASSERT_EQUAL_STRING("", page.screen.text().c_str());
   page.type("free text");                                            // typing is not offered
@@ -350,7 +350,7 @@ void test_the_first_ready_made_message_asks_to_be_picked_up_and_one_key_sends_it
   Page page(ProfileBuilder().childName("Alex").freeText(false).build());
   page.key(Key::Select);
   TEST_ASSERT_EQUAL(1, page.rig.modem.sent().size());
-  TEST_ASSERT_EQUAL_STRING("Pick me up, I need you", page.rig.modem.sent()[0].body.c_str());
+  TEST_ASSERT_EQUAL_STRING("Come pick me up", page.rig.modem.sent()[0].body.c_str());
 }
 
 void test_a_ready_made_message_goes_out_in_the_parents_language_not_the_childs() {
@@ -371,11 +371,11 @@ void test_without_an_sms_language_a_ready_made_message_goes_out_in_the_interface
 
 void test_a_tap_on_a_ready_made_message_sends_it_and_back_goes_back() {
   Page page(ProfileBuilder().childName("Alex").freeText(false).build());
-  const Rect first = shows::where(page.rig.frame, "I am on my way", FontSize::Text, kContent, true).value();
+  const Rect first = shows::where(page.rig.frame, "Come pick me up", FontSize::Text, kContent, true).value();
   TEST_ASSERT_TRUE(page.screen.handle(Input::touch(first.x + 5, first.y + 5)));      // the first row, shown selected
-  TEST_ASSERT_EQUAL_STRING("I am on my way", page.rig.modem.sent()[0].body.c_str());
+  TEST_ASSERT_EQUAL_STRING("Come pick me up", page.rig.modem.sent()[0].body.c_str());
   page.rig.session.recipient = kParentOne;
-  for (int i = 0; i < 5; ++i) page.key(Key::Down);                                   // the sixth is behind the window
+  for (int i = 0; i < 6; ++i) page.key(Key::Down);                                   // the seventh is behind the window
   const Rect row = shows::where(page.rig.frame, "Thank you", FontSize::Text, kContent, true).value();
   TEST_ASSERT_TRUE(page.screen.handle(Input::touch(row.x + 5, row.y + 5)));
   TEST_ASSERT_EQUAL_STRING("Thank you", page.rig.modem.sent()[1].body.c_str());
