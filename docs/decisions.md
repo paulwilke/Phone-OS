@@ -705,3 +705,14 @@ Decision: Two lines. In standby (`PowerDecision::standby`: on the battery, no ca
 Reason: An empty emergency phone is switched on for one call or one message; that start must not be cut off by the line that protects the cell. Standby is where the charge goes unnoticed, so that is where the reserve is kept.
 Consequences: The device is unreachable about 1.5 to 2 hours earlier at the end of a discharge in standby (110 mAh at 60 mA). The battery bar still ends at 3300 mV, so it shows a few percent when the reserve line switches off. `kBatteryReserveMv` in `src/hal/Power.h`, `LowVoltageGuard` in `src/board/LowVoltageGuard.h`; tests in `test_low_voltage_guard` (both lines, use and a cable start the count again, the empty line wins) and `test_power_policy` (standby in every combination of the inputs). With modem sleep forbidden or without a network the device can still be in standby: the reserve line does not depend on the modem.
 Verified: host-tested; compiled; not verified on the device
+
+## D-72: The default battery size is 1400 mAh
+Date: 2026-12-17   Status: decided
+Decided by: owner (2026-12-17: act on issue 96); agent (the number)
+
+Context: The firmware assumed 1500 mAh, from the maker's page (D-5). A user of another firmware took a T-Deck MAX apart and found a cell of 1400 mAh, the same as in the T-Deck Pro (issue 96). The gauge of our device learned a full charge of 1325 to 1397 mAh over the discharges of 2026-12, which fits 1400 and not 1500.
+Options: Keep 1500 (the gauge's design capacity and the charge current stay 7 % too high). Change the default to 1400 (a device whose settings.toml names 1500 keeps it until the parents change it).
+Decision: The default of `[battery] capacity_mah` is 1400 mAh. A device without the key writes 1400 into the gauge's design capacity at its next start (once, "Battery: the fuel gauge capacity set to 1400 mAh ..."), and the charge current becomes 0.65 C of it, 896 mA instead of 960.
+Reason: The cell that was looked at, and what our gauge learned, both say 1400. A size that is too large makes the gauge's percentage and the charge current too high.
+Consequences: `Profile::batteryCapacityMah` and `board::kDefaultBatteryMah` (a test pins that they agree), `config/schema.toml` and the generated files. Tests: `test_config_loader` (the default), `test_upgrade_3_2`, `test_charger` (896 mA). A `settings.toml` that names 1500 is not changed by the firmware.
+Verified: host-tested; compiled; not verified on the device

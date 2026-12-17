@@ -77,7 +77,7 @@ inline constexpr KeyDef kKeys[] = {
      "config.modem.apn.label", "config.modem.apn.help", "modemApn", "advanced"},
     // settings / [battery]
     {"settings", "battery", "capacity_mah", KeyType::Integer, false, false, Apply::Restart,
-     "1500", 100, 10000, "",
+     "1400", 100, 10000, "",
      "config.battery.capacity_mah.label", "config.battery.capacity_mah.help", "batteryCapacityMah", "advanced"},
     // settings / [interface]
     {"settings", "interface", "language", KeyType::CatalogCode, false, false, Apply::Restart,
