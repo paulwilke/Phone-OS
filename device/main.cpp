@@ -10,6 +10,8 @@
 #include <Arduino.h>
 #include <Wire.h>
 #include <esp_system.h>
+#include <esp_task_wdt.h>
+#include <esp_system.h>
 
 #include <memory>
 
@@ -27,6 +29,7 @@
 #include <board/EinkDisplay.h>
 #include <board/GDEQ031T10Profile.h>
 #include <board/EpdWire.h>
+#include <board/ResetCause.h>
 #include <board/KeyboardDecoder.h>
 #include <board/LoopStats.h>
 #include <board/LowVoltageGuard.h>
@@ -213,6 +216,22 @@ void powerOff() {
   }
 }
 
+// The chip's reset reason in the words of board::ResetCause (D-76).
+board::ResetCause resetCause() {
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON: return board::ResetCause::PowerOn;
+    case ESP_RST_SW: return board::ResetCause::Software;
+    case ESP_RST_PANIC: return board::ResetCause::Crash;
+    case ESP_RST_INT_WDT:
+    case ESP_RST_TASK_WDT:
+    case ESP_RST_WDT: return board::ResetCause::Watchdog;
+    case ESP_RST_BROWNOUT: return board::ResetCause::Brownout;
+    case ESP_RST_DEEPSLEEP: return board::ResetCause::Sleep;
+    case ESP_RST_EXT: return board::ResetCause::External;
+    default: return board::ResetCause::Unknown;
+  }
+}
+
 }  // namespace
 
 void setup() {
@@ -231,6 +250,7 @@ void setup() {
   // The card first: what the other parts say about themselves is then written to it.
   boardSpi();  // starts the one SPI bus before anything on it is asked
   sdCard.begin(eventLog);
+  eventLog.log(board::resetCauseLine(resetCause()));
   // The idle level of the three wake lines, with the pull-ups of board::powerUp in place: a line that idles low
   // is armed to wake on high (device/Sleep.h, D-34), and this line says which it is, on the cable too.
   eventLog.log(std::string("Wake lines: keyboard ") + (gpio.read(board::pin::kKeyboardInterrupt) ? "high" : "low") +
@@ -271,6 +291,11 @@ void setup() {
   timeSync.setZoneRule([](uint32_t epoch, int fallback) { return runtime ? runtime->core().zoneOffsetMinutes(epoch, fallback) : fallback; });
   power->setEnabled(PowerDomain::Cellular, true);
   eventLog.log("Boot: the runtime runs, firmware " + firmwareVersion);
+  // The loop is watched from here on (D-76): the SDK already runs the task watchdog for the idle task of core 0;
+  // this raises its time to the longest pass known and adds the loop, which then restarts the device when it hangs.
+  // On ESP-IDF 4.4 a second init only changes the time and the panic. The start above is not watched: it runs once.
+  esp_task_wdt_init(board::kLoopWatchdogSeconds, true);
+  if (esp_task_wdt_add(nullptr) != ESP_OK) eventLog.log("Boot: the loop could not be put under the watchdog");
 }
 
 // Times a part of the loop pass for the statistics line (decisions D-20, D-25).
@@ -283,6 +308,7 @@ struct SectionTimer {
 
 void loop() {
   using Section = board::LoopStats::Section;
+  esp_task_wdt_reset();  // one pass, one feed: a pass that never ends restarts the device (D-76)
   const uint32_t now = millis();
   const uint32_t passStartUs = micros();
   {

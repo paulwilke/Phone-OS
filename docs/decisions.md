@@ -738,3 +738,14 @@ Decision: `sms.canned.pick-me-up` as the first row: "Come pick me up", German "B
 Reason: In that moment the first row is the one that is reached; the SOS is for danger, not for a missed bus.
 Consequences: The other six move down one row. A catalog row of a list is not shortened, so a test now holds every ready-made message of every shipped language to the width of a row (the first wording, "Please pick me up, I need you", was 251 px for a row of 226; the second, "Pick me up, I need you", fit in English but not in the pseudo-language of the layout tests, which makes every word 40 % longer). Tests: `test_the_first_ready_made_message_asks_to_be_picked_up_and_one_key_sends_it` and the width check in `test_screen_compose`.
 Verified: host-tested; compiled; not verified on the device
+
+## D-76: The loop is watched for 30 s, and every start says why it happened
+Date: 2026-12-17   Status: decided
+Decided by: owner (2026-12-17: the watchdog comes before the first app, as the second opinion on apps advised); agent (the time, the lines)
+
+Context: The review of how Phone OS gets apps (second opinion of 2026-12-17) found that the loop had no watchdog: the SDK watches only the idle task of core 0, so a loop pass that never ends left the phone silent until someone pressed the reset. Nor did the firmware say why it had started, so the logs could not tell a crash from a flat battery, a flash or the power key. An app built into the firmware (the voice recorder comes next) makes both matter more.
+Options: The SDK's watchdog of 5 s on the loop. A longer time. A time per part of the loop.
+Decision: At the end of the start the loop is put under the task watchdog with 30 s and a restart (`board::kLoopWatchdogSeconds`); every pass feeds it once. The start itself is not watched. The first line on the card after the card is ready names the cause the chip reports: the supply, a restart by the firmware, a crash, the watchdog, a brownout, deep sleep or the reset line (`board::ResetCause`, `resetCauseLine`).
+Reason: The longest passes known are the start of the motion page (about 11 s) and the wait of the switch-off (up to 10 s); 5 s would end both, 30 s leaves room and still brings a hung phone back within a minute (about another minute to the network). A light sleep lasts at most 2 s, so the watchdog never runs out in a sleep.
+Consequences: A loop that hangs restarts the device; the line `Boot: started after the watchdog` says so. `startedAfterFailure()` marks a crash or the watchdog, which the crash lock of the first app will read. Tests: `test_reset_cause`. The number D-76 follows D-75 of the open PR 105.
+Verified: host-tested; on the device on 2026-12-17 a pass made to hang on purpose (a throwaway build) restarted the device after the watchdog and the next start logged `Boot: started after the watchdog: the loop hung for 30 s or an interrupt hung`; after the console's restart the line was `Boot: started after a restart by the firmware`.

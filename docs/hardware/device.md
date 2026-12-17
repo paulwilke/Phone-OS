@@ -29,6 +29,8 @@ The rule behind the split: **a bug found on the device gets a host test.** The h
 
 ## The start-up order
 
+The first line on the card after `SD card: ready` says why the processor started (`board::ResetCause`, D-76): `Boot: started after the supply came on`, `... after a restart by the firmware` (the console, a new configuration, a flash), `... after a crash of the firmware`, `... after the watchdog`, `... after the supply sagged too low (brownout)`. After `Boot: the runtime runs` the loop is under the task watchdog: a pass that takes longer than 30 s restarts the device.
+
 `board::powerUp()` (`src/board/PowerUp.cpp`) brings the board up: the expander first (all legs outputs, then the boot state `0x9E`/`0x02`, in which the modem is off and the resets are released), the front light off, the touch reset held low for 20 ms and given 50 ms to settle, the keyboard reset the same, the boot button as an input, the SPI's MISO with a pull-up, and the three wake lines (the keyboard's interrupt, the touch chip's, the modem's ring line) with the processor's pull-ups, so that an open-drain line idles high (decision D-34: without them the keyboard's and the ring line read low before every sleep of a night, and no sleep lasted). Without an answering expander nothing behind it is touched, the firmware says so, and the processor's own pins are still set.
 
 ## Building

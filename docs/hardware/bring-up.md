@@ -8,7 +8,7 @@ Before the first start: format the card FAT32 **with an MBR partition table** (m
 
 | # | Step | Expect | Date | Result |
 |---|---|---|---|---|
-| 1 | Flash and start. Read the first console lines | `Board: expander answers, started`; `SD card: ready`; `Keyboard: answers`; `Touch: CST66xx found`; `Display: profile GDEQ031T10 on UC8253, OTP waveform`; `Boot: the runtime runs` | | |
+| 1 | Flash and start. Read the first console lines | `Board: expander answers, started`; `SD card: ready`; `Boot: started after ...` (why it started, D-76); `Keyboard: answers`; `Touch: CST66xx found`; `Display: profile GDEQ031T10 on UC8253, OTP waveform`; `Boot: the runtime runs` | | |
 | 2 | Boots and shows a picture | a complete, upright, readable first picture (a full refresh with several flashes, about 3 s); not inverted (black text on white, not the reverse); no stripes, no cut-off at 120 rows; no console line "the panel stayed busy" | | |
 | 3 | Keyboard: type letters, Shift, Alt then a letter, Enter, Backspace, the `$` key, the mic key | the input is traced; letters are text, Enter select, Backspace back, `$` up, mic down; the symbol of the layer is the one printed on the key; no letter comes twice | | |
 | 4 | The three keys under the screen, left to right | home, inbox, compose (once for each press) | | |
