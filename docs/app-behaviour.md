@@ -504,6 +504,39 @@ Tests in `test/test_app_core/`.
 | APP-25 | The state has the Unix time (0 while unknown) and the uptime, to measure ages and idle times against | `test_the_state_has_the_time_to_measure_ages_against_and_what_the_radio_says` | — | done |
 | APP-26 | The state tells whether calls are possible: ready, SMS only, or IMS missing | `test_the_state_tells_whether_calls_are_possible` | — | done |
 
+## The voice recorder (an app, D-77)
+
+Not part of the core: an app built into the firmware behind `apps::Services` ([apps/recorder.md](apps/recorder.md)). Its rules are listed here because they are the phone's rules applied to it. Tests in `test/test_recorder/`.
+
+| Id | Behaviour | Test | Previous | Status |
+|---|---|---|---|---|
+| REC-01 | A minute's recording ends after a minute and is a complete WAV file | `test_a_recording_takes_a_minute_and_is_a_complete_wav_file` | — | done |
+| REC-02 | The card is written in pieces, not at every pass of the loop | `test_the_card_is_written_in_pieces_not_at_every_pass` | — | done |
+| REC-03 | Each press adds a minute | `test_each_press_adds_a_minute` | — | done |
+| REC-04 | A nonstop recording runs past the minute until it is stopped | `test_a_recording_until_stopped_runs_past_the_minute_until_stopped` | — | done |
+| REC-05 | A long recording goes to files of ten minutes without a gap | `test_a_long_recording_goes_to_files_of_ten_minutes_without_a_gap` | — | done |
+| REC-06 | A nonstop recording ends at the parents' longest | `test_a_recording_until_stopped_ends_at_the_parents_longest` | — | done |
+| REC-07 | A call ends a recording and keeps what was recorded | `test_a_call_ends_a_recording_and_keeps_what_was_recorded` | — | done |
+| REC-08 | Nothing starts during a call or school time | `test_nothing_starts_during_a_call_or_school_time` | — | done |
+| REC-09 | School time ends a recording | `test_school_time_ends_a_recording` | — | done |
+| REC-10 | A weak battery refuses a start and ends a recording, unless the cable is in | `test_a_weak_battery_refuses_a_start_and_ends_a_recording_unless_a_cable_is_in` | — | done |
+| REC-11 | A battery between the two lines lets a recording run on | `test_a_battery_between_the_two_lines_lets_a_recording_run_on` | — | done |
+| REC-12 | A hundred recordings are the most, and nothing is deleted by itself | `test_a_hundred_recordings_are_the_most_and_nothing_is_deleted_by_itself` | — | done |
+| REC-13 | A full card refuses a start and ends a recording before the reserve | `test_a_full_card_refuses_a_start_and_ends_a_recording_before_the_reserve` | — | done |
+| REC-14 | A card that refuses a write twice, a second apart, ends the recording | `test_a_card_that_refuses_a_write_twice_ends_the_recording` | — | done |
+| REC-15 | A codec that does not start leaves no file | `test_a_codec_that_does_not_start_leaves_no_file` | — | done |
+| REC-16 | A sound that drops out ends the recording and keeps it | `test_a_sound_that_drops_out_ends_the_recording_and_keeps_it` | — | done |
+| REC-17 | Lost samples are counted in the log, not hidden | `test_lost_samples_are_counted_in_the_log_not_hidden` | — | done |
+| REC-18 | The names say when; without a clock they are numbered | `test_the_names_say_when_and_without_a_clock_they_are_numbered` | — | done |
+| REC-19 | The list has the newest first, with its length | `test_the_list_has_the_newest_first_with_its_length` | — | done |
+| REC-20 | A recording cut short by a restart is put right at the next start | `test_a_recording_cut_short_by_a_restart_is_put_right_at_the_next_start` | — | done |
+| REC-21 | A playback gives the samples in order and ends by itself | `test_a_playback_gives_the_samples_in_order_and_ends_by_itself` | — | done |
+| REC-22 | A call ends a playback, and none starts during one | `test_a_call_ends_a_playback_and_none_starts_during_one` | — | done |
+| REC-23 | A file that is not a recording is not played | `test_a_file_that_is_not_a_recording_is_not_played` | — | done |
+| REC-24 | A recording is deleted, but not the one that runs | `test_a_recording_is_deleted_but_not_the_one_that_runs` | — | done |
+| REC-25 | The folder takes names, never paths | `test_the_folder_takes_names_never_paths` | — | done |
+| REC-26 | A write the card refuses once is tried again a second later, and no sample is lost | `test_a_write_the_card_refuses_once_is_tried_again_and_nothing_is_lost` | — | done |
+
 ## Not ported
 
 | Previous | Why |

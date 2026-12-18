@@ -41,6 +41,10 @@ What loss or theft means: whoever has the device or the card can read the contac
 
 Why there is no encryption: without flash encryption the key would lie readable in the processor's flash next to the card, and the parents' web page reads the log, so it would need the key as well. The device is a child's phone, not a privacy phone, and the limit is stated here instead.
 
+## The voice recorder's recordings
+
+When the parents switch the voice recorder on (D-77, [apps/recorder.md](apps/recorder.md)), its recordings are WAV files in `/memos/` on the card, in plain text like everything else there: whoever has the card can listen to them. They are fetched only with the parents' password, on the parents' page or with `scripts/memos.py`; the device never sends them over the mobile network. The USB console cannot read them itself, but it can read `secrets.toml`, which holds the page's password (see the USB console below). Recording other people without their consent can be against the law (in Germany section 201 StGB); the parents' help text says so, and the recorder is off until the parents switch it on.
+
 ## No device PIN
 
 The device has a pocket lock that needs two presses of Enter ([screen-lock.md](ui/screen-lock.md)). It keeps a pocket from pressing keys; it is no protection against a person: anyone can unlock it. A lock code against loss is an open point ([open-points.md](open-points.md)).

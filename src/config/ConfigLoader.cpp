@@ -279,6 +279,15 @@ void applyWifiSettings(const toml::Value& sec, Profile& p, std::vector<Diagnosti
   }
 }
 
+// The voice recorder (D-77): off unless the parents switch it on.
+void applyRecorder(const toml::Value& sec, Profile& p, std::vector<Diagnostic>& d) {
+  if (const toml::Value* v = sec.find("enabled")) checkBool(*v, "settings", "recorder.enabled", d, p.recorder.enabled);
+  if (const toml::Value* v = sec.find("longest_minutes")) {
+    int64_t n = 0;
+    if (checkInt(*v, "settings", "recorder.longest_minutes", 10, 480, d, n)) p.recorder.longestMinutes = (int)n;
+  }
+}
+
 void applyRadio(const toml::Value& sec, Profile& p, std::vector<Diagnostic>& d) {
   if (const toml::Value* v = sec.find("name")) checkStr(*v, "settings", "radio.name", 0, 32, d, p.radioName);
   if (const toml::Value* v = sec.find("peer")) checkStr(*v, "settings", "radio.peer", 0, 32, d, p.radioPeer);
@@ -360,7 +369,7 @@ void applyTileEntry(const toml::Value& entry, std::vector<std::string>& callTarg
 
 static const char* kSettingsTopLevel[] = {
   "child", "display", "modem", "battery", "interface", "sms", "features", "remote_queries",
-  "time", "log", "wifi", "radio", "mesh", "home", "quiet_hours", "tiles", nullptr
+  "time", "log", "wifi", "radio", "mesh", "home", "quiet_hours", "tiles", "recorder", nullptr
 };
 
 void loadSettings(const toml::Value& root, Profile& p, std::vector<Diagnostic>& d) {
@@ -413,6 +422,10 @@ void loadSettings(const toml::Value& root, Profile& p, std::vector<Diagnostic>& 
   if (const toml::Value* s = root.find("wifi")) {
     checkLeafKeys(d, *s, "settings", "wifi");
     applyWifiSettings(*s, p, d);
+  }
+  if (const toml::Value* s = root.find("recorder")) {
+    checkLeafKeys(d, *s, "settings", "recorder");
+    applyRecorder(*s, p, d);
   }
 
   // [radio] with [mesh] as alias for cards from the previous firmware

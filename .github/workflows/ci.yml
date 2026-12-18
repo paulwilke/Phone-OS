@@ -101,6 +101,9 @@ jobs:
       - name: USB tool tests
         run: python3 test/test_device_tools/test_tools.py
 
+      - name: Recordings tool tests
+        run: python3 test/test_device_tools/test_memos.py
+
       - name: Generated web page
         run: python3 scripts/gen_web.py --check
 

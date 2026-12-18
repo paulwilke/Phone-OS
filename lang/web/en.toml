@@ -102,6 +102,12 @@ config.radio.peer.help = "Name of the device to send radio messages to when no r
 
 # Home screen: which tiles of the second page the child sees
 config.home.label = "Home screen: second page"
+config.recorder.label = "Voice recorder"
+config.recorder.help = "The recordings stay on the card and are never sent over the mobile network."
+config.recorder.enabled.label = "Voice recorder"
+config.recorder.enabled.help = "Shows the voice recorder on the home screen. Not during school time. Recording other people without their consent may be against the law."
+config.recorder.longest_minutes.label = "Longest recording (minutes)"
+config.recorder.longest_minutes.help = "A recording until stopped ends after this many minutes. An hour of recording costs about an hour of battery."
 config.home.network.label = "Tile \"Network\""
 config.home.gps.label = "Tile \"GPS\""
 config.home.clock.label = "Tile \"Clock\""

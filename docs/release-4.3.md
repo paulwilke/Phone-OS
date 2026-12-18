@@ -1,0 +1,27 @@
+# Release 4.3
+
+Version 4.3.0 of Phone OS (4.3.0: the first app built into the firmware, the voice recorder, off until the parents switch it on). What changed is in [../CHANGELOG.md](../CHANGELOG.md). Everything about 4.2 that this page does not change ([release-4.2.md](release-4.2.md)) stays, 4.2.12 included.
+
+## What changes for the parents
+
+- **A voice recorder the parents can switch on** (D-77, issue 98). On the parents' page, Basics, **Voice recorder**: off by default. Switched on, the child has a tile **Recorder**. **Longest recording (minutes)** is where a nonstop recording ends (120 by default).
+- **The recordings stay on the card.** Fetch them on the parents' page (**Files**, folder `memos`, **Download**) or with `python3 scripts/memos.py pull` over Wi-Fi or the USB cable ([apps/recorder.md](apps/recorder.md)). The device never sends them over the mobile network. A minute is about 1.9 MB.
+- **Download on the Files tab reads the whole file, byte for byte.** It read the first 12 KB of a file as text before.
+- **The law.** Recording other people without their consent can be against the law (in Germany section 201 StGB); the help text on the page says so.
+
+## What changes for the child
+
+- **Recorder** (when switched on): **Record a minute**, a press or a tap for one more; **Record nonstop** until **Stop**. The recordings are listed to play and to delete after a question. Not during school time; a call, the lock and leaving the page end a recording and keep what was recorded ([ui/screen-recorder.md](ui/screen-recorder.md)).
+
+## What was checked, and where
+
+| Kind | What | Where |
+|---|---|---|
+| Tested on the host | the recorder's rules (a minute, a minute more, nonstop in files of ten minutes, the call, school time, the battery, the card, the hundred recordings, the repair after a restart, the playback), the page in every language, the tile, the crash lock's change of `settings.toml`, the layer check that an app cannot reach the core, the page's download in pieces, `scripts/memos.py`; each with a counter-check where it matters | `pio test -e native`, `test/test_web_page`, `test/test_device_tools/test_memos.py`, `test/test_check_layers` |
+| Run in the simulator | the scenario `voice-recorder.txt`: a minute and one more, nonstop, a call in the middle, leaving the page, a playback, deleting | `pio run -e sim` |
+| Compiled | the firmware with and without the recorder (`-D PHONE_OS_APP_RECORDER=0`) | `pio run -e device` |
+| Verified on the device | the sound path on 2026-12-17 (a throwaway probe: a tone out and back, a recording played); the recorder itself not yet (open point 49) | [decisions.md](decisions.md) D-77 |
+
+## What the owner tries on the device
+
+For 4.3.0: switch the recorder on (page, Basics); the tile **Recorder** appears after the restart. Record a minute and add one; record nonstop and stop it; fetch both on the page and play them on a computer; play one on the device; a call during a recording (open point 49).

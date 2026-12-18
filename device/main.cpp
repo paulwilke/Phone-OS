@@ -30,6 +30,10 @@
 #include <board/GDEQ031T10Profile.h>
 #include <board/EpdWire.h>
 #include <board/ResetCause.h>
+#include <apps/Apps.h>
+#include <board/Es8311.h>
+#include <config/AppSwitch.h>
+#include <ui/ScreenIds.h>
 #include <board/KeyboardDecoder.h>
 #include <board/LoopStats.h>
 #include <board/LowVoltageGuard.h>
@@ -54,6 +58,7 @@
 #include "Esp32I2cBus.h"
 #include "Esp32Millis.h"
 #include "Esp32SdVolume.h"
+#include "Esp32Sound.h"
 #include "Esp32SpiPort.h"
 #include "Esp32TcpListener.h"
 #include "Esp32UartPort.h"
@@ -101,6 +106,14 @@ board::BoardMotion motion(expander, motionHub, delays);
 Esp32UartPort modemUart(Serial1, 115200, board::pin::kModemUartRx, board::pin::kModemUartTx, 4096);  // D-41
 Esp32UartPort gnssUart(Serial2, 38400, board::pin::kGnssUartRx, board::pin::kGnssUartTx);
 board::ModemTransport modemTransport(modemUart, expander, gpio, delays, millisSource, eventLog);
+#if PHONE_OS_APP_RECORDER
+// The voice recorder's sound (D-77); the speaker's owner is the modem's transport, whose wish always wins.
+board::Es8311 codec(i2cBus);
+Esp32Sound sound(codec, modemTransport.speaker());
+#endif
+// The crash lock of an app (D-77): which app's page was open, kept through a restart that is not a power cut.
+constexpr uint32_t kRecorderOpen = 0x52454331;   // "REC1"
+RTC_NOINIT_ATTR uint32_t appOpen;
 board::TimeSync timeSync(deviceClock, eventLog);
 
 // The panel, driven with the GDEQ031T10 profile (docs/hardware/device-display.md). A build without a profile says so at
@@ -248,7 +261,8 @@ void setup() {
   // The card first: what the other parts say about themselves is then written to it.
   boardSpi();  // starts the one SPI bus before anything on it is asked
   sdCard.begin(eventLog);
-  eventLog.log(board::resetCauseLine(resetCause()));
+  const board::ResetCause cause = resetCause();
+  eventLog.log(board::resetCauseLine(cause));
   // On the card too, not only on the console: a silent expander was seen in the log only as a modem that
   // could not be switched on (issue 103).
   eventLog.log(std::string("Board: expander ") +
@@ -262,6 +276,14 @@ void setup() {
                ", touch " + (gpio.read(board::pin::kTouchInterrupt) ? "high" : "low") +
                ", ring " + (gpio.read(board::pin::kModemRing) ? "high" : "low"));
   configStore.recover();
+  // An app whose page was open when the firmware crashed or hung is switched off until the parents switch it on.
+  if (board::startedAfterFailure(cause) && appOpen == kRecorderOpen) {
+    std::string settings;
+    if (configStore.read("/config/settings.toml", settings, 32768) && config::switchOffApp(settings, "recorder") &&
+        configStore.write("/config/settings.toml", settings))
+      eventLog.log("Recorder: switched off, its page was open when the firmware failed; the parents switch it on again");
+  }
+  appOpen = 0;
   const config::ConfigLoader::Result loaded = config::ConfigLoader(configStore).load();
   batteryMah = loaded.profile.batteryCapacityMah;
 
@@ -290,7 +312,13 @@ void setup() {
   firmwareVersion = shipped::version();
   runtime.reset(new boot::Runtime(
       boot::Capabilities{deviceClock, *power, *modem, *gnss, haptic, eventLog, configStore, wifi, tcpServer, flashAssets, display,
-                         [] { return (uint32_t)esp_random(); }, firmwareVersion.c_str(), nullptr, &motion, kBoardName, &messageLog},
+                         [] { return (uint32_t)esp_random(); }, firmwareVersion.c_str(), nullptr, &motion, kBoardName, &messageLog,
+#if PHONE_OS_APP_RECORDER
+                         &sound
+#else
+                         nullptr
+#endif
+                         },
       translator, millis()));
   // The named zone of settings.toml is in force when the time sync writes its line about a new time.
   timeSync.setZoneRule([](uint32_t epoch, int fallback) { return runtime ? runtime->core().zoneOffsetMinutes(epoch, fallback) : fallback; });
@@ -314,6 +342,7 @@ struct SectionTimer {
 void loop() {
   using Section = board::LoopStats::Section;
   esp_task_wdt_reset();  // one pass, one feed: a pass that never ends restarts the device (D-76)
+  appOpen = runtime && runtime->stack().visibleId() == ui::screen::kRecorder ? kRecorderOpen : 0;
   const uint32_t now = millis();
   const uint32_t passStartUs = micros();
   {

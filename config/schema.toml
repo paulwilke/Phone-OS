@@ -192,6 +192,14 @@ field   = ""
 
 [[section]]
 file    = "settings"
+name    = "recorder"
+list    = false
+label   = "config.recorder.label"
+help    = "config.recorder.help"
+field   = ""
+
+[[section]]
+file    = "settings"
 name    = "quiet_hours"
 list    = true
 label   = "config.quiet_hours.label"
@@ -712,6 +720,41 @@ widget  = "checkbox"
 label   = "config.home.status.label"
 help    = "config.home.status.help"
 field   = "home.status"
+apply   = "restart"
+secret  = false
+required = false
+
+# ---------------------------------------------------------------------------
+# Keys — settings.toml / [recorder]
+# The voice recorder (D-77): off until the parents switch it on; a recording until stopped ends at the longest.
+# ---------------------------------------------------------------------------
+
+[[key]]
+file    = "settings"
+section = "recorder"
+group   = "basics"
+name    = "enabled"
+type    = "bool"
+default = "false"
+label   = "config.recorder.enabled.label"
+help    = "config.recorder.enabled.help"
+field   = "recorder.enabled"
+apply   = "restart"
+secret  = false
+required = false
+
+[[key]]
+file    = "settings"
+section = "recorder"
+group   = "basics"
+name    = "longest_minutes"
+type    = "integer"
+default = "120"
+min_val = 10
+max_val = 480
+label   = "config.recorder.longest_minutes.label"
+help    = "config.recorder.longest_minutes.help"
+field   = "recorder.longestMinutes"
 apply   = "restart"
 secret  = false
 required = false

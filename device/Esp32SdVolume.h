@@ -28,7 +28,12 @@ public:
 
   int64_t freeBytes() override {
     if (!mounted_) return -1;
-    return (int64_t)SD.totalBytes() - (int64_t)SD.usedBytes();
+    // Both ask the card for its free clusters and give 0 when it does not answer: 0 - 0 would read as a full
+    // card. Seen on the device on 2026-12-18, a recording ended "the card is full" on a card with gigabytes free.
+    const uint64_t total = SD.totalBytes();
+    const uint64_t used = SD.usedBytes();
+    if (total == 0 || used == 0 || used > total) return -1;   // unknown: a card in use always has a used cluster
+    return (int64_t)(total - used);
   }
 
   bool exists(const std::string& path) override { return mounted_ && SD.exists(path.c_str()); }
@@ -75,6 +80,15 @@ public:
     const size_t written = f.write(data, len);
     f.close();
     return written == len;
+  }
+  bool writeAt(const std::string& path, uint64_t offset, const uint8_t* data, size_t len) override {
+    if (!mounted_) return false;
+    // "r+" keeps the file and its size: the only mode that writes inside a file (the library's FILE_WRITE empties it).
+    File f = SD.open(path.c_str(), "r+");
+    if (!f || f.isDirectory()) return false;
+    const bool ok = offset + len <= f.size() && f.seek((uint32_t)offset) && f.write(data, len) == len;
+    f.close();
+    return ok;
   }
   bool rename(const std::string& from, const std::string& to) override { return mounted_ && SD.rename(from.c_str(), to.c_str()); }
   bool removeFile(const std::string& path) override { return mounted_ && SD.remove(path.c_str()); }

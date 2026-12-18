@@ -117,6 +117,14 @@ public:
     n.data.append((const char*)data, len);
     return true;
   }
+  bool writeAt(const std::string& path, uint64_t offset, const uint8_t* data, size_t len) override {
+    if (!mutate("writeAt " + path)) return false;
+    if (failAll_) return false;
+    const auto it = nodes_.find(key(path));
+    if (it == nodes_.end() || it->second.isDir || offset + len > it->second.data.size()) return false;
+    std::memcpy(&it->second.data[(size_t)offset], data, len);
+    return true;
+  }
   bool rename(const std::string& from, const std::string& to) override {
     if (!mutate("rename " + from + " " + to)) return false;
     if (failRenames_) return false;

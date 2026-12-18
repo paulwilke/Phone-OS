@@ -100,6 +100,12 @@ config.radio.peer.help                = "Nom de l'appareil auquel vont les messa
 
 # Home screen: which tiles of the second page the child sees
 config.home.label                     = "Écran d'accueil : seconde page"
+config.recorder.label = "Dictaphone"
+config.recorder.help = "Les enregistrements restent sur la carte et ne sont jamais envoyés par le réseau mobile."
+config.recorder.enabled.label = "Dictaphone"
+config.recorder.enabled.help = "Affiche le dictaphone sur l'écran d'accueil. Pas pendant l'école. Enregistrer d'autres personnes sans leur accord peut être interdit par la loi."
+config.recorder.longest_minutes.label = "Enregistrement le plus long (minutes)"
+config.recorder.longest_minutes.help = "Un enregistrement sans fin s'arrête après ce nombre de minutes. Une heure d'enregistrement coûte environ une heure de batterie."
 config.home.network.label             = "Tuile \"Réseau\""
 config.home.gps.label                 = "Tuile \"GPS\""
 config.home.clock.label               = "Tuile \"Heure\""

@@ -20,6 +20,7 @@
 #include "Delay.h"
 #include "Gpio.h"
 #include "MillisSource.h"
+#include "SpeakerRoute.h"
 #include "UartPort.h"
 #include "Xl9555.h"
 
@@ -31,7 +32,10 @@ constexpr uint32_t kPowerKeyLowMs = 1200;
 class ModemTransport : public AtTransport {
 public:
   ModemTransport(UartPort& uart, Xl9555& expander, Gpio& gpio, Delay& delay, MillisSource& millis, EventLog& log)
-      : uart_(uart), expander_(expander), gpio_(gpio), delay_(delay), millis_(millis), log_(log) {}
+      : uart_(uart), expander_(expander), gpio_(gpio), delay_(delay), millis_(millis), log_(log), speaker_(expander) {}
+
+  // The speaker's owner (D-77), which the codec's sound asks too: the modem's wish always wins.
+  SpeakerRoute& speaker() { return speaker_; }
 
   // Makes the DTR pin an output, low: the modem is awake.
   void begin();
@@ -53,6 +57,7 @@ private:
   Delay& delay_;
   MillisSource& millis_;
   EventLog& log_;
+  SpeakerRoute speaker_;
 };
 
 }  // namespace board

@@ -1,0 +1,82 @@
+# data: sim/data-recorder
+# The voice recorder (D-77): the parents switched it on. A minute's recording, made longer by a press; one until
+# stopped, ended by Back; a call that cuts a recording short and keeps what was recorded; leaving the page ends a
+# recording; school time refuses one; a playback; deleting with a question.
+advance 5s
+see home.recorder
+key down down down down down down select
+check screen recorder
+see recorder.title
+see recorder.record-minute
+check memos 0
+
+# A minute, and a press for one more: it ends by itself after two.
+key select
+advance 2s
+check recorder recording
+see recorder.recording
+key select
+advance 70s
+check recorder recording
+advance 60s
+check recorder idle
+check memos 1
+see recorder.saved
+
+# Until stopped: Back ends it and the page stays.
+key down select
+advance 30s
+check recorder recording
+see recorder.recorded time=0:30
+key back
+advance 1s
+check recorder idle
+check screen recorder
+check memos 2
+
+# A call comes in: the recording ends at once, what was recorded is kept.
+key up up select
+advance 5s
+check recorder recording
+call +491701111111
+advance 2s
+check recorder idle
+check screen call
+remote hangup
+advance 2s
+check memos 3
+check locked no
+check screen recorder
+see recorder.outcome.call
+
+# Leaving the page ends a recording.
+key down select
+advance 5s
+key home
+advance 1s
+check screen home
+check recorder idle
+check memos 4
+
+# A playback of the newest, then deleting it after the question; "keep" is where the selection starts.
+key select
+advance 1s
+check screen recorder
+key down down select
+see recorder.play
+key select
+advance 1s
+check recorder playing
+advance 10s
+check recorder idle
+key down select
+see recorder.delete-question
+key select
+check memos 4
+see recorder.play
+key down select
+key up select
+advance 1s
+check memos 3
+see recorder.title
+check log-has Recorder:

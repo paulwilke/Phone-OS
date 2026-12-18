@@ -56,6 +56,10 @@ motion = true  # restart
 tests = true  # restart
 status = true  # restart
 
+[recorder]
+enabled = false  # restart
+longest_minutes = 120  # restart
+
 [[quiet_hours]]
 days = "mon-fri"
 from = "08:00"

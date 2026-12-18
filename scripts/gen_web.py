@@ -686,6 +686,23 @@ function filesOk(r) {{
 }}
 function filesFailed(e) {{ filesError(e && e.message ? e.message : t('web.form.error')); }}
 
+// A file of any size and kind, byte for byte (D-77: a recording is binary and megabytes long): the device answers
+// at most one buffer at a time, so the pieces are asked for with from= until X-File-Size is reached. An empty
+// piece ends it too, so that a file that shrank meanwhile does not loop.
+function downloadWhole(path) {{
+  var parts = [], received = 0;
+  function next() {{
+    return api('GET', '/api/file?path=' + encodeURIComponent(path) + '&from=' + received).then(filesOk)
+      .then(function(r) {{
+        var size = parseInt(r.headers.get('X-File-Size') || '0', 10);
+        return r.arrayBuffer().then(function(piece) {{
+          if (piece.byteLength) {{ parts.push(piece); received += piece.byteLength; }}
+          return piece.byteLength && received < size ? next() : parts;
+        }});
+      }});
+  }}
+  return next();
+}}
 function fileRow(dir, e) {{
   var tr = document.createElement('tr');
   var td1 = document.createElement('td');
@@ -714,12 +731,11 @@ function fileRow(dir, e) {{
     dlBtn.textContent = t('web.files.download');
     dlBtn.addEventListener('click', function() {{
       filesError('');
-      api('GET', '/api/file?path=' + encodeURIComponent(path)).then(filesOk)
-        .then(function(r) {{ return r.text(); }}).then(function(text) {{
-          var a = document.createElement('a');
-          a.href = URL.createObjectURL(new Blob([text]));
-          a.download = e.name; a.click();
-        }}).catch(filesFailed);
+      downloadWhole(path).then(function(parts) {{
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob(parts));
+        a.download = e.name; a.click();
+      }}).catch(filesFailed);
     }});
     var editBtn = document.createElement('button'); editBtn.className = 'action-btn btn-edit';
     editBtn.textContent = t('web.files.edit');
