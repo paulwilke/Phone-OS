@@ -1130,12 +1130,12 @@ recorder.outcome.call = "Přišel hovor. Záznam je uložen."
 recorder.outcome.school-time = "Ne během školy."
 recorder.outcome.low-battery = "Baterie je příliš slabá."
 recorder.outcome.card-full = "Karta je plná."
-recorder.outcome.too-many = "{count} záznamů: nejdřív nějaké smažte."
+recorder.outcome.too-many = "{count} záznamů: nejdřív nějaké smaž."
 recorder.outcome.card-error = "Karta záznam nepřijala."
 recorder.outcome.no-sound = "Mikrofon se nezapnul."
 recorder.outcome.longest = "Nejdelší povolený záznam je dosažen. Je uložen."
 recorder.outcome.bad-file = "Tento soubor nelze přehrát."
-recorder.outcome.not-deleted = "Záznam se nepodařilo smazat. Zkuste to prosím znovu."
+recorder.outcome.not-deleted = "Záznam se nepodařilo smazat. Zkus to znovu."
 )phone_os_toml");
 
 constexpr std::string_view kWebCs(R"phone_os_toml(# Čeština — stránka pro rodiče (webové rozhraní a konfigurační formulář). Slova telefonu jsou v ../cs.toml.
@@ -3176,12 +3176,12 @@ recorder.outcome.call = "Prišiel hovor. Záznam je uložený."
 recorder.outcome.school-time = "Nie počas školy."
 recorder.outcome.low-battery = "Batéria je príliš slabá."
 recorder.outcome.card-full = "Karta je plná."
-recorder.outcome.too-many = "{count} záznamov: najprv nejaké zmažte."
+recorder.outcome.too-many = "{count} záznamov: najprv nejaké zmaž."
 recorder.outcome.card-error = "Karta záznam neprijala."
 recorder.outcome.no-sound = "Mikrofón sa nezapol."
 recorder.outcome.longest = "Najdlhší povolený záznam je dosiahnutý. Je uložený."
 recorder.outcome.bad-file = "Tento súbor sa nedá prehrať."
-recorder.outcome.not-deleted = "Záznam sa nepodarilo zmazať. Skúste to prosím znova."
+recorder.outcome.not-deleted = "Záznam sa nepodarilo zmazať. Skús to znova."
 )phone_os_toml");
 
 constexpr std::string_view kWebSk(R"phone_os_toml(# Slovenčina — stránka rodičov (webové rozhranie a konfiguračný formulár). Slová zariadenia sú v ../sk.toml.
