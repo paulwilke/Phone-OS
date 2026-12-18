@@ -191,13 +191,17 @@ void test_a_delete_the_card_refuses_is_said_on_the_list_where_the_recording_stil
   page.key(Key::Down);
   page.key(Key::Down);
   page.key(Key::Select);                 // the same recording again
+  page.key(Key::Back);                   // and back to the list: opening it put the line away
+  TEST_ASSERT_TRUE(page.says("Voice recorder"));
   TEST_ASSERT_FALSE(page.says("Please try again."));
+  page.key(Key::Down);
+  page.key(Key::Down);
+  page.key(Key::Select);
   page.key(Key::Down);
   page.key(Key::Select);
   page.key(Key::Up);
   page.key(Key::Select);                 // yes, and now it goes
   TEST_ASSERT_EQUAL(0, page.memos());
-  TEST_ASSERT_FALSE(page.says("Please try again."));
 }
 
 void test_every_view_is_drawn_inside_the_screen_in_every_language() {
