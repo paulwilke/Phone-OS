@@ -130,4 +130,4 @@ Four to eight digits, or empty (the SIM has no PIN). The PIN goes into `AT+CPIN=
 
 ## `[battery] capacity_mah`
 
-The size of the battery in mAh, 100 to 10000, default 1500. The device writes it into the fuel gauge at start when the gauge holds another one ([device-power.md](../hardware/device-power.md)); a value outside the range is refused with `out-of-range` and the profile keeps the default, so a typo can never put a nonsense size into the chip.
+The size of the battery in mAh, 100 to 10000, default 1400 (D-72). The device writes it into the fuel gauge at start when the gauge holds another one ([device-power.md](../hardware/device-power.md)); a value outside the range is refused with `out-of-range` and the profile keeps the default, so a typo can never put a nonsense size into the chip.

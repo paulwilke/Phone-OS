@@ -11,7 +11,7 @@ The child's home screen is a grid of tiles, three in a row, on two pages. The fi
 ## What the child can do
 
 - **Phone**: choose whom to call from the list the parents made. The device dials only that list. A call is ended with **Hang up**, the whole bar under the screen; during a call the child changes the **Volume** with the buttons **Quieter** and **Louder** on the screen or the keys ▲ and ▼.
-- **Text**: choose whom to write to, then send one of six ready-made messages ("I am on my way", "I have arrived", "Please call me", "I will be late", "OK", "Thank you"). They are shown in the child's language and sent in the language the parents chose for texts. When the parents switched on free text (`free_text`), the child types any text at once and may choose **Other** and **New number**; a typed text is 160 characters, only 70 when it has accents. The ready-made messages stay one key away: while nothing is typed the key on the right says **Templates**.
+- **Text**: choose whom to write to, then send one of seven ready-made messages ("Come pick me up", "I am on my way", "I have arrived", "Please call me", "I will be late", "OK", "Thank you"). They are shown in the child's language and sent in the language the parents chose for texts. When the parents switched on free text (`free_text`), the child types any text at once and may choose **Other** and **New number**; a typed text is 160 characters, only 70 when it has accents. The ready-made messages stay one key away: while nothing is typed the key on the right says **Templates**.
 - **Inbox**: the messages that came in and those that were sent (the O key switches between **Inbox** and **Sent**, X deletes a message), with **Reply** and **Call back**. A message that has not left yet says "(waiting)"; one that arrived says "arrived".
 - **Light**: the front light of the screen, on and off.
 - **The power symbol**: switches the device off after asking "Switch off?" (not with the USB cable plugged in). A device that is off uses no power; switch it on again with the small switch on the right of the case.
@@ -81,7 +81,7 @@ The rest is on the parents' page or in the three files on the card. The keys mos
 | `settings.toml` | `[[quiet_hours]]` | the school-time windows |
 | `settings.toml` | `[[tiles]]` | the call buttons; without a contact ticked SOS the first is the SOS recipient |
 | `settings.toml` | `[time] timezone` | the time zone, for school time and the clock |
-| `settings.toml` | `[battery] capacity_mah` | the battery size, default 1500 |
+| `settings.toml` | `[battery] capacity_mah` | the battery size, default 1400 |
 | `contacts.toml` | `[[contact]] number`, `name`, `role`, `sos` | who may call and write; who gets the SOS |
 | `secrets.toml` | `sim_pin`, `web_password` | the SIM PIN and the password of the parents' page |
 
@@ -95,7 +95,7 @@ English, German and French are in the device. The child's language is chosen on 
 
 The device is charged through its USB cable. The **Status** page shows "Battery: 80%" (and ", charging" or ", full on cable" while a cable is plugged in) and "Remaining: 2 h 30 min". The time remaining is "unknown" while a cable is plugged in.
 
-The battery's gauge chip is delivered with a wrong battery size. At every start the device compares it with `[battery] capacity_mah` (the default is **1500** mAh) and writes the chip only when they differ. A percentage that the cell voltage contradicts is not shown: the page says "Battery: unknown" instead of a wrong number. On the device the size was written once and not again at the following starts, as intended (seen on 2026-10-15, [device-power.md](hardware/device-power.md)).
+The battery's gauge chip is delivered with a wrong battery size. At every start the device compares it with `[battery] capacity_mah` (the default is **1400** mAh) and writes the chip only when they differ. A percentage that the cell voltage contradicts is not shown: the page says "Battery: unknown" instead of a wrong number. On the device the size was written once and not again at the following starts, as intended (seen on 2026-10-15, [device-power.md](hardware/device-power.md)).
 
 ## No network, no SIM
 

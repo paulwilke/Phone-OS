@@ -11,7 +11,7 @@ L'écran d'accueil de l'enfant est une grille de tuiles, trois par rangée, sur 
 ## Ce que l'enfant peut faire
 
 - **Appels** : choisir qui appeler dans la liste faite par les parents. L'appareil ne compose que cette liste. Un appel se termine avec **Raccrocher**, toute la barre sous l'écran ; pendant l'appel, l'enfant règle le **Volume** avec les boutons **Moins fort** et **Plus fort** à l'écran ou les touches ▲ et ▼.
-- **Écrire** : choisir à qui écrire, puis envoyer l'un des six messages tout prêts ("Je suis en route", "Je suis arrivé", "Peux-tu m'appeler ?", "Je serai en retard", "OK", "Merci"). Ils s'affichent dans la langue de l'enfant et partent dans la langue que les parents ont choisie pour les textos. Si les parents ont activé le texte libre (`free_text`), l'enfant tape tout de suite n'importe quel texte et peut choisir **Autres** et **Nouveau numéro** ; un texte tapé compte 160 caractères, 70 seulement avec des accents. Les messages tout prêts restent à une touche : tant que rien n'est tapé, la touche de droite dit **Modèles**.
+- **Écrire** : choisir à qui écrire, puis envoyer l'un des sept messages tout prêts ("Viens me chercher, vite", "Je suis en route", "Je suis arrivé", "Peux-tu m'appeler ?", "Je serai en retard", "OK", "Merci"). Ils s'affichent dans la langue de l'enfant et partent dans la langue que les parents ont choisie pour les textos. Si les parents ont activé le texte libre (`free_text`), l'enfant tape tout de suite n'importe quel texte et peut choisir **Autres** et **Nouveau numéro** ; un texte tapé compte 160 caractères, 70 seulement avec des accents. Les messages tout prêts restent à une touche : tant que rien n'est tapé, la touche de droite dit **Modèles**.
 - **Courrier** : les messages reçus et envoyés (la touche O passe de **Réception** à **Envoyés**, X efface un message), avec **Répondre** et **Rappeler**. Un message qui n'est pas encore parti porte "(en attente)" ; un message arrivé, "arrivé".
 - **Lumière** : la lumière frontale de l'écran, allumée et éteinte.
 - **Le symbole d'arrêt** : éteint l'appareil après avoir demandé « Éteindre ? » (pas avec le câble USB branché). Un appareil éteint ne consomme rien ; le petit interrupteur à droite du boîtier le rallume.
@@ -81,7 +81,7 @@ Le reste est sur la page des parents ou dans les trois fichiers de la carte. Les
 | `settings.toml` | `[[quiet_hours]]` | les plages des heures de classe |
 | `settings.toml` | `[[tiles]]` | les boutons d'appel ; sans contact coché SOS, le premier est le destinataire du SOS |
 | `settings.toml` | `[time] timezone` | le fuseau horaire, pour les heures de classe et l'horloge |
-| `settings.toml` | `[battery] capacity_mah` | la taille de la batterie, 1500 par défaut |
+| `settings.toml` | `[battery] capacity_mah` | la taille de la batterie, 1400 par défaut |
 | `contacts.toml` | `[[contact]] number`, `name`, `role`, `sos` | qui peut appeler et écrire ; qui reçoit le SOS |
 | `secrets.toml` | `sim_pin`, `web_password` | le PIN de la SIM et le mot de passe de la page des parents |
 
@@ -95,7 +95,7 @@ L'anglais, l'allemand et le français sont dans l'appareil. La langue de l'enfan
 
 L'appareil se charge par son câble USB. La page **État** montre "Batterie : 80%" (et ", en charge" ou ", pleine sur secteur" tant qu'un câble est branché) et "Autonomie : 2 h 30 min". L'autonomie est "inconnue" tant qu'un câble est branché.
 
-La puce de mesure de la batterie est livrée avec une mauvaise taille de batterie. À chaque démarrage, l'appareil la compare à `[battery] capacity_mah` (par défaut **1500** mAh) et n'écrit dans la puce que si elles diffèrent. Un pourcentage que la tension de la cellule contredit n'est pas montré : la page dit "Batterie : inconnue" au lieu d'un faux chiffre. Sur l'appareil, la taille a été écrite une fois et pas de nouveau aux démarrages suivants, comme prévu (vu le 2026-10-15, [device-power.md](../hardware/device-power.md), en anglais).
+La puce de mesure de la batterie est livrée avec une mauvaise taille de batterie. À chaque démarrage, l'appareil la compare à `[battery] capacity_mah` (par défaut **1400** mAh) et n'écrit dans la puce que si elles diffèrent. Un pourcentage que la tension de la cellule contredit n'est pas montré : la page dit "Batterie : inconnue" au lieu d'un faux chiffre. Sur l'appareil, la taille a été écrite une fois et pas de nouveau aux démarrages suivants, comme prévu (vu le 2026-10-15, [device-power.md](../hardware/device-power.md), en anglais).
 
 ## Pas de réseau, pas de SIM
 

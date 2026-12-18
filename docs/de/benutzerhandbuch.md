@@ -11,7 +11,7 @@ Der Startbildschirm des Kindes ist ein Raster aus Kacheln, drei pro Reihe, auf z
 ## Was das Kind kann
 
 - **Telefon**: aussuchen, wen es anruft, aus der Liste der Eltern. Das Gerät wählt nur diese Liste. Ein Anruf endet mit **Auflegen**, der ganzen Leiste unter dem Bildschirm; im Gespräch stellt das Kind die **Lautstärke** mit den Knöpfen **Leiser** und **Lauter** auf dem Bildschirm oder mit den Tasten ▲ und ▼ ein.
-- **Text**: aussuchen, wem es schreibt, dann eine von sechs fertigen Nachrichten senden ("Ich bin unterwegs", "Ich bin angekommen", "Ruf mich bitte an", "Ich komme später", "OK", "Danke"). Sie erscheinen in der Sprache des Kindes und gehen in der Sprache ab, die die Eltern für Texte gewählt haben. Wenn die Eltern Freitext eingeschaltet haben (`free_text`), tippt das Kind sofort jeden Text und darf **Andere** und **Neue Nummer** wählen; ein getippter Text hat 160 Zeichen, mit Akzenten nur 70. Die fertigen Nachrichten bleiben eine Taste entfernt: Solange nichts getippt ist, heißt die rechte Taste **Vorlagen**.
+- **Text**: aussuchen, wem es schreibt, dann eine von sieben fertigen Nachrichten senden ("Brauche dich, hol mich ab", "Ich bin unterwegs", "Ich bin angekommen", "Ruf mich bitte an", "Ich komme später", "OK", "Danke"). Sie erscheinen in der Sprache des Kindes und gehen in der Sprache ab, die die Eltern für Texte gewählt haben. Wenn die Eltern Freitext eingeschaltet haben (`free_text`), tippt das Kind sofort jeden Text und darf **Andere** und **Neue Nummer** wählen; ein getippter Text hat 160 Zeichen, mit Akzenten nur 70. Die fertigen Nachrichten bleiben eine Taste entfernt: Solange nichts getippt ist, heißt die rechte Taste **Vorlagen**.
 - **Eingang**: die eingegangenen und die gesendeten Nachrichten (die Taste O schaltet zwischen **Eingang** und **Gesendet** um, X löscht eine Nachricht), mit **Antworten** und **Rückruf**. Eine Nachricht, die noch nicht abgegangen ist, trägt "(wartet)"; eine, die da ist, "angekommen".
 - **Licht**: das Frontlicht des Bildschirms, an und aus.
 - **Das Ausschalt-Symbol**: schaltet das Gerät aus, nachdem es "Ausschalten?" gefragt hat (nicht mit eingestecktem USB-Kabel). Ein ausgeschaltetes Gerät braucht keinen Strom; mit dem kleinen Schalter rechts am Gehäuse schaltet man es wieder ein.
@@ -81,7 +81,7 @@ Der Rest steht auf der Elternseite oder in den drei Dateien auf der Karte. Die S
 | `settings.toml` | `[[quiet_hours]]` | die Schulzeit-Fenster |
 | `settings.toml` | `[[tiles]]` | die Anrufknöpfe; ohne einen bei SOS angehakten Kontakt ist der erste der SOS-Empfänger |
 | `settings.toml` | `[time] timezone` | die Zeitzone, für Schulzeit und Uhr |
-| `settings.toml` | `[battery] capacity_mah` | die Akkugröße, Voreinstellung 1500 |
+| `settings.toml` | `[battery] capacity_mah` | die Akkugröße, Voreinstellung 1400 |
 | `contacts.toml` | `[[contact]] number`, `name`, `role`, `sos` | wer anrufen und schreiben darf; wer das SOS bekommt |
 | `secrets.toml` | `sim_pin`, `web_password` | die SIM-PIN und das Passwort der Elternseite |
 
@@ -95,7 +95,7 @@ Englisch, Deutsch und Französisch sind im Gerät. Die Sprache des Kindes wählt
 
 Das Gerät wird über sein USB-Kabel geladen. Die Seite **Status** zeigt "Akku: 80%" (und ", lädt" oder ", voll am Kabel", solange ein Kabel steckt) und "Restzeit: 2 h 30 min". Die Restzeit ist "unbekannt", solange ein Kabel steckt.
 
-Der Messchip des Akkus wird mit einer falschen Akkugröße geliefert. Bei jedem Start vergleicht das Gerät ihn mit `[battery] capacity_mah` (Voreinstellung **1500** mAh) und beschreibt den Chip nur, wenn beide sich unterscheiden. Eine Prozentzahl, der die Zellenspannung widerspricht, wird nicht gezeigt: Die Seite sagt "Akku: unbekannt" statt einer falschen Zahl. Am Gerät wurde die Größe einmal geschrieben und bei den folgenden Starts nicht wieder, wie vorgesehen (gesehen am 2026-10-15, [device-power.md](../hardware/device-power.md), englisch).
+Der Messchip des Akkus wird mit einer falschen Akkugröße geliefert. Bei jedem Start vergleicht das Gerät ihn mit `[battery] capacity_mah` (Voreinstellung **1400** mAh) und beschreibt den Chip nur, wenn beide sich unterscheiden. Eine Prozentzahl, der die Zellenspannung widerspricht, wird nicht gezeigt: Die Seite sagt "Akku: unbekannt" statt einer falschen Zahl. Am Gerät wurde die Größe einmal geschrieben und bei den folgenden Starts nicht wieder, wie vorgesehen (gesehen am 2026-10-15, [device-power.md](../hardware/device-power.md), englisch).
 
 ## Kein Netz, keine SIM
 
