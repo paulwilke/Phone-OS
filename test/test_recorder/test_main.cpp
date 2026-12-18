@@ -225,14 +225,36 @@ void test_a_full_card_refuses_a_start_and_ends_a_recording_before_the_reserve() 
   TEST_ASSERT_TRUE(rig.store.freeBytes() >= Recorder::kCardReserveBytes - 2 * (int64_t)Recorder::kWriteBytes - 3200);
 }
 
-void test_a_card_that_refuses_a_write_ends_the_recording() {
+void test_a_card_that_refuses_a_write_twice_ends_the_recording() {
   Rig rig;
   rig.recorder.record(true, rig.now);
   rig.run(3000);
   rig.store.failAllWrites(true);
   rig.run(1000);
+  TEST_ASSERT_EQUAL(Recorder::State::Recording, rig.recorder.state());   // the first refusal is tried again
+  TEST_ASSERT_TRUE(rig.services.logged("refused a write, trying again"));
+  rig.run(1000);
   TEST_ASSERT_EQUAL(Outcome::CardError, rig.recorder.outcome());
   TEST_ASSERT_FALSE(rig.sound.running());
+}
+
+void test_a_write_the_card_refuses_once_is_tried_again_and_nothing_is_lost() {
+  Rig rig;
+  rig.recorder.record(true, rig.now);
+  rig.run(3000);
+  rig.store.failAllWrites(true);
+  rig.run(700);                                       // one write falls in here and is refused
+  TEST_ASSERT_TRUE(rig.services.logged("refused a write, trying again"));
+  rig.store.failAllWrites(false);
+  rig.run(3300);
+  TEST_ASSERT_EQUAL(Recorder::State::Recording, rig.recorder.state());
+  rig.recorder.stop(Outcome::Saved);
+  const std::string name = rig.recorder.memos().front().name;
+  // Seven seconds of samples in the file, in order: the refused piece was written later, not dropped.
+  TEST_ASSERT_EQUAL_UINT32(7 * 16000 * 2, rig.headerData(name));
+  const std::string data = rig.file(name);
+  for (size_t i = 1; i < 7 * 16000; i += 997)
+    TEST_ASSERT_EQUAL_INT16((int16_t)(sampleAt(data, i - 1) + 1), sampleAt(data, i));
 }
 
 void test_a_codec_that_does_not_start_leaves_no_file() {
@@ -383,7 +405,8 @@ int main() {
   RUN_TEST(test_a_battery_between_the_two_lines_lets_a_recording_run_on);
   RUN_TEST(test_a_hundred_recordings_are_the_most_and_nothing_is_deleted_by_itself);
   RUN_TEST(test_a_full_card_refuses_a_start_and_ends_a_recording_before_the_reserve);
-  RUN_TEST(test_a_card_that_refuses_a_write_ends_the_recording);
+  RUN_TEST(test_a_card_that_refuses_a_write_twice_ends_the_recording);
+  RUN_TEST(test_a_write_the_card_refuses_once_is_tried_again_and_nothing_is_lost);
   RUN_TEST(test_a_codec_that_does_not_start_leaves_no_file);
   RUN_TEST(test_a_sound_that_drops_out_ends_the_recording_and_keeps_it);
   RUN_TEST(test_lost_samples_are_counted_in_the_log_not_hidden);

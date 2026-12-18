@@ -31,6 +31,10 @@ public:
   static constexpr uint32_t kPieceSeconds = 600;     // a long recording goes to files of 10 minutes
   static constexpr int64_t kCardReserveBytes = 8LL * 1024 * 1024;  // the logs and the messages keep room
   static constexpr size_t kWriteBytes = 16384;       // the card is written in pieces of this size
+  // A write the card refused is tried once more this much later, with the samples kept meanwhile; a second
+  // refusal ends the recording. Seen on the device on 2026-12-18: one refused write in five recordings, while
+  // the modem registered, ended a recording after 8 s.
+  static constexpr uint32_t kWriteRetryMs = 1000;
   static constexpr uint32_t kDefaultLongestMinutes = 120;
 
   enum class State : uint8_t { Idle, Recording, Playing };
@@ -125,6 +129,8 @@ private:
   uint64_t pieceBytes_ = 0;        // samples in the present file, written and pending
   uint64_t totalBytes_ = 0;        // samples of the whole recording
   uint32_t lostReported_ = 0;
+  bool writeRefused_ = false;      // the last write was refused; it is tried again after kWriteRetryMs
+  uint32_t writeRefusedMs_ = 0;
   // playback
   uint64_t playPos_ = 0;           // the next byte of the file to read
   uint64_t playEnd_ = 0;

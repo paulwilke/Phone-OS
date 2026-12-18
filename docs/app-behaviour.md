@@ -523,7 +523,7 @@ Not part of the core: an app built into the firmware behind `apps::Services` ([a
 | REC-11 | A battery between the two lines lets a recording run on | `test_a_battery_between_the_two_lines_lets_a_recording_run_on` | — | done |
 | REC-12 | A hundred recordings are the most, and nothing is deleted by itself | `test_a_hundred_recordings_are_the_most_and_nothing_is_deleted_by_itself` | — | done |
 | REC-13 | A full card refuses a start and ends a recording before the reserve | `test_a_full_card_refuses_a_start_and_ends_a_recording_before_the_reserve` | — | done |
-| REC-14 | A card that refuses a write ends the recording | `test_a_card_that_refuses_a_write_ends_the_recording` | — | done |
+| REC-14 | A card that refuses a write twice, a second apart, ends the recording | `test_a_card_that_refuses_a_write_twice_ends_the_recording` | — | done |
 | REC-15 | A codec that does not start leaves no file | `test_a_codec_that_does_not_start_leaves_no_file` | — | done |
 | REC-16 | A sound that drops out ends the recording and keeps it | `test_a_sound_that_drops_out_ends_the_recording_and_keeps_it` | — | done |
 | REC-17 | Lost samples are counted in the log, not hidden | `test_lost_samples_are_counted_in_the_log_not_hidden` | — | done |
@@ -535,6 +535,7 @@ Not part of the core: an app built into the firmware behind `apps::Services` ([a
 | REC-23 | A file that is not a recording is not played | `test_a_file_that_is_not_a_recording_is_not_played` | — | done |
 | REC-24 | A recording is deleted, but not the one that runs | `test_a_recording_is_deleted_but_not_the_one_that_runs` | — | done |
 | REC-25 | The folder takes names, never paths | `test_the_folder_takes_names_never_paths` | — | done |
+| REC-26 | A write the card refuses once is tried again a second later, and no sample is lost | `test_a_write_the_card_refuses_once_is_tried_again_and_nothing_is_lost` | — | done |
 
 ## Not ported
 

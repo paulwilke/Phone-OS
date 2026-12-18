@@ -99,6 +99,7 @@ Recorder::Outcome Recorder::record(bool untilStopped, uint32_t nowMs) {
   startMs_ = nowMs;
   lengthMs_ = kMinuteMs;
   lostReported_ = 0;
+  writeRefused_ = false;
   services_.log("Recorder: recording " + file_ + (untilStopped ? " until stopped" : ""));
   return Outcome::None;
 }
@@ -161,7 +162,9 @@ void Recorder::closePiece() {
 void Recorder::endRecording(Outcome why) {
   sound_.stop();
   drain();
-  const bool written = flush();
+  // After two refusals the samples are not offered a third time: every refusal counts towards the card being
+  // taken for gone (SdCard), which would cost the phone its logs until the card is found again.
+  const bool written = why != Outcome::CardError && flush();
   closePiece();
   state_ = State::Idle;
   outcome_ = written ? why : (why == Outcome::CardFull ? why : Outcome::CardError);
@@ -195,10 +198,17 @@ void Recorder::poll(uint32_t nowMs) {
     services_.log("Recorder: " + std::to_string(sound_.lost() - lostReported_) + " samples lost, the loop was held up");
     lostReported_ = sound_.lost();
   }
-  if (pending_.size() >= kWriteBytes) {
+  if (pending_.size() >= kWriteBytes && (!writeRefused_ || nowMs - writeRefusedMs_ >= kWriteRetryMs)) {
     const int64_t free = folder_.freeBytes();
     if (free >= 0 && free < kCardReserveBytes) return endRecording(Outcome::CardFull);
-    if (!flush()) return endRecording(Outcome::CardError);
+    if (!flush()) {
+      if (writeRefused_) return endRecording(Outcome::CardError);
+      writeRefused_ = true;
+      writeRefusedMs_ = nowMs;
+      services_.log("Recorder: the card refused a write, trying again in a second");
+    } else {
+      writeRefused_ = false;
+    }
   }
 
   const Conditions c = services_.conditions();

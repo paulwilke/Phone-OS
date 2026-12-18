@@ -28,7 +28,12 @@ public:
 
   int64_t freeBytes() override {
     if (!mounted_) return -1;
-    return (int64_t)SD.totalBytes() - (int64_t)SD.usedBytes();
+    // Both ask the card for its free clusters and give 0 when it does not answer: 0 - 0 would read as a full
+    // card. Seen on the device on 2026-12-18, a recording ended "the card is full" on a card with gigabytes free.
+    const uint64_t total = SD.totalBytes();
+    const uint64_t used = SD.usedBytes();
+    if (total == 0 || used == 0 || used > total) return -1;   // unknown: a card in use always has a used cluster
+    return (int64_t)(total - used);
   }
 
   bool exists(const std::string& path) override { return mounted_ && SD.exists(path.c_str()); }

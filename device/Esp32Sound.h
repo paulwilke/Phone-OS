@@ -58,6 +58,7 @@ private:
     lost_ = 0;
     silentTransfers_ = 0;
     failed_ = false;
+    settleFrames_ = sampleRate * 2 / 5;   // 400 ms, see run()
 
     i2s_config_t cfg = {};
     cfg.mode = (i2s_mode_t)(I2S_MODE_MASTER | I2S_MODE_TX | I2S_MODE_RX);
@@ -107,6 +108,10 @@ private:
   void run() {
     int16_t stereo[2 * kFrames];
     int16_t mono[kFrames];
+    // The codec's ADC clicks when it starts: measured on the device on 2026-12-18 in 25 ms windows, silence for
+    // 25 ms, then full scale up to 100 ms, dying away until 325 ms, the room's level after. A recording that began
+    // with that click would sound broken, so the first 400 ms are read and not passed on.
+    uint32_t settle = settleFrames_;
     while (running_) {
       size_t bytes = 0;
       if (recording_) {
@@ -115,6 +120,10 @@ private:
           break;
         }
         const size_t frames = bytes / 4;
+        if (settle > 0) {
+          settle = frames >= settle ? 0 : settle - (uint32_t)frames;
+          continue;
+        }
         for (size_t i = 0; i < frames; ++i) mono[i] = stereo[2 * i];
         const size_t taken = ring_->push(mono, frames);
         if (taken < frames) lost_ += frames - taken;
@@ -141,4 +150,5 @@ private:
   std::atomic<uint32_t> lost_{0};
   std::atomic<uint32_t> silentTransfers_{0};
   bool recording_ = false;
+  uint32_t settleFrames_ = 0;
 };
