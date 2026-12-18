@@ -81,6 +81,7 @@ std::string RecorderView::outcomeText() {
     case Outcome::NoSound: return t_.get("recorder.outcome.no-sound");
     case Outcome::LongestReached: return t_.get("recorder.outcome.longest");
     case Outcome::BadFile: return t_.get("recorder.outcome.bad-file");
+    case Outcome::NotDeleted: return t_.get("recorder.outcome.not-deleted");
     case Outcome::None: case Outcome::Played: case Outcome::Stopped: break;
   }
   return std::string();
@@ -195,7 +196,7 @@ void RecorderView::choose(size_t row) {
       return;
     case Page::Confirm:
       if (row == 0) {
-        recorder_.remove(memo_.name);
+        recorder_.remove(memo_.name);   // a refusal is said on the list, where the recording still stands
         page_ = Page::List;
         list_.resetSelection();
       } else {

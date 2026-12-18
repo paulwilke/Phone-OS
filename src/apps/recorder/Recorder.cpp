@@ -33,6 +33,7 @@ const char* Recorder::outcomeName(Outcome outcome) {
     case Outcome::NoSound: return "the codec did not start";
     case Outcome::LongestReached: return "the longest recording allowed";
     case Outcome::BadFile: return "not a recording";
+    case Outcome::NotDeleted: return "not deleted";
   }
   return "?";
 }
@@ -284,9 +285,17 @@ void Recorder::feedPlayback() {
 
 bool Recorder::remove(const std::string& name) {
   if (state_ != State::Idle && name == file_) return false;
-  const bool ok = isWav(name) && folder_.remove(name);
-  if (ok) services_.log("Recorder: deleted " + name);
-  return ok;
+  if (!isWav(name)) return false;
+  // Seen on the device on 2026-12-18: the card refused one delete in eleven during a brief hiccup, and the same
+  // delete worked a minute later. The child is told, not left to wonder why the recording is still listed.
+  if (!folder_.remove(name)) {
+    outcome_ = Outcome::NotDeleted;
+    services_.log("Recorder: " + name + " not deleted, the card refused");
+    return false;
+  }
+  outcome_ = Outcome::None;
+  services_.log("Recorder: deleted " + name);
+  return true;
 }
 
 std::vector<Recorder::Memo> Recorder::memos() {
