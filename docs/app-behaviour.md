@@ -536,6 +536,7 @@ Not part of the core: an app built into the firmware behind `apps::Services` ([a
 | REC-24 | A recording is deleted, but not the one that runs | `test_a_recording_is_deleted_but_not_the_one_that_runs` | — | done |
 | REC-25 | The folder takes names, never paths | `test_the_folder_takes_names_never_paths` | — | done |
 | REC-26 | A write the card refuses once is tried again a second later, and no sample is lost | `test_a_write_the_card_refuses_once_is_tried_again_and_nothing_is_lost` | — | done |
+| REC-27 | A delete the card refuses keeps the recording, and the outcome says so (issue 109) | `test_a_delete_the_card_refuses_keeps_the_recording_and_says_so` | — | done |
 
 ## Not ported
 

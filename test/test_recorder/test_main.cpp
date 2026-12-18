@@ -382,6 +382,21 @@ void test_a_recording_is_deleted_but_not_the_one_that_runs() {
   TEST_ASSERT_FALSE(rig.recorder.remove("../config/settings.toml"));
 }
 
+void test_a_delete_the_card_refuses_keeps_the_recording_and_says_so() {
+  Rig rig;
+  rig.recorder.record(false, rig.now);
+  rig.run(60000);
+  rig.store.failRemoves(true);
+  TEST_ASSERT_FALSE(rig.recorder.remove("20261217-143005.wav"));
+  TEST_ASSERT_EQUAL(Outcome::NotDeleted, rig.recorder.outcome());
+  TEST_ASSERT_EQUAL(1, rig.recorder.memos().size());
+  TEST_ASSERT_TRUE(rig.services.logged("20261217-143005.wav not deleted, the card refused"));
+  rig.store.failRemoves(false);
+  TEST_ASSERT_TRUE(rig.recorder.remove("20261217-143005.wav"));   // the second try works, and the word goes
+  TEST_ASSERT_EQUAL(Outcome::None, rig.recorder.outcome());
+  TEST_ASSERT_EQUAL(0, rig.recorder.memos().size());
+}
+
 void test_the_folder_takes_names_never_paths() {
   TEST_ASSERT_TRUE(Folder::validName("20261217-143005.wav"));
   TEST_ASSERT_FALSE(Folder::validName("../x.wav"));
@@ -417,6 +432,7 @@ int main() {
   RUN_TEST(test_a_call_ends_a_playback_and_none_starts_during_one);
   RUN_TEST(test_a_file_that_is_not_a_recording_is_not_played);
   RUN_TEST(test_a_recording_is_deleted_but_not_the_one_that_runs);
+  RUN_TEST(test_a_delete_the_card_refuses_keeps_the_recording_and_says_so);
   RUN_TEST(test_the_folder_takes_names_never_paths);
   return UNITY_END();
 }

@@ -11,6 +11,7 @@
 //   failNextWrite()      the next write fails halfway: half of the data reaches the
 //                        scratch file, the old file stays
 //   failAllWrites(bool)  every write fails before it starts (a full or missing card)
+//   failRemoves(bool)    every remove fails and the file stays (a card that briefly does not answer)
 //   put(path, data)      sets a file without any checks, for the start of a test
 // Reading back: scratchFileCount() (hidden scratch files in the store).
 
@@ -95,7 +96,7 @@ public:
   // How many append() calls succeeded.
   int appends() const { return appends_; }
   bool remove(const std::string& path) override {
-    if (!safepath::valid(path.c_str())) return false;
+    if (!safepath::valid(path.c_str()) || failRemoves_) return false;
     return files_.erase(key(path)) > 0;
   }
   bool list(const std::string& dir, std::vector<FileEntry>& out) override {
@@ -126,6 +127,7 @@ public:
   // Scripting.
   void failNextWrite() { failNext_ = true; }
   void failAllWrites(bool fail) { failAll_ = fail; }
+  void failRemoves(bool fail) { failRemoves_ = fail; }
   void put(const std::string& path, const std::string& data) {
     makeParent(path);
     files_[key(path)] = {path, data};
@@ -171,6 +173,7 @@ private:
   std::map<std::string, std::string> dirs_;  // lower case -> as written
   bool failNext_ = false;
   bool failAll_ = false;
+  bool failRemoves_ = false;
   int64_t free_ = -1;
   int appends_ = 0;
 };

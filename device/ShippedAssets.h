@@ -455,6 +455,7 @@ recorder.outcome.card-error = "The card did not take the recording."
 recorder.outcome.no-sound = "The microphone did not start."
 recorder.outcome.longest = "The longest recording allowed is reached. It is saved."
 recorder.outcome.bad-file = "This file cannot be played."
+recorder.outcome.not-deleted = "The recording could not be deleted. Please try again."
 )phone_os_toml");
 
 constexpr std::string_view kWebEn(R"phone_os_toml(# English — the page of the parents (web interface and configuration form). The device's own words are in ../en.toml.
@@ -1134,6 +1135,7 @@ recorder.outcome.card-error = "Karta záznam nepřijala."
 recorder.outcome.no-sound = "Mikrofon se nezapnul."
 recorder.outcome.longest = "Nejdelší povolený záznam je dosažen. Je uložen."
 recorder.outcome.bad-file = "Tento soubor nelze přehrát."
+recorder.outcome.not-deleted = "Záznam se nepodařilo smazat. Zkuste to prosím znovu."
 )phone_os_toml");
 
 constexpr std::string_view kWebCs(R"phone_os_toml(# Čeština — stránka pro rodiče (webové rozhraní a konfigurační formulář). Slova telefonu jsou v ../cs.toml.
@@ -1818,6 +1820,7 @@ recorder.outcome.card-error = "Die Karte hat die Aufnahme nicht genommen."
 recorder.outcome.no-sound = "Das Mikrofon ist nicht angegangen."
 recorder.outcome.longest = "Die längste erlaubte Aufnahme ist erreicht. Sie ist gespeichert."
 recorder.outcome.bad-file = "Diese Datei lässt sich nicht abspielen."
+recorder.outcome.not-deleted = "Die Aufnahme konnte nicht gelöscht werden. Bitte noch einmal versuchen."
 )phone_os_toml");
 
 constexpr std::string_view kWebDe(R"phone_os_toml(# Deutsch — die Seite der Eltern (Webseite und Konfigurationsformular). Die Wörter des Geräts stehen in ../de.toml.
@@ -2500,6 +2503,7 @@ recorder.outcome.card-error = "La carte n'a pas pris l'enregistrement."
 recorder.outcome.no-sound = "Le micro n'a pas démarré."
 recorder.outcome.longest = "La durée maximale est atteinte. L'enregistrement est sauvegardé."
 recorder.outcome.bad-file = "Ce fichier ne peut pas être lu."
+recorder.outcome.not-deleted = "L'enregistrement n'a pas pu être supprimé. Veuillez réessayer."
 )phone_os_toml");
 
 constexpr std::string_view kWebFr(R"phone_os_toml(# Français — la page des parents (interface web et formulaire de configuration). Les mots de l'appareil sont dans ../fr.toml.
@@ -3177,6 +3181,7 @@ recorder.outcome.card-error = "Karta záznam neprijala."
 recorder.outcome.no-sound = "Mikrofón sa nezapol."
 recorder.outcome.longest = "Najdlhší povolený záznam je dosiahnutý. Je uložený."
 recorder.outcome.bad-file = "Tento súbor sa nedá prehrať."
+recorder.outcome.not-deleted = "Záznam sa nepodarilo zmazať. Skúste to prosím znova."
 )phone_os_toml");
 
 constexpr std::string_view kWebSk(R"phone_os_toml(# Slovenčina — stránka rodičov (webové rozhranie a konfiguračný formulár). Slová zariadenia sú v ../sk.toml.
@@ -3447,6 +3452,6 @@ constexpr Language kLanguages[] = {
 #endif
 };
 
-constexpr std::string_view kVersion("4.3.0");
+constexpr std::string_view kVersion("4.3.1");
 
 }  // namespace shipped

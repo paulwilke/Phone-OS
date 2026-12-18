@@ -168,11 +168,43 @@ void test_deleting_asks_first_and_keep_is_where_the_selection_starts() {
   TEST_ASSERT_TRUE(page.says("Voice recorder"));
 }
 
+void test_a_delete_the_card_refuses_is_said_on_the_list_where_the_recording_still_stands() {
+  Page page;
+  page.key(Key::Select);
+  page.run(3000);
+  page.key(Key::Back);
+  page.key(Key::Down);
+  page.key(Key::Down);
+  page.key(Key::Select);                 // the recording
+  page.key(Key::Down);
+  page.key(Key::Select);                 // delete
+  page.key(Key::Up);
+  page.store.failRemoves(true);
+  page.key(Key::Select);                 // yes, but the card refuses
+  TEST_ASSERT_EQUAL(1, page.memos());
+  TEST_ASSERT_EQUAL((int)apps::Recorder::Outcome::NotDeleted, (int)page.recorder.outcome());
+  TEST_ASSERT_TRUE(page.says("Voice recorder"));
+  // The line wraps on the narrow screen: its two halves.
+  TEST_ASSERT_TRUE(page.says("The recording could not be"));
+  TEST_ASSERT_TRUE(page.says("Please try again."));
+  page.store.failRemoves(false);
+  page.key(Key::Down);
+  page.key(Key::Down);
+  page.key(Key::Select);                 // the same recording again
+  TEST_ASSERT_FALSE(page.says("Please try again."));
+  page.key(Key::Down);
+  page.key(Key::Select);
+  page.key(Key::Up);
+  page.key(Key::Select);                 // yes, and now it goes
+  TEST_ASSERT_EQUAL(0, page.memos());
+  TEST_ASSERT_FALSE(page.says("Please try again."));
+}
+
 void test_every_view_is_drawn_inside_the_screen_in_every_language() {
   languages::forEach([](const std::string& language, i18n::Translator&) {
     // 0 the list after a refusal with the longest line, 1 a minute, 2 until stopped, 3 a playback,
-    // 4 the recording's page, 5 the question.
-    for (int view = 0; view < 6; ++view) {
+    // 4 the recording's page, 5 the question, 6 the list after a delete the card refused.
+    for (int view = 0; view < 7; ++view) {
       Page page;
       page.rig.language(language);
       if (view == 0) {
@@ -190,8 +222,13 @@ void test_every_view_is_drawn_inside_the_screen_in_every_language() {
           page.key(Key::Down);
           page.key(Key::Select);
           if (view == 3) page.key(Key::Select);
-          if (view == 5) {
+          if (view >= 5) {
             page.key(Key::Down);
+            page.key(Key::Select);
+          }
+          if (view == 6) {
+            page.key(Key::Up);
+            page.store.failRemoves(true);
             page.key(Key::Select);
           }
         }
@@ -216,6 +253,7 @@ int main() {
   RUN_TEST(test_leaving_the_page_ends_the_recording_and_keeps_it);
   RUN_TEST(test_back_on_the_list_leaves_the_page);
   RUN_TEST(test_deleting_asks_first_and_keep_is_where_the_selection_starts);
+  RUN_TEST(test_a_delete_the_card_refuses_is_said_on_the_list_where_the_recording_still_stands);
   RUN_TEST(test_every_view_is_drawn_inside_the_screen_in_every_language);
   return UNITY_END();
 }

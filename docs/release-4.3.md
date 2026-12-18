@@ -1,6 +1,6 @@
 # Release 4.3
 
-Version 4.3.0 of Phone OS (4.3.0: the first app built into the firmware, the voice recorder, off until the parents switch it on). What changed is in [../CHANGELOG.md](../CHANGELOG.md). Everything about 4.2 that this page does not change ([release-4.2.md](release-4.2.md)) stays, 4.2.12 included.
+Version 4.3.1 of Phone OS (4.3.0: the first app built into the firmware, the voice recorder, off until the parents switch it on; 4.3.1: the recorder says when the card refused to delete a recording). What changed is in [../CHANGELOG.md](../CHANGELOG.md). Everything about 4.2 that this page does not change ([release-4.2.md](release-4.2.md)) stays, 4.2.12 included.
 
 ## What changes for the parents
 
@@ -11,6 +11,7 @@ Version 4.3.0 of Phone OS (4.3.0: the first app built into the firmware, the voi
 
 ## What changes for the child
 
+- **A delete that did not work is said** (4.3.1, issue 109). If the card refuses to delete a recording, the list says "The recording could not be deleted. Please try again."; the recording stays listed.
 - **Recorder** (when switched on): **Record a minute**, a press or a tap for one more; **Record nonstop** until **Stop**. The recordings are listed to play and to delete after a question. Not during school time; a call, the lock and leaving the page end a recording and keep what was recorded ([ui/screen-recorder.md](ui/screen-recorder.md)).
 
 ## What was checked, and where

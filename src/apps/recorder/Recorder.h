@@ -54,6 +54,7 @@ public:
     NoSound,        // the codec did not start
     LongestReached, // a recording until stopped reached the parents' longest
     BadFile,        // not a recording this recorder can play
+    NotDeleted,     // the card refused to delete a recording; it is still there
   };
 
   struct Memo {
@@ -73,6 +74,8 @@ public:
   Outcome play(const std::string& name, uint32_t nowMs);
   // Ends what runs, for `why`; a recording is saved whatever the reason.
   void stop(Outcome why);
+  // False when it was not deleted; for a recording the card refused, the outcome says NotDeleted, so that the
+  // page can say why it is still listed (issue 109).
   bool remove(const std::string& name);
   // The recordings, the newest first.
   std::vector<Memo> memos();
