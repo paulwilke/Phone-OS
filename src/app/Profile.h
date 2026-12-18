@@ -33,6 +33,13 @@ struct HomeTiles {
   bool status = true;
 };
 
+// The voice recorder ([recorder] in settings.toml, D-77): off unless the parents switch it on, and how long a
+// recording until stopped may run (a recording forgotten overnight would empty the emergency phone).
+struct RecorderSettings {
+  bool enabled = false;
+  int longestMinutes = 120;
+};
+
 struct Profile {
   // --- people and time ---
   phone::ContactBook contacts;
@@ -52,6 +59,7 @@ struct Profile {
   bool radioAllowed = false;   // the long-range radio may be used (it still starts only on request)
   bool parentTools = false;    // settings and Wi-Fi are shown on the device
   HomeTiles home;
+  RecorderSettings recorder;
 
   // --- vibration ---
   bool messageVibration = true;

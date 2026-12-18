@@ -269,6 +269,25 @@ Boolean (`true` or `false`).
 Default: `true`.
 Takes effect on next start.
 
+### `[recorder]`
+
+| Key | Type | Default | Required | Apply |
+|-----|------|---------|----------|-------|
+| `enabled` | bool | `false` | no | restart |
+| `longest_minutes` | integer | `120` | no | restart |
+
+#### `enabled`
+
+Boolean (`true` or `false`).
+Default: `false`.
+Takes effect on next start.
+
+#### `longest_minutes`
+
+Integer, 10–480.
+Default: `120`.
+Takes effect on next start.
+
 ### `[[quiet_hours]]`
 
 Without any `[[quiet_hours]]` entry the device uses one built-in entry: `days = "mon-fri"`, `from = "08:00"`, `to = "12:30"`, `enabled = false`.
