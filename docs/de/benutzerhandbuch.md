@@ -11,7 +11,7 @@ Der Startbildschirm des Kindes ist ein Raster aus Kacheln, drei pro Reihe, auf z
 ## Was das Kind kann
 
 - **Telefon**: aussuchen, wen es anruft, aus der Liste der Eltern. Das Gerät wählt nur diese Liste. Ein Anruf endet mit **Auflegen**, der ganzen Leiste unter dem Bildschirm; im Gespräch stellt das Kind die **Lautstärke** mit den Knöpfen **Leiser** und **Lauter** auf dem Bildschirm oder mit den Tasten ▲ und ▼ ein.
-- **Text**: aussuchen, wem es schreibt, dann eine von sechs fertigen Nachrichten senden ("Ich bin unterwegs", "Ich bin angekommen", "Ruf mich bitte an", "Ich komme später", "OK", "Danke"). Sie erscheinen in der Sprache des Kindes und gehen in der Sprache ab, die die Eltern für Texte gewählt haben. Wenn die Eltern Freitext eingeschaltet haben (`free_text`), tippt das Kind sofort jeden Text und darf **Andere** und **Neue Nummer** wählen; ein getippter Text hat 160 Zeichen, mit Akzenten nur 70. Die fertigen Nachrichten bleiben eine Taste entfernt: Solange nichts getippt ist, heißt die rechte Taste **Vorlagen**.
+- **Text**: aussuchen, wem es schreibt, dann eine von sieben fertigen Nachrichten senden ("Brauche dich, hol mich ab", "Ich bin unterwegs", "Ich bin angekommen", "Ruf mich bitte an", "Ich komme später", "OK", "Danke"). Sie erscheinen in der Sprache des Kindes und gehen in der Sprache ab, die die Eltern für Texte gewählt haben. Wenn die Eltern Freitext eingeschaltet haben (`free_text`), tippt das Kind sofort jeden Text und darf **Andere** und **Neue Nummer** wählen; ein getippter Text hat 160 Zeichen, mit Akzenten nur 70. Die fertigen Nachrichten bleiben eine Taste entfernt: Solange nichts getippt ist, heißt die rechte Taste **Vorlagen**.
 - **Eingang**: die eingegangenen und die gesendeten Nachrichten (die Taste O schaltet zwischen **Eingang** und **Gesendet** um, X löscht eine Nachricht), mit **Antworten** und **Rückruf**. Eine Nachricht, die noch nicht abgegangen ist, trägt "(wartet)"; eine, die da ist, "angekommen".
 - **Licht**: das Frontlicht des Bildschirms, an und aus.
 - **Diktat** (nur wenn die Eltern es eingeschaltet haben, `[recorder] enabled`): **Eine Minute aufnehmen** nimmt eine Minute auf, jeder Druck auf die rechte Taste (**+1 Min**) oder ein Tippen gibt eine dazu; **Bis Stopp aufnehmen** nimmt auf bis **Stopp**, höchstens zwei Stunden, wenn die Eltern nichts anderes gewählt haben. Darunter stehen die Aufnahmen, die neueste zuerst, zum Abspielen oder Löschen (nach einer Frage). Nicht während der Schulzeit; ein Anruf, die Sperre und das Verlassen der Seite beenden eine Aufnahme und behalten sie. Die Aufnahmen bleiben auf der Karte: Die Eltern holen sie auf der Elternseite (**Dateien**, Ordner `memos`, **Herunterladen**) oder mit `scripts/memos.py`; das Gerät verschickt sie nie über das Mobilfunknetz ([apps/recorder.md](../apps/recorder.md), englisch). Andere ohne ihre Einwilligung aufzunehmen kann strafbar sein (§ 201 StGB).
@@ -83,7 +83,7 @@ Der Rest steht auf der Elternseite oder in den drei Dateien auf der Karte. Die S
 | `settings.toml` | `[[tiles]]` | die Anrufknöpfe; ohne einen bei SOS angehakten Kontakt ist der erste der SOS-Empfänger |
 | `settings.toml` | `[time] timezone` | die Zeitzone, für Schulzeit und Uhr |
 | `settings.toml` | `[recorder] enabled`, `longest_minutes` | die Kachel des Diktiergeräts (ab Werk aus); wann eine Aufnahme bis Stopp endet (120 Minuten) |
-| `settings.toml` | `[battery] capacity_mah` | die Akkugröße, Voreinstellung 1500 |
+| `settings.toml` | `[battery] capacity_mah` | die Akkugröße, Voreinstellung 1400 |
 | `contacts.toml` | `[[contact]] number`, `name`, `role`, `sos` | wer anrufen und schreiben darf; wer das SOS bekommt |
 | `secrets.toml` | `sim_pin`, `web_password` | die SIM-PIN und das Passwort der Elternseite |
 
@@ -97,7 +97,7 @@ Englisch, Deutsch und Französisch sind im Gerät. Die Sprache des Kindes wählt
 
 Das Gerät wird über sein USB-Kabel geladen. Die Seite **Status** zeigt "Akku: 80%" (und ", lädt" oder ", voll am Kabel", solange ein Kabel steckt) und "Restzeit: 2 h 30 min". Die Restzeit ist "unbekannt", solange ein Kabel steckt.
 
-Der Messchip des Akkus wird mit einer falschen Akkugröße geliefert. Bei jedem Start vergleicht das Gerät ihn mit `[battery] capacity_mah` (Voreinstellung **1500** mAh) und beschreibt den Chip nur, wenn beide sich unterscheiden. Eine Prozentzahl, der die Zellenspannung widerspricht, wird nicht gezeigt: Die Seite sagt "Akku: unbekannt" statt einer falschen Zahl. Am Gerät wurde die Größe einmal geschrieben und bei den folgenden Starts nicht wieder, wie vorgesehen (gesehen am 2026-10-15, [device-power.md](../hardware/device-power.md), englisch).
+Der Messchip des Akkus wird mit einer falschen Akkugröße geliefert. Bei jedem Start vergleicht das Gerät ihn mit `[battery] capacity_mah` (Voreinstellung **1400** mAh) und beschreibt den Chip nur, wenn beide sich unterscheiden. Eine Prozentzahl, der die Zellenspannung widerspricht, wird nicht gezeigt: Die Seite sagt "Akku: unbekannt" statt einer falschen Zahl. Am Gerät wurde die Größe einmal geschrieben und bei den folgenden Starts nicht wieder, wie vorgesehen (gesehen am 2026-10-15, [device-power.md](../hardware/device-power.md), englisch).
 
 ## Kein Netz, keine SIM
 
