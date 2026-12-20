@@ -4,10 +4,10 @@ Each release names what changed for the people who use the device, what was remo
 
 ## 4.3.2
 
-What the owner heard when trying the recorder on 2026-12-20, acted on. Host-tested and compiled; tried on the device by the owner (see below once done).
+What the owner heard when trying the recorder with 4.3.1 on 2026-12-20, acted on (D-78). Host-tested and compiled; not verified on the device yet.
 
 - **A playback has a volume control, the one of a call.** While a recording plays, seven boxes with **Quieter** and **Louder** under them, and the keys Up and Down, change the volume, as in a call. It starts loud (+12 dB on the codec) and keeps a change until the device restarts. At the codec's 0 dB a recording was well heard only held to the ear.
-- **Recordings are 6 dB louder.** The microphone ran about 20 dB under full scale for speech a hand away (measured on the device); +6 dB keeps room for a voice close to it.
+- **Recordings are 6 dB louder.** The microphone ran about 20 dB under full scale for speech a hand away (measured on the device); at +6 dB only the loudest moments clip.
 - **A playback no longer stops at a card that hesitates.** About one read in thirty was refused on the device; a single refusal ended the playback where it was, so most recordings of a minute were not played to their end. A refused read is now tried again; only a card silent for 2 s ends a playback.
 
 ## 4.3.1

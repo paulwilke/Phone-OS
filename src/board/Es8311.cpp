@@ -10,9 +10,10 @@ struct Reg {
 
 // In this order: reset state, clocks, slave mode, analog references, the dividers for 16 kHz from MCLK 4.096 MHz,
 // 16-bit I2S both ways, then the paths on (ADC volume +6 dB, power, analog microphone with PGA +30 dB, DAC).
-// The ADC volume is +6 dB, not Espressif's 0 dB: speech a hand away came out at 600 to 1300 RMS with peaks of
-// 500 to 4000 (measured on the device on 2026-12-20), about 20 dB below full scale; the loudest tenth of a second
-// in two minutes reached 31211, so more than +6 dB would clip a voice close to the microphone.
+// The ADC volume is +6 dB, not Espressif's 0 dB (D-78): at 0 dB, speech a hand away came out at a per-second RMS
+// of 150 to 1300, its peaks per tenth of a second mostly 512 to 4095, about 20 dB under full scale (measured on
+// the device on 2026-12-20). +6 dB clips only the loudest moments: one tenth of a second in two minutes had
+// reached 31211. More would clip ordinary close speech.
 constexpr Reg kStart[] = {
     {0x44, 0x08}, {0x44, 0x08},  // twice: the first write after power-up may not take (Espressif's codec driver)
     {0x01, 0x30}, {0x02, 0x00}, {0x03, 0x10}, {0x16, 0x24}, {0x04, 0x10}, {0x05, 0x00}, {0x0B, 0x00}, {0x0C, 0x00},

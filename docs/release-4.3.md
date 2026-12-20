@@ -26,4 +26,6 @@ Version 4.3.2 of Phone OS (4.3.0: the first app built into the firmware, the voi
 
 ## What the owner tries on the device
 
+For 4.3.2: record a minute and play it; at the start level (six boxes) and at Louder, is it loud enough, and do the loudest words crackle? Quieter and Louder, and the keys Up and Down, change it while it plays. A recording of a minute plays to its end.
+
 For 4.3.0: switch the recorder on (page, Basics); the tile **Recorder** appears after the restart. Record a minute and add one; record nonstop and stop it; fetch both on the page and play them on a computer; play one on the device; a call during a recording (open point 49).
