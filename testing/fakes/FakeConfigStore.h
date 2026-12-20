@@ -13,6 +13,8 @@
 //   failAllWrites(bool)  every write fails before it starts (a full or missing card)
 //   failRemoves(bool)    every remove fails and the file stays (a card that briefly does not answer)
 //   failNextReads(n)     the next n readAt() calls fail (a card that refuses a read now and then)
+//   refuseNextSizes(n)   the next n fileSize() calls answer "no such file" (the card's refused open)
+//   failLists(bool)      every list fails (a card that does not answer)
 //   put(path, data)      sets a file without any checks, for the start of a test
 // Reading back: scratchFileCount() (hidden scratch files in the store).
 
@@ -54,6 +56,10 @@ public:
     return true;
   }
   int64_t fileSize(const std::string& path) override {
+    if (refusedSizes_ > 0) {
+      --refusedSizes_;
+      return -1;
+    }
     const File* f = file(path);
     return f ? (int64_t)f->data.size() : -1;
   }
@@ -106,7 +112,7 @@ public:
   }
   bool list(const std::string& dir, std::vector<FileEntry>& out) override {
     out.clear();
-    if (!safepath::valid(dir.c_str())) return false;
+    if (failLists_ || !safepath::valid(dir.c_str())) return false;
     std::string base = dir;
     if (base.back() != '/') base += '/';
     if (base != "/" && !dirs_.count(key(base.substr(0, base.size() - 1)))) return false;
@@ -134,6 +140,8 @@ public:
   void failAllWrites(bool fail) { failAll_ = fail; }
   void failRemoves(bool fail) { failRemoves_ = fail; }
   void failNextReads(int count) { failReads_ = count; }
+  void refuseNextSizes(int count) { refusedSizes_ = count; }
+  void failLists(bool fail) { failLists_ = fail; }
   void put(const std::string& path, const std::string& data) {
     makeParent(path);
     files_[key(path)] = {path, data};
@@ -181,6 +189,8 @@ private:
   bool failAll_ = false;
   bool failRemoves_ = false;
   int failReads_ = 0;
+  int refusedSizes_ = 0;
+  bool failLists_ = false;
   int64_t free_ = -1;
   int appends_ = 0;
 };

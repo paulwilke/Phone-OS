@@ -183,6 +183,7 @@ private:
 
   uint32_t lastFrameMs_ = 0;
   bool frameDue_ = true;
+  bool settingsKeptLogged_ = false;   // the line that a change was not saved, once a run
   // The call page is on top because a call came in, not because the child opened it: only then
   // does the host take it away again when the call is over.
   bool callInterrupt_ = false;

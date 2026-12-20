@@ -8,6 +8,14 @@ The cause of the card's refusals, found on the device on 2026-12-20 (D-79). Host
 
 - **The SD card no longer refuses reads, writes and deletes now and then while the phone runs.** About one read of 4 KB in 150 was refused: a recording that stopped, a delete that did not happen, a playback that ended early. The radio chip, unused in this firmware, was switched off at every start while it stayed on the card's bus, and without power it disturbed the card's answers. Its supply now stays on and the chip sleeps (about 160 nA). Measured with the radio powered: none of 4940 reads refused, against 68 of 9218 with it off. The start says "Radio: asleep, its supply stays on". Not explained by this: the parents' settings once not read at a start (issue 113). The radio was still powered at that moment (it was switched off only after the settings were read); the retries of 4.3.3 guard that read.
 
+## 4.3.3
+
+Issue 113, found on the device on 2026-12-20. Host-tested and compiled; not verified on the device yet.
+
+- **A card that refuses a read at the start no longer costs the parents' settings.** The card refused to open `settings.toml` at the start, so the phone ran on its defaults: English, no Status tile, school time off. The owner then chose German, and the phone saved its settings, which replaced the parents' file with the defaults. Now each configuration file is tried three times, and the phone writes `settings.toml` only when it read and parsed it at the start. A change made meanwhile applies until the restart, and the log says so once. On a card without `settings.toml`, the child's changes are kept only until the restart, until the parents' page makes the file.
+- **The parents' page no longer saves defaults over a file the card refused.** The page saves a tab into what the device sends of the whole file. For a refused file it got an empty one, so one tab would have replaced the whole `settings.toml` or `contacts.toml`. Now the device tries three times and otherwise says the card did not answer, and the page then shows no form.
+- **A save on the parents' page is no longer undone by the phone.** Until the restart, a change on the phone (language, message vibration) wrote the settings it had read at the start, over what the parents had just saved. Now the phone leaves the file alone after the page has written it.
+
 ## 4.3.2
 
 What the owner heard when trying the recorder with 4.3.1 on 2026-12-20, acted on (D-78). Host-tested and compiled; not verified on the device yet.

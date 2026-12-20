@@ -618,7 +618,18 @@ function loadConfigForm(fileId, group, force) {{
   var fileDef = SCHEMA.files[fileId];
   if (!fileDef) return;
   var sections = fileDef.sections.filter(function(sec) {{ return !group || sec.group === group; }});
-  api('GET', '/api/' + fileId).then(function(r) {{ return r.json(); }}).then(function(data) {{
+  // A file the card refused (503), or one too large or broken for a form (413, 422), gets no form: a form of
+  // defaults, saved, would replace the parents' file (issue 113).
+  api('GET', '/api/' + fileId).then(function(r) {{
+    if (r.ok) return r.json();
+    return r.json().catch(function() {{ return {{}}; }}).then(function(d) {{
+      var err = document.createElement('p'); err.className = 'status-err';
+      err.textContent = t('web.form.error') + (d.error ? ': ' + d.error : '');
+      formEl.appendChild(err);
+      return null;
+    }});
+  }}).then(function(data) {{
+    if (!data) return;
     var statusEl = document.createElement('span');
     function changed() {{
       formEl.setAttribute('data-unsaved', '1');

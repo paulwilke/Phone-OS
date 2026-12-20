@@ -1,5 +1,6 @@
 #include "ConfigLoader.h"
 
+#include <cctype>
 #include <cstring>
 #include <string>
 
@@ -21,27 +22,44 @@ namespace {
 // File reading
 // ---------------------------------------------------------------------------
 
-// Returns true when the file was read into `out`; adds a diagnostic on any problem.
-// `out` is cleared on failure.
-bool readConfigFile(ConfigStore& store, const char* path, const char* fileId,
-                    std::string& out, std::vector<Diagnostic>& d) {
-  int64_t size = store.fileSize(path);
-  if (size < 0) {
-    d.push_back({Diagnostic::Code::MissingFile, {fileId}});
-    out.clear();
+bool sameName(const std::string& a, const char* b) {
+  if (a.size() != strlen(b)) return false;
+  for (size_t i = 0; i < a.size(); ++i)
+    if (tolower((unsigned char)a[i]) != tolower((unsigned char)b[i])) return false;
+  return true;
+}
+
+// Whether the card shows `name` in /config (or a card without /config). A card that refuses the listings too
+// counts as showing it. Only the wording of a problem rests on this: a listing the card cuts short still
+// succeeds on the device (Esp32SdVolume ends at the first refused entry), so it never decides a write.
+bool mayBeThere(ConfigStore& store, const char* name) {
+  std::vector<FileEntry> entries;
+  if (store.list("/config", entries)) {
+    for (const FileEntry& e : entries)
+      if (!e.isDir && sameName(e.name, name)) return true;
     return false;
   }
-  if ((size_t)size > ConfigLoader::kMaxFileBytes) {
-    d.push_back({Diagnostic::Code::OversizedFile, {fileId}});
-    out.clear();
-    return false;
-  }
-  if (!store.read(path, out, ConfigLoader::kMaxFileBytes)) {
-    d.push_back({Diagnostic::Code::MissingFile, {fileId}});
-    out.clear();
+  if (store.list("/", entries)) {
+    for (const FileEntry& e : entries)
+      if (e.isDir && sameName(e.name, "config")) return true;
     return false;
   }
   return true;
+}
+
+// Returns true when the file was read into `out`; adds a diagnostic on any problem.
+// `out` is cleared on failure. The card of the device refuses about one access in thirty and answers the
+// next (hardware-lessons.md; issue 113: a refusal at the start had the parents' settings overwritten), so a
+// file is tried three times before it counts as missing or unreadable.
+bool readConfigFile(ConfigStore& store, const char* path, const char* fileId,
+                    std::string& out, std::vector<Diagnostic>& d) {
+  switch (ConfigLoader::readFile(store, path, out, ConfigLoader::kMaxFileBytes)) {
+    case ConfigLoader::FileRead::Read: return true;
+    case ConfigLoader::FileRead::Oversized: d.push_back({Diagnostic::Code::OversizedFile, {fileId}}); return false;
+    case ConfigLoader::FileRead::Missing: d.push_back({Diagnostic::Code::MissingFile, {fileId}}); return false;
+    case ConfigLoader::FileRead::Unreadable: d.push_back({Diagnostic::Code::UnreadableFile, {fileId}}); return false;
+  }
+  return false;
 }
 
 // ---------------------------------------------------------------------------
@@ -611,6 +629,20 @@ void loadSecrets(const toml::Value& root, WifiSettings& wifi, std::string& simPi
 
 ConfigLoader::ConfigLoader(ConfigStore& store) : store_(store) {}
 
+ConfigLoader::FileRead ConfigLoader::readFile(ConfigStore& store, const char* path, std::string& out, size_t maxBytes) {
+  for (int attempt = 0; attempt < kReadTries; ++attempt) {
+    const int64_t size = store.fileSize(path);
+    if (size < 0) continue;
+    if ((size_t)size > maxBytes) {
+      out.clear();
+      return FileRead::Oversized;
+    }
+    if (store.read(path, out, maxBytes)) return FileRead::Read;
+  }
+  out.clear();
+  return mayBeThere(store, strrchr(path, '/') + 1) ? FileRead::Unreadable : FileRead::Missing;
+}
+
 ConfigLoader::Result ConfigLoader::load() const {
   Result r;
   std::string text;
@@ -629,6 +661,9 @@ ConfigLoader::Result ConfigLoader::load() const {
   }
   // A missing or unreadable settings file is a card without windows as well.
   if (!settingsLoaded) addDefaultQuietHours(r.profile.quietHours);
+  // Only a file that was read may be written from these values. One that was not read or not parsed may hold
+  // the parents' settings, and the card cannot say for sure that it is absent (see mayBeThere).
+  r.settingsMayBeSaved = settingsLoaded;
 
   if (readConfigFile(store_, "/config/contacts.toml", "contacts", text, r.diagnostics)) {
     toml::Value root;

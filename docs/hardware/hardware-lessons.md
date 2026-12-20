@@ -106,6 +106,8 @@ Outgoing calls hung the modem two seconds after dialling when the IMS was not re
 
 **Driver rule.** (D-78) The microphone runs at +6 dB of ADC volume; the playback has the volume of a call, up to +16 dB on the DAC. A reader of the card tries a refused read again before it gives up; one refusal is not a missing file.
 
+**Driver rule (issue 113).** The same refusals hit the configuration. One refused open at the start made the phone run on its defaults, and a change of language then replaced the parents' `settings.toml` with them. The configuration is now read three times. The phone writes `settings.toml` only when it read it at the start, and never after the parents' page wrote it. A listing is no proof that a file is absent: the device's directory walk ends at the first refused entry and still reports success.
+
 **Owner's check.** Open point 49: record a minute, play it at the start level and at Louder, say whether it is loud enough and whether the loudest words crackle.
 
 ## The radio without power disturbed the card
