@@ -10,10 +10,10 @@ Code: `src/board/` (`BoardPower`, `FuelGauge`, `Charger`, `BatteryPlausibility`,
 |---|---|
 | `Cellular` | the modem: `Modem::begin()` and `shutdown()`; the modem owns its supply and its power key |
 | `Positioning` | the receiver's rail on the expander |
-| `Radio` | the radio chip's rail on the expander; the feature is off in this firmware |
+| `Radio` | the radio chip awake or asleep (`board::RadioChip`, SetSleep over SPI); its rail on the expander stays on (D-79); the feature is off in this firmware |
 | `Frontlight` | the display's light, a pin of the processor |
 
-A rail whose expander write is refused reports `false` and keeps its state. At start the receiver and the radio are switched off: the expander's boot state powers them, nobody has asked for them, and a receiver that stays on drains the battery.
+A rail whose expander write is refused reports `false` and keeps its state. At start the receiver is switched off: the expander's boot state powers it, nobody has asked for it, and a receiver that stays on drains the battery. The radio keeps its rail and its chip is put to sleep (about 160 nA): without supply, with its chip select held high, it put junk on the shared MISO line and the SD card's answers were refused ([D-79](../decisions.md), [hardware-lessons.md](hardware-lessons.md)). The start says "Radio: asleep, its supply stays on", or "the chip did not go to sleep" when its BUSY line did not rise; a chip that does not wake or sleep makes the domain report `false`.
 
 ## One reading a second
 

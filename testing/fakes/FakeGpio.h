@@ -1,9 +1,11 @@
 #pragma once
 
 // The processor's pins, scripted. A test sets the level a pin reads (setInput) and reads back the mode
-// and the level the code gave it and the whole history of writes with the time (events()).
+// and the level the code gave it and the whole history of writes with the time (events()). A chip that reacts to a
+// line (a falling chip select) hooks onWrite.
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <vector>
 
@@ -24,6 +26,7 @@ public:
   void write(uint8_t pin, bool high) override {
     levels_[pin] = high;
     events_.push_back({time_ ? time_->elapsedMs() : 0, pin, high});
+    for (const auto& hook : onWrite_) hook(pin, high);
   }
   bool read(uint8_t pin) override {
     const auto in = inputs_.find(pin);
@@ -33,6 +36,7 @@ public:
   }
 
   void setInput(uint8_t pin, bool high) { inputs_[pin] = high; }
+  void onWrite(std::function<void(uint8_t pin, bool high)> hook) { onWrite_.push_back(std::move(hook)); }
 
   bool hasMode(uint8_t pin) const { return modes_.count(pin) != 0; }
   Mode mode(uint8_t pin) const { return modes_.at(pin); }
@@ -48,4 +52,5 @@ private:
   std::map<uint8_t, bool> levels_;
   std::map<uint8_t, bool> inputs_;
   std::vector<Event> events_;
+  std::vector<std::function<void(uint8_t, bool)>> onWrite_;
 };

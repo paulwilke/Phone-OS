@@ -126,7 +126,9 @@ void test_the_older_charger_at_6b_works_the_same() {
   Xl9555 expander(bus);
   Charger charger(bus);
   FuelGauge gauge(bus);
-  BoardPower power(expander, gpio, charger, gauge, modem);
+  FakeSx1262 radioChip(gpio);
+  RadioChip radio(radioChip, gpio, delay);
+  BoardPower power(expander, gpio, charger, gauge, modem, radio);
   bus.addChip(i2c::kExpander);
   bus.addChip(i2c::kFuelGauge);
   bus.addChip(i2c::kChargerBq25896);
@@ -254,7 +256,9 @@ void test_no_charger_says_so_once_and_reports_unknown() {
   Xl9555 expander(bus);
   Charger charger(bus);
   FuelGauge gauge(bus);
-  BoardPower power(expander, gpio, charger, gauge, modem);
+  FakeSx1262 radioChip(gpio);
+  RadioChip radio(radioChip, gpio, delay);
+  BoardPower power(expander, gpio, charger, gauge, modem, radio);
   bus.addChip(i2c::kExpander);
   bus.addChip(i2c::kFuelGauge);
   expander.begin();
@@ -403,19 +407,67 @@ void test_start_puts_the_receiver_and_the_radio_into_their_idle_state() {
   r.impl.begin(1500, r.writer, r.log);
   TEST_ASSERT_FALSE(r.impl.isEnabled(PowerDomain::Positioning));
   TEST_ASSERT_FALSE(r.impl.isEnabled(PowerDomain::Radio));
-  TEST_ASSERT_EQUAL_HEX8(0x98, r.bus.reg(i2c::kExpander, xl9555::kOutput0));  // 0x9E without the two rails
+  TEST_ASSERT_EQUAL_HEX8(0x9A, r.bus.reg(i2c::kExpander, xl9555::kOutput0));  // 0x9E without the receiver's rail
+}
+
+// Seen on the device on 2026-12-20: with the radio's rail off, 68 of 9218 reads of 4 KB from the SD card were
+// refused, with it on none of 4940. The chip without power took it through its chip select and put junk on the
+// shared MISO line. So its rail stays on, and the chip sleeps (D-79).
+void test_start_keeps_the_radio_powered_and_puts_the_chip_to_sleep() {
+  BoardPowerRig r(false);
+  r.impl.begin(1500, r.writer, r.log);
+  TEST_ASSERT_TRUE(r.expander.level(leg::kRadioPower));
+  TEST_ASSERT_TRUE(r.radioChip.asleep());
+  TEST_ASSERT_EQUAL(1, r.radioChip.writes().size());
+  TEST_ASSERT_EQUAL(2, r.radioChip.writes()[0].bytes.size());
+  TEST_ASSERT_EQUAL_HEX8(0x84, r.radioChip.writes()[0].bytes[0]);  // SetSleep
+  TEST_ASSERT_EQUAL_HEX8(0x00, r.radioChip.writes()[0].bytes[1]);  // cold start, no timer
+  TEST_ASSERT_TRUE(r.radioChip.writes()[0].radioCsLow);
+  TEST_ASSERT_TRUE(r.gpio.level(pin::kRadioCs));  // released again
+  TEST_ASSERT_TRUE(r.log.contains("Radio: asleep, its supply stays on"));
+}
+
+void test_a_rail_the_radio_lost_is_switched_on_again_at_start() {
+  BoardPowerRig r(false);
+  r.expander.set(leg::kRadioPower, false);  // a build before D-79 restarted without a power cut
+  r.impl.begin(1500, r.writer, r.log);
+  TEST_ASSERT_TRUE(r.expander.level(leg::kRadioPower));
+  TEST_ASSERT_TRUE(r.radioChip.asleep());
+}
+
+void test_a_radio_chip_that_does_not_go_to_sleep_is_said_and_keeps_its_rail() {
+  BoardPowerRig r(false);
+  r.radioChip.stuck();
+  r.impl.begin(1500, r.writer, r.log);
+  TEST_ASSERT_TRUE(r.expander.level(leg::kRadioPower));
+  TEST_ASSERT_EQUAL(0, r.radioChip.writes().size());  // a busy chip is sent nothing
+  TEST_ASSERT_TRUE(r.log.contains("Radio: the chip did not go to sleep"));
+  TEST_ASSERT_FALSE(r.impl.isEnabled(PowerDomain::Radio));
+}
+
+void test_the_radio_domain_wakes_and_puts_the_chip_to_sleep_and_never_cuts_its_rail() {
+  BoardPowerRig r;
+  TEST_ASSERT_TRUE(r.radioChip.asleep());
+  TEST_ASSERT_TRUE(r.impl.setEnabled(PowerDomain::Radio, true));
+  TEST_ASSERT_FALSE(r.radioChip.asleep());
+  TEST_ASSERT_TRUE(r.impl.isEnabled(PowerDomain::Radio));
+  TEST_ASSERT_EQUAL(1, r.impl.switchOns(PowerDomain::Radio));
+  TEST_ASSERT_TRUE(r.impl.setEnabled(PowerDomain::Radio, false));
+  TEST_ASSERT_TRUE(r.radioChip.asleep());
+  TEST_ASSERT_FALSE(r.impl.isEnabled(PowerDomain::Radio));
+  TEST_ASSERT_TRUE(r.expander.level(leg::kRadioPower));
+  TEST_ASSERT_EQUAL(2, r.radioChip.writes().size());  // the start's SetSleep and this one
 }
 
 void test_the_domains_switch_their_own_legs() {
   BoardPowerRig r;
   TEST_ASSERT_TRUE(r.impl.setEnabled(PowerDomain::Positioning, true));
   TEST_ASSERT_TRUE(r.expander.level(leg::kGnssPower));
-  TEST_ASSERT_FALSE(r.expander.level(leg::kRadioPower));
-  TEST_ASSERT_TRUE(r.impl.setEnabled(PowerDomain::Radio, true));
-  TEST_ASSERT_TRUE(r.expander.level(leg::kRadioPower));
   TEST_ASSERT_TRUE(r.impl.setEnabled(PowerDomain::Frontlight, true));
   TEST_ASSERT_TRUE(r.gpio.level(pin::kFrontlight));
   TEST_ASSERT_TRUE(r.impl.isEnabled(PowerDomain::Frontlight));
+  TEST_ASSERT_TRUE(r.impl.setEnabled(PowerDomain::Positioning, false));
+  TEST_ASSERT_FALSE(r.expander.level(leg::kGnssPower));
 }
 
 void test_a_refused_expander_write_leaves_the_domain_as_it_was() {
@@ -503,6 +555,10 @@ int main(int, char**) {
   RUN_TEST(test_a_start_after_4_2_9_replaces_the_numbers_of_d45_and_says_so);
   RUN_TEST(test_thresholds_the_gauge_refuses_are_logged_and_do_not_stop_the_start);
   RUN_TEST(test_start_puts_the_receiver_and_the_radio_into_their_idle_state);
+  RUN_TEST(test_start_keeps_the_radio_powered_and_puts_the_chip_to_sleep);
+  RUN_TEST(test_a_rail_the_radio_lost_is_switched_on_again_at_start);
+  RUN_TEST(test_a_radio_chip_that_does_not_go_to_sleep_is_said_and_keeps_its_rail);
+  RUN_TEST(test_the_radio_domain_wakes_and_puts_the_chip_to_sleep_and_never_cuts_its_rail);
   RUN_TEST(test_the_domains_switch_their_own_legs);
   RUN_TEST(test_a_refused_expander_write_leaves_the_domain_as_it_was);
   RUN_TEST(test_the_cellular_domain_is_the_modem);

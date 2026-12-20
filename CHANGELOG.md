@@ -2,6 +2,12 @@
 
 Each release names what changed for the people who use the device, what was removed and what is not verified. "Host-tested" means a test under `pio test -e native` or a Python or Node test; "compiled" means only built; "verified on the device" means seen on the real hardware, as the "Verified" line of the decision in [docs/decisions.md](docs/decisions.md) records it with a date. An entry says what was known at its release; what was seen on the device later is in those lines. The notes of a release are in `docs/release-<major>.<minor>.md`.
 
+## 4.3.4
+
+The cause of the card's refusals, found on the device on 2026-12-20 (D-79). Host-tested and compiled; the cause measured on the device with throwaway builds, this firmware not verified on the device yet (open point 51).
+
+- **The SD card no longer refuses reads, writes and deletes now and then.** About one read of 4 KB in 150 was refused: a recording that stopped, a delete that did not happen, and once the parents' settings not read at a start. The radio chip, unused in this firmware, was switched off at every start while it stayed on the card's bus, and without power it disturbed the card's answers. Its supply now stays on and the chip sleeps (about 160 nA). Measured with the radio powered: none of 4940 reads refused, against 68 of 9218 with it off. The start says "Radio: asleep, its supply stays on".
+
 ## 4.3.2
 
 What the owner heard when trying the recorder with 4.3.1 on 2026-12-20, acted on (D-78). Host-tested and compiled; not verified on the device yet.

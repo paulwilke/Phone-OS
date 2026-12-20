@@ -108,6 +108,18 @@ Outgoing calls hung the modem two seconds after dialling when the IMS was not re
 
 **Owner's check.** Open point 49: record a minute, play it at the start level and at Louder, say whether it is loud enough and whether the loudest words crackle.
 
+## The radio without power disturbed the card
+
+**What was seen** (2026-12-20, throwaway builds on the device, never committed; the card at 4 MHz on the shared SPI bus). Reads of 4 KB at random places of a 64 KB file through the real `SdConfigStore`, counted in phases of four minutes, with the core's warnings on the console. The radio's rail off, as every start of the firmware switched it: 0.87 % refused with the modem on, 0.44 % with it off; in a second build 0.91 % and 0.75 %, 68 of 9218 reads in all. The radio's rail on: 0 of 2488 with the modem off and 0 of 2452 with it on. Each refusal was a junk byte read where the card's answer to a command belongs: `token error [17] 0x11` (also 0x23, 0x04, and `crc error`) for the read of a single block, `token error [13] 0x11` behind `ff_sd_status(): Check status failed`. A refused read of the directory makes the core's `open()` say `/sd/... does not exist, no permits for creation`. Of about 600,000 status checks, 15 failed.
+
+**Why it is easy to miss.** The radio is off as far as the firmware knows, and its chip select is held high on purpose (`SdCard`), so that it does not listen. Held high, the pin feeds the chip without supply, and a chip fed like that may drive MISO. The card's answers in SPI mode carry no checksum, so a junk byte reads as an error of the card, and the next try works. MISO's pull-up from `board::powerUp` does not last either: starting the SPI bus (Arduino's `spiAttachMISO`) makes the pin a plain input again. Putting the pull-up back changed nothing (0.91 % and 0.75 %), so it was not the cause.
+
+**Driver rule.** (D-79) No chip on the shared bus loses its supply while the board runs. The radio's rail stays on, and the chip sleeps (SetSleep, `board::RadioChip`); the `Radio` domain wakes it and puts it to sleep. A reader of the card still tries a refused read again (D-78, issue 113).
+
+**Also seen that day.** After the last throwaway build, the next flash (esptool's reset) left the card silent: no answer even to its reset command (`Card Failed! cmd: 0x00`), in that firmware, in a build that powered the radio before the first mount, and in the one after. A processor reset does not cut the card's supply, and only a power cut brings a card back from that. Rule: after flashing, check that the start says "SD card: ready"; a card that is "not found" right after a flash needs the phone restarted by hand (long press of the side switch), not another flash.
+
+**Owner's check.** Open point 51: with 4.3.4 the start says "Radio: asleep, its supply stays on"; a recording of five minutes plays to its end without "the card refused" in the log, and the logs of a day have no "SD card: gone".
+
 ## Smaller facts that cost time
 
 - **The charger changed during the production series.** Newer boards carry an SY6970 on I2C address 0x6A, older ones a BQ25896 on 0x6B. A driver that looks at only one address treats the bus as broken.

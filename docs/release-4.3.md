@@ -1,6 +1,6 @@
 # Release 4.3
 
-Version 4.3.2 of Phone OS (4.3.0: the first app built into the firmware, the voice recorder, off until the parents switch it on; 4.3.1: the recorder says when the card refused to delete a recording; 4.3.2: the playback's volume control, 6 dB louder recordings, a playback that survives a hesitating card). What changed is in [../CHANGELOG.md](../CHANGELOG.md). Everything about 4.2 that this page does not change ([release-4.2.md](release-4.2.md)) stays, 4.2.12 included.
+Version 4.3.4 of Phone OS (4.3.0: the first app built into the firmware, the voice recorder, off until the parents switch it on; 4.3.1: the recorder says when the card refused to delete a recording; 4.3.2: the playback's volume control, 6 dB louder recordings, a playback that survives a hesitating card; 4.3.4: the card no longer refuses now and then, because the radio chip keeps its supply and sleeps). What changed is in [../CHANGELOG.md](../CHANGELOG.md). Everything about 4.2 that this page does not change ([release-4.2.md](release-4.2.md)) stays, 4.2.12 included.
 
 ## What changes for the parents
 
@@ -11,6 +11,7 @@ Version 4.3.2 of Phone OS (4.3.0: the first app built into the firmware, the voi
 
 ## What changes for the child
 
+- **The card no longer refuses now and then** (4.3.4, D-79): a recording, a delete or the parents' settings at a start no longer fail at random. The unused radio chip was switched off on the card's bus and disturbed it; it now keeps its supply and sleeps.
 - **The volume while a recording plays** (4.3.2): **Quieter** and **Louder**, or the keys Up and Down, as in a call. A playback starts loud and plays to its end even when the card hesitates.
 - **A delete that did not work is said** (4.3.1, issue 109). If the card refuses to delete a recording, the list says "The recording could not be deleted. Please try again."; the recording stays listed.
 - **Recorder** (when switched on): **Record a minute**, a press or a tap for one more; **Record nonstop** until **Stop**. The recordings are listed to play and to delete after a question. Not during school time; a call, the lock and leaving the page end a recording and keep what was recorded ([ui/screen-recorder.md](ui/screen-recorder.md)).
@@ -25,6 +26,8 @@ Version 4.3.2 of Phone OS (4.3.0: the first app built into the firmware, the voi
 | Verified on the device | the sound path on 2026-12-17 (a throwaway probe: a tone out and back, a recording played); the recorder itself not yet (open point 49) | [decisions.md](decisions.md) D-77 |
 
 ## What the owner tries on the device
+
+For 4.3.4 (open point 51): after the start `system.log` says "Radio: asleep, its supply stays on". Record five minutes and play them to the end; the log has no "Recorder: the card ..." line, and after a day no "SD card: gone".
 
 For 4.3.2: record a minute and play it; at the start level (six boxes) and at Louder, is it loud enough, and do the loudest words crackle? Quieter and Louder, and the keys Up and Down, change it while it plays. A recording of a minute plays to its end.
 
