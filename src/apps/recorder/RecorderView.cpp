@@ -148,7 +148,8 @@ void RecorderView::drawRunning(ui::Display& display, const ui::Rect& area) {
   volume_ = ui::VolumeButtons{};
   if (!recording) {
     // The same as in a call (ui/VolumeRow.h), with the call's words: the child knows them from there.
-    for (std::string_view part : ui::text::wrap(text, t_.get("call.volume"), area.w - 2 * kInset)) {
+    const std::string volume = t_.get("call.volume");   // wrap() gives views into it: it must outlive the loop
+    for (std::string_view part : ui::text::wrap(text, volume, area.w - 2 * kInset)) {
       ui::text::drawCentered(display, text, area, y, part);
       y += text.lineHeight();
     }
