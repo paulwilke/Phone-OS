@@ -203,7 +203,7 @@ void test_empty_card_gives_defaults_and_missing_file_diagnostics() {
   for (const Diagnostic& d : r.diagnostics)
     if (d.code == Diagnostic::Code::MissingFile) ++missingCount;
   TEST_ASSERT_EQUAL(3, (int)missingCount);
-  TEST_ASSERT_TRUE(r.settingsMayBeSaved);   // a fresh card: the first change of the child makes the file
+  TEST_ASSERT_FALSE(r.settingsMayBeSaved);  // the card cannot say for sure that a file is absent (issue 113)
 }
 
 // ---------------------------------------------------------------------------
@@ -252,13 +252,14 @@ void test_a_card_that_cannot_list_either_keeps_the_settings_file_as_it_is() {
   TEST_ASSERT_FALSE(r.settingsMayBeSaved);
 }
 
-void test_a_settings_file_that_is_not_in_its_folder_is_missing_and_may_be_made() {
+void test_a_settings_file_that_is_not_in_its_folder_is_missing_and_still_not_made_from_defaults() {
+  // A listing the card cuts short still succeeds on the device, so "not listed" is only the wording.
   FakeConfigStore store;
   store.put("/config/contacts.toml", "");
   auto r = loadWith(store);
   TEST_ASSERT_EQUAL(1, countOf(r, Diagnostic::Code::MissingFile, "settings"));
   TEST_ASSERT_EQUAL(0, countOf(r, Diagnostic::Code::UnreadableFile, "settings"));
-  TEST_ASSERT_TRUE(r.settingsMayBeSaved);
+  TEST_ASSERT_FALSE(r.settingsMayBeSaved);
 }
 
 void test_a_settings_file_with_a_syntax_error_is_not_to_be_saved_over() {
@@ -1246,7 +1247,7 @@ int main() {
   RUN_TEST(test_a_settings_file_the_card_refuses_twice_is_read_at_the_third_try);
   RUN_TEST(test_a_settings_file_the_card_lists_but_never_gives_is_unreadable_and_not_to_be_saved);
   RUN_TEST(test_a_card_that_cannot_list_either_keeps_the_settings_file_as_it_is);
-  RUN_TEST(test_a_settings_file_that_is_not_in_its_folder_is_missing_and_may_be_made);
+  RUN_TEST(test_a_settings_file_that_is_not_in_its_folder_is_missing_and_still_not_made_from_defaults);
   RUN_TEST(test_a_settings_file_with_a_syntax_error_is_not_to_be_saved_over);
   RUN_TEST(test_a_settings_file_without_an_sms_language_follows_the_interface_language);
   RUN_TEST(test_an_empty_sms_language_is_not_reported_as_a_bad_catalog_code);

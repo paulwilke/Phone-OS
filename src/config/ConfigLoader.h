@@ -8,8 +8,8 @@
 // its line number. A missing file means defaults and one MissingFile diagnostic; a file
 // larger than kMaxFileBytes means one OversizedFile diagnostic and no load for that file.
 // A file is tried kReadTries times; one the card still does not give, though it lists it (or
-// cannot list), is an UnreadableFile, and settingsMayBeSaved says whether settings.toml may be
-// written from the loaded values (not when it is there but was not read or not parsed; issue 113).
+// cannot list), is an UnreadableFile. settingsMayBeSaved says whether settings.toml may be
+// written from the loaded values: only when it was read and parsed (issue 113).
 //
 // The loader itself does not know the catalogs: loading does not validate language codes.
 // checkLanguages() does, once the host has the shipped and the user catalogs together; the host
@@ -45,12 +45,18 @@ public:
     std::string simPin;       // secret; not stored in Profile
     std::string webPassword;  // secret; not stored in Profile
     std::vector<Diagnostic> diagnostics;
-    // False when settings.toml is, or may be, on the card but was not read or parsed: a file written from
-    // this profile would replace the parents' settings with defaults.
-    bool settingsMayBeSaved = true;
+    // True only when settings.toml was read and parsed: a file written from a profile of defaults could
+    // replace the parents' settings (issue 113).
+    bool settingsMayBeSaved = false;
   };
 
   explicit ConfigLoader(ConfigStore& store);
+
+  // One configuration file, tried kReadTries times. Missing when the card lists its folder without it
+  // (or the root without /config), Unreadable when it lists it or cannot list; a listing is only a
+  // hint, so neither may lead to writing the file from defaults.
+  enum class FileRead { Read, Missing, Unreadable, Oversized };
+  static FileRead readFile(ConfigStore& store, const char* path, std::string& out, size_t maxBytes);
 
   // Reads settings.toml, contacts.toml and secrets.toml from /config/ into a Profile.
   // Missing files give defaults. A file that is present but cannot be parsed still gives

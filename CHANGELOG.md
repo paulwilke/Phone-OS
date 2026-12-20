@@ -6,7 +6,9 @@ Each release names what changed for the people who use the device, what was remo
 
 Issue 113, found on the device on 2026-12-20. Host-tested and compiled; not verified on the device yet.
 
-- **A card that refuses a read at the start no longer costs the parents' settings.** The card refused to open `settings.toml` at the start, so the phone ran on its defaults: English, no Status tile, school time off. The owner then chose German, and the phone saved its settings, which replaced the parents' file with the defaults. Now each configuration file is tried three times. A `settings.toml` that the card lists but does not give, or that cannot be parsed, is never written over: a change made meanwhile applies until the restart. The log says so once (`config: unreadable-file settings`).
+- **A card that refuses a read at the start no longer costs the parents' settings.** The card refused to open `settings.toml` at the start, so the phone ran on its defaults: English, no Status tile, school time off. The owner then chose German, and the phone saved its settings, which replaced the parents' file with the defaults. Now each configuration file is tried three times, and the phone writes `settings.toml` only when it read and parsed it at the start. A change made meanwhile applies until the restart, and the log says so once. On a card without `settings.toml`, the child's changes are kept only until the restart, until the parents' page makes the file.
+- **The parents' page no longer saves defaults over a file the card refused.** The page saves a tab into what the device sends of the whole file. For a refused file it got an empty one, so one tab would have replaced the whole `settings.toml` or `contacts.toml`. Now the device tries three times and otherwise says the card did not answer, and the page then shows no form.
+- **A save on the parents' page is no longer undone by the phone.** Until the restart, a change on the phone (language, message vibration) wrote the settings it had read at the start, over what the parents had just saved. Now the phone leaves the file alone after the page has written it.
 
 ## 4.3.2
 

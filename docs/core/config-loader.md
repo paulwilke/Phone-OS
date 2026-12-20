@@ -36,11 +36,18 @@ The card of the device refuses about one access in thirty and answers the next
 when the card lists `/config` without it (or lists `/` without `/config`). If the card
 lists it, or cannot list at all, it is `UnreadableFile`.
 
-`settingsMayBeSaved` is false when `settings.toml` is `UnreadableFile`, `OversizedFile` or
-has a `SyntaxError`. The runtime then never writes it: a file written from the defaults
-would replace the parents' settings. This happened on the device on 2026-12-20, when one
-refused open at the start and a change of language wiped them (issue 113). A change the
-child makes meanwhile applies until the restart.
+The listing only words the diagnostic. On the device, a listing that the card cuts short
+still succeeds: `Esp32SdVolume` stops at the first refused entry. So `settingsMayBeSaved` is
+true only when `settings.toml` was read and parsed. In every other case the runtime never
+writes it, because a file written from the defaults would replace the parents' settings.
+This happened on the device on 2026-12-20: one refused open at the start, then a change of
+language, wiped them (issue 113). A change the child makes meanwhile applies until the
+restart. On a card without `settings.toml`, the child's changes are therefore not saved
+until the parents' page has made the file and the phone has restarted.
+
+`ConfigLoader::readFile` is the same read with retries. The web page uses it as well, so
+that a refused file is never shown as an empty one
+([web-interface.md](../web/web-interface.md)).
 
 ### Size limit
 
@@ -74,7 +81,7 @@ status page words them from the catalogs in PR 3.
 | Code | args | Meaning |
 |---|---|---|
 | `MissingFile` | file | File not on card; defaults apply. |
-| `UnreadableFile` | file | The card lists the file (or cannot list), but did not give it in three tries; defaults apply for this run, and `settings.toml` is not written over. |
+| `UnreadableFile` | file | The card lists the file (or cannot list), but did not give it in three tries; defaults apply for this run. |
 | `OversizedFile` | file | File larger than 4 KB; defaults apply for that file. |
 | `SyntaxError` | file, line, error-code | TOML parse error; the line number and error code name identify the problem. |
 | `UnknownKey` | file, key-path | A key not in the schema (likely a typo). |

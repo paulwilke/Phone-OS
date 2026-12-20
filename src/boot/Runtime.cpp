@@ -176,10 +176,12 @@ Runtime::~Runtime() {
 void Runtime::persistSettings() {
   if (!core_.settingsNeedWrite()) return;
   core_.clearSettingsWrite();
-  // A settings.toml that was not read at the start still holds the parents' settings: the change applies until the
-  // restart, and the file stays as it is (issue 113).
-  if (!loaded_.settingsMayBeSaved) {
-    if (!settingsKeptLogged_) core_.log("config: settings.toml was not read at the start, a change is kept until the restart and not saved");
+  // A settings.toml that was not read at the start may hold the parents' settings, and one their page wrote since
+  // holds their newest: the change applies until the restart, and the file stays as it is (issue 113).
+  if (!loaded_.settingsMayBeSaved || core_.settingsWereReplacedOnCard()) {
+    if (!settingsKeptLogged_)
+      core_.log(loaded_.settingsMayBeSaved ? "config: settings.toml was written by the parents' page, a change is kept until the restart and not saved"
+                                           : "config: settings.toml was not read at the start, a change is kept until the restart and not saved");
     settingsKeptLogged_ = true;
     return;
   }

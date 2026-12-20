@@ -622,6 +622,21 @@ void test_a_settings_file_not_read_at_the_start_is_never_overwritten_by_a_change
   TEST_ASSERT_TRUE(onCard.find("Alex") != std::string::npos);
 }
 
+void test_a_settings_file_the_parents_page_wrote_is_not_written_over_until_the_restart() {
+  World w;
+  FrameBuffer fb;
+  w.boot(fb);
+  w.run(1);
+  const std::string theirs = "[child]\nname = \"Alex\"\n[interface]\nlanguage = \"fr\"\n";
+  TEST_ASSERT_TRUE(w.store.write("/config/settings.toml", theirs));    // what the page's save does
+  w.runtime->core().settingsReplacedOnCard();
+  TEST_ASSERT_TRUE(w.runtime->core().setInterfaceLanguage("de"));
+  w.runtime->step(w.ms + 10);
+  std::string onCard;
+  TEST_ASSERT_TRUE(w.store.read("/config/settings.toml", onCard, 4096));
+  TEST_ASSERT_EQUAL_STRING(theirs.c_str(), onCard.c_str());
+}
+
 void test_an_unknown_language_changes_nothing() {
   World w;
   FrameBuffer fb;
@@ -820,6 +835,7 @@ int main() {
   RUN_TEST(test_numbers_written_with_blanks_reach_the_modem_as_dial_strings);
   RUN_TEST(test_a_change_of_language_at_run_time_changes_the_next_frame_and_nothing_else);
   RUN_TEST(test_a_settings_file_not_read_at_the_start_is_never_overwritten_by_a_change_on_the_phone);
+  RUN_TEST(test_a_settings_file_the_parents_page_wrote_is_not_written_over_until_the_restart);
   RUN_TEST(test_an_unknown_language_changes_nothing);
   RUN_TEST(test_the_shipped_languages_draw_the_home_screen_without_cut_off);
   RUN_TEST(test_every_shipped_language_draws_its_own_picture);
