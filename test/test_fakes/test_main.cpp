@@ -440,6 +440,20 @@ void test_config_store_refuses_the_next_reads_then_reads_again() {
   TEST_ASSERT_EQUAL_STRING("bc", out.c_str());
 }
 
+void test_config_store_refuses_the_next_sizes_and_can_fail_its_lists() {
+  FakeConfigStore store;
+  store.put("/config/a.txt", "abc");
+  store.refuseNextSizes(2);
+  TEST_ASSERT_EQUAL(-1, (int)store.fileSize("/config/a.txt"));
+  TEST_ASSERT_EQUAL(-1, (int)store.fileSize("/config/a.txt"));
+  TEST_ASSERT_EQUAL(3, (int)store.fileSize("/config/a.txt"));
+  std::vector<FileEntry> entries;
+  TEST_ASSERT_TRUE(store.list("/config", entries));
+  store.failLists(true);
+  TEST_ASSERT_FALSE(store.list("/config", entries));
+  TEST_ASSERT_FALSE(store.list("/", entries));
+}
+
 // ---- FakeMessageLog -----------------------------------------------------------------
 
 namespace {
@@ -559,6 +573,7 @@ int main(int, char**) {
   RUN_TEST(test_config_store_a_full_card_refuses_every_write);
   RUN_TEST(test_config_store_a_refused_remove_keeps_the_file);
   RUN_TEST(test_config_store_refuses_the_next_reads_then_reads_again);
+  RUN_TEST(test_config_store_refuses_the_next_sizes_and_can_fail_its_lists);
   RUN_TEST(test_message_log_a_read_that_stops_early_hands_over_the_lines_before_and_says_so);
   RUN_TEST(test_wifi_station_stays_connecting_until_told);
   RUN_TEST(test_tcp_server_scripting);

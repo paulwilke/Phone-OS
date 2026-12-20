@@ -2,6 +2,14 @@
 
 Each release names what changed for the people who use the device, what was removed and what is not verified. "Host-tested" means a test under `pio test -e native` or a Python or Node test; "compiled" means only built; "verified on the device" means seen on the real hardware, as the "Verified" line of the decision in [docs/decisions.md](docs/decisions.md) records it with a date. An entry says what was known at its release; what was seen on the device later is in those lines. The notes of a release are in `docs/release-<major>.<minor>.md`.
 
+## 4.3.3
+
+Issue 113, found on the device on 2026-12-20. Host-tested and compiled; not verified on the device yet.
+
+- **A card that refuses a read at the start no longer costs the parents' settings.** The card refused to open `settings.toml` at the start, so the phone ran on its defaults: English, no Status tile, school time off. The owner then chose German, and the phone saved its settings, which replaced the parents' file with the defaults. Now each configuration file is tried three times, and the phone writes `settings.toml` only when it read and parsed it at the start. A change made meanwhile applies until the restart, and the log says so once. On a card without `settings.toml`, the child's changes are kept only until the restart, until the parents' page makes the file.
+- **The parents' page no longer saves defaults over a file the card refused.** The page saves a tab into what the device sends of the whole file. For a refused file it got an empty one, so one tab would have replaced the whole `settings.toml` or `contacts.toml`. Now the device tries three times and otherwise says the card did not answer, and the page then shows no form.
+- **A save on the parents' page is no longer undone by the phone.** Until the restart, a change on the phone (language, message vibration) wrote the settings it had read at the start, over what the parents had just saved. Now the phone leaves the file alone after the page has written it.
+
 ## 4.3.2
 
 What the owner heard when trying the recorder with 4.3.1 on 2026-12-20, acted on (D-78). Host-tested and compiled; not verified on the device yet.

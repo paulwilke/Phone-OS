@@ -22,7 +22,7 @@ std::vector<ui::ConfigProblem> problemsOf(const std::vector<config::Diagnostic>&
     const auto file = [&] { const std::string name = arg(0); return !name.empty() && name[0] != '/' ? name + ".toml" : name; };
     switch (d.code) {
       case Code::MeshAlias: continue;
-      case Code::MissingFile: case Code::OversizedFile: case Code::SyntaxError: case Code::UserCatalogError:
+      case Code::MissingFile: case Code::UnreadableFile: case Code::OversizedFile: case Code::SyntaxError: case Code::UserCatalogError:
         problem.kind = ui::ConfigProblem::Kind::File;
         problem.file = file();
         break;
@@ -176,6 +176,15 @@ Runtime::~Runtime() {
 void Runtime::persistSettings() {
   if (!core_.settingsNeedWrite()) return;
   core_.clearSettingsWrite();
+  // A settings.toml that was not read at the start may hold the parents' settings, and one their page wrote since
+  // holds their newest: the change applies until the restart, and the file stays as it is (issue 113).
+  if (!loaded_.settingsMayBeSaved || core_.settingsWereReplacedOnCard()) {
+    if (!settingsKeptLogged_)
+      core_.log(loaded_.settingsMayBeSaved ? "config: settings.toml was written by the parents' page, a change is kept until the restart and not saved"
+                                           : "config: settings.toml was not read at the start, a change is kept until the restart and not saved");
+    settingsKeptLogged_ = true;
+    return;
+  }
   if (!config::ConfigWriter(caps_.store).writeSettings(core_.profile())) core_.log("config: settings.toml could not be written");
 }
 

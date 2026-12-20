@@ -1,6 +1,6 @@
 # Release 4.3
 
-Version 4.3.2 of Phone OS (4.3.0: the first app built into the firmware, the voice recorder, off until the parents switch it on; 4.3.1: the recorder says when the card refused to delete a recording; 4.3.2: the playback's volume control, 6 dB louder recordings, a playback that survives a hesitating card). What changed is in [../CHANGELOG.md](../CHANGELOG.md). Everything about 4.2 that this page does not change ([release-4.2.md](release-4.2.md)) stays, 4.2.12 included.
+Version 4.3.3 of Phone OS (4.3.0: the first app built into the firmware, the voice recorder, off until the parents switch it on; 4.3.1: the recorder says when the card refused to delete a recording; 4.3.2: the playback's volume control, 6 dB louder recordings, a playback that survives a hesitating card; 4.3.3: a refused read at the start no longer overwrites the parents' settings). What changed is in [../CHANGELOG.md](../CHANGELOG.md). Everything about 4.2 that this page does not change ([release-4.2.md](release-4.2.md)) stays, 4.2.12 included.
 
 ## What changes for the parents
 
@@ -11,6 +11,7 @@ Version 4.3.2 of Phone OS (4.3.0: the first app built into the firmware, the voi
 
 ## What changes for the child
 
+- **The settings stay the parents'** (4.3.3): if the card does not give `settings.toml` at the start, the phone runs on its defaults until the next restart, but never saves over the file. The same holds after the parents saved on their page. The page shows an error instead of a form when the card does not answer.
 - **The volume while a recording plays** (4.3.2): **Quieter** and **Louder**, or the keys Up and Down, as in a call. A playback starts loud and plays to its end even when the card hesitates.
 - **A delete that did not work is said** (4.3.1, issue 109). If the card refuses to delete a recording, the list says "The recording could not be deleted. Please try again."; the recording stays listed.
 - **Recorder** (when switched on): **Record a minute**, a press or a tap for one more; **Record nonstop** until **Stop**. The recordings are listed to play and to delete after a question. Not during school time; a call, the lock and leaving the page end a recording and keep what was recorded ([ui/screen-recorder.md](ui/screen-recorder.md)).

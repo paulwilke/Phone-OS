@@ -68,8 +68,8 @@ Every route that writes answers PUT and POST alike (`WebApi::handle` takes the t
 |---|---|---|
 | GET | `/` | The web page (index.html) |
 | GET | `/api/state` | Device state as JSON |
-| GET | `/api/settings` | `/config/settings.toml` as JSON |
-| PUT, POST | `/api/settings` | Write `/config/settings.toml` |
+| GET | `/api/settings` | `/config/settings.toml` as JSON. The file is tried three times. `{}` is the answer only when the card does not list it; a file the card lists but does not give is 503, too large 413, unparsable 422. The page builds no form after an error, because a form of defaults, saved, would replace the parents' file (issue 113). The same holds for `/api/contacts` and `/api/secrets` |
+| PUT, POST | `/api/settings` | Write `/config/settings.toml`. Until the restart, the phone itself then no longer writes it (`AppCore::settingsReplacedOnCard`), because its own copy of the settings is older |
 | GET | `/api/contacts` | `/config/contacts.toml` as JSON |
 | PUT, POST | `/api/contacts` | Write `/config/contacts.toml`: this file is also the list of who may write to the device and call it, nobody else ([contacts.md](../core/contacts.md)) |
 | GET | `/api/secrets` | `/config/secrets.toml` as JSON |

@@ -203,6 +203,71 @@ void test_empty_card_gives_defaults_and_missing_file_diagnostics() {
   for (const Diagnostic& d : r.diagnostics)
     if (d.code == Diagnostic::Code::MissingFile) ++missingCount;
   TEST_ASSERT_EQUAL(3, (int)missingCount);
+  TEST_ASSERT_FALSE(r.settingsMayBeSaved);  // the card cannot say for sure that a file is absent (issue 113)
+}
+
+// ---------------------------------------------------------------------------
+// A card that refuses an access now and then (issue 113)
+// ---------------------------------------------------------------------------
+
+namespace {
+const char* kShortSettings = "[child]\nname = \"Alex\"\n[interface]\nlanguage = \"de\"\n";
+
+int countOf(const ConfigLoader::Result& r, Diagnostic::Code code, const char* file) {
+  int n = 0;
+  for (const Diagnostic& d : r.diagnostics) n += d.code == code && !d.args.empty() && d.args[0] == file;
+  return n;
+}
+}  // namespace
+
+void test_a_settings_file_the_card_refuses_twice_is_read_at_the_third_try() {
+  FakeConfigStore store;
+  store.put("/config/settings.toml", kShortSettings);
+  store.refuseNextSizes(ConfigLoader::kReadTries - 1);
+  auto r = loadWith(store);
+  TEST_ASSERT_EQUAL_STRING("Alex", r.profile.childName.c_str());
+  TEST_ASSERT_EQUAL_STRING("de", r.profile.interfaceLanguage.c_str());
+  TEST_ASSERT_EQUAL(0, countOf(r, Diagnostic::Code::MissingFile, "settings") + countOf(r, Diagnostic::Code::UnreadableFile, "settings"));
+  TEST_ASSERT_TRUE(r.settingsMayBeSaved);
+}
+
+void test_a_settings_file_the_card_lists_but_never_gives_is_unreadable_and_not_to_be_saved() {
+  FakeConfigStore store;
+  store.put("/config/settings.toml", kShortSettings);
+  store.refuseNextSizes(ConfigLoader::kReadTries);
+  auto r = loadWith(store);
+  TEST_ASSERT_TRUE(r.profile.childName.empty());                     // the defaults, for this run
+  TEST_ASSERT_EQUAL(1, countOf(r, Diagnostic::Code::UnreadableFile, "settings"));
+  TEST_ASSERT_EQUAL(0, countOf(r, Diagnostic::Code::MissingFile, "settings"));
+  TEST_ASSERT_FALSE(r.settingsMayBeSaved);
+}
+
+void test_a_card_that_cannot_list_either_keeps_the_settings_file_as_it_is() {
+  FakeConfigStore store;
+  store.put("/config/settings.toml", kShortSettings);
+  store.refuseNextSizes(ConfigLoader::kReadTries);
+  store.failLists(true);
+  auto r = loadWith(store);
+  TEST_ASSERT_EQUAL(1, countOf(r, Diagnostic::Code::UnreadableFile, "settings"));
+  TEST_ASSERT_FALSE(r.settingsMayBeSaved);
+}
+
+void test_a_settings_file_that_is_not_in_its_folder_is_missing_and_still_not_made_from_defaults() {
+  // A listing the card cuts short still succeeds on the device, so "not listed" is only the wording.
+  FakeConfigStore store;
+  store.put("/config/contacts.toml", "");
+  auto r = loadWith(store);
+  TEST_ASSERT_EQUAL(1, countOf(r, Diagnostic::Code::MissingFile, "settings"));
+  TEST_ASSERT_EQUAL(0, countOf(r, Diagnostic::Code::UnreadableFile, "settings"));
+  TEST_ASSERT_FALSE(r.settingsMayBeSaved);
+}
+
+void test_a_settings_file_with_a_syntax_error_is_not_to_be_saved_over() {
+  FakeConfigStore store;
+  store.put("/config/settings.toml", "[child\nname = \"Alex\"\n");
+  auto r = loadWith(store);
+  TEST_ASSERT_EQUAL(1, countOf(r, Diagnostic::Code::SyntaxError, "settings"));
+  TEST_ASSERT_FALSE(r.settingsMayBeSaved);                          // the parents' text, typo and all, stays
 }
 
 // ---------------------------------------------------------------------------
@@ -1179,6 +1244,11 @@ int main() {
   UNITY_BEGIN();
 
   RUN_TEST(test_empty_card_gives_defaults_and_missing_file_diagnostics);
+  RUN_TEST(test_a_settings_file_the_card_refuses_twice_is_read_at_the_third_try);
+  RUN_TEST(test_a_settings_file_the_card_lists_but_never_gives_is_unreadable_and_not_to_be_saved);
+  RUN_TEST(test_a_card_that_cannot_list_either_keeps_the_settings_file_as_it_is);
+  RUN_TEST(test_a_settings_file_that_is_not_in_its_folder_is_missing_and_still_not_made_from_defaults);
+  RUN_TEST(test_a_settings_file_with_a_syntax_error_is_not_to_be_saved_over);
   RUN_TEST(test_a_settings_file_without_an_sms_language_follows_the_interface_language);
   RUN_TEST(test_an_empty_sms_language_is_not_reported_as_a_bad_catalog_code);
   RUN_TEST(test_the_apn_defaults_to_empty_and_is_read_from_the_modem_section);
