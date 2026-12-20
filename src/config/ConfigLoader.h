@@ -7,6 +7,9 @@
 // number, a quiet-hours window the QuietHours module refuses, a TOML parse error with
 // its line number. A missing file means defaults and one MissingFile diagnostic; a file
 // larger than kMaxFileBytes means one OversizedFile diagnostic and no load for that file.
+// A file is tried kReadTries times; one the card still does not give, though it lists it (or
+// cannot list), is an UnreadableFile, and settingsMayBeSaved says whether settings.toml may be
+// written from the loaded values (not when it is there but was not read or not parsed; issue 113).
 //
 // The loader itself does not know the catalogs: loading does not validate language codes.
 // checkLanguages() does, once the host has the shipped and the user catalogs together; the host
@@ -33,12 +36,18 @@ public:
   static constexpr size_t kMaxFileBytes = 4096;
   // Maximum size of a user catalog file.
   static constexpr size_t kMaxCatalogBytes = 32768;
+  // Tries of one configuration file before it counts as missing or unreadable (the card refuses about one
+  // access in thirty, hardware-lessons.md).
+  static constexpr int kReadTries = 3;
 
   struct Result {
     Profile profile;
     std::string simPin;       // secret; not stored in Profile
     std::string webPassword;  // secret; not stored in Profile
     std::vector<Diagnostic> diagnostics;
+    // False when settings.toml is, or may be, on the card but was not read or parsed: a file written from
+    // this profile would replace the parents' settings with defaults.
+    bool settingsMayBeSaved = true;
   };
 
   explicit ConfigLoader(ConfigStore& store);

@@ -22,10 +22,25 @@ ConfigLoader::Result r = loader.load();
 // r.simPin         — secret; not stored in Profile
 // r.webPassword    — secret; not stored in Profile
 // r.diagnostics    — problems found while loading
+// r.settingsMayBeSaved — whether settings.toml may be written from r.profile
 ```
 
 A missing file means defaults and one `MissingFile` diagnostic for that file. A file that
 is present but broken still gives defaults for that file; the other files load normally.
+
+### A card that refuses a read
+
+The card of the device refuses about one access in thirty and answers the next
+([hardware-lessons.md](../hardware/hardware-lessons.md)). So each file is tried
+`ConfigLoader::kReadTries` (3) times. A file that is still not given is `MissingFile` only
+when the card lists `/config` without it (or lists `/` without `/config`). If the card
+lists it, or cannot list at all, it is `UnreadableFile`.
+
+`settingsMayBeSaved` is false when `settings.toml` is `UnreadableFile`, `OversizedFile` or
+has a `SyntaxError`. The runtime then never writes it: a file written from the defaults
+would replace the parents' settings. This happened on the device on 2026-12-20, when one
+refused open at the start and a change of language wiped them (issue 113). A change the
+child makes meanwhile applies until the restart.
 
 ### Size limit
 
@@ -59,6 +74,7 @@ status page words them from the catalogs in PR 3.
 | Code | args | Meaning |
 |---|---|---|
 | `MissingFile` | file | File not on card; defaults apply. |
+| `UnreadableFile` | file | The card lists the file (or cannot list), but did not give it in three tries; defaults apply for this run, and `settings.toml` is not written over. |
 | `OversizedFile` | file | File larger than 4 KB; defaults apply for that file. |
 | `SyntaxError` | file, line, error-code | TOML parse error; the line number and error code name identify the problem. |
 | `UnknownKey` | file, key-path | A key not in the schema (likely a typo). |

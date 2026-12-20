@@ -104,7 +104,7 @@ Outgoing calls hung the modem two seconds after dialling when the IMS was not re
 
 **Why it is easy to miss.** A refused read ended a playback silently where it was, so a recording of a minute sounded like a shorter one; nothing said so. And a recording that is 20 dB under full scale sounds fine held to the ear.
 
-**Driver rule.** (D-78) The microphone runs at +6 dB of ADC volume; the playback has the volume of a call, up to +16 dB on the DAC. A reader of the card tries a refused read again before it gives up; one refusal is not a missing file.
+**Driver rule.** (D-78) The microphone runs at +6 dB of ADC volume; the playback has the volume of a call, up to +16 dB on the DAC. A reader of the card tries a refused read again before it gives up; one refusal is not a missing file. The configuration is read three times at the start, and a `settings.toml` that the card lists but does not give is never written over (issue 113: a refused open at the start, then a change of language, had replaced the parents' settings with the defaults).
 
 **Owner's check.** Open point 49: record a minute, play it at the start level and at Louder, say whether it is loud enough and whether the loudest words crackle.
 

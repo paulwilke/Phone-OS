@@ -439,7 +439,8 @@ bool WebApi::checkConfigText(const char* path, const char* text, size_t len,
   const auto result = loader.load();
 
   for (const auto& d : result.diagnostics) {
-    if (d.code == config::Diagnostic::Code::MissingFile) continue;
+    // The other two files are not in the one-file store, which cannot list: they are missing or unreadable to it.
+    if (d.code == config::Diagnostic::Code::MissingFile || d.code == config::Diagnostic::Code::UnreadableFile) continue;
 
     const std::string msg = [&]() -> std::string {
       if (d.code == config::Diagnostic::Code::SyntaxError && d.args.size() >= 3) {

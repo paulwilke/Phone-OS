@@ -41,7 +41,7 @@ Every name in `src/ui/ScreenIds.h` is registered, and two tests keep it so (`tes
 
 The motion page gets the sensor through `SensorMotionSource` (`boot/`), which turns the hardware's `MotionSensor` into the interface's `MotionSource`; without a sensor it says so. The status page is given the firmware version and `Capabilities::hardware` (the board's name; empty: no line).
 
-**What the child changes is written back.** After a pass and after a key, the runtime writes `settings.toml` through `ConfigWriter` when the core says something changed (`settingsNeedWrite`): message vibration, the notice of a remote query and the language of the screen. A failed write is a line in the log and the old file stays.
+**What the child changes is written back.** After a pass and after a key, the runtime writes `settings.toml` through `ConfigWriter` when the core says something changed (`settingsNeedWrite`): message vibration, the notice of a remote query and the language of the screen. A failed write is a line in the log and the old file stays. A `settings.toml` that is on the card but was not read or parsed at the start (`settingsMayBeSaved`, [config-loader.md](config-loader.md)) is never written: the change applies until the restart, and the log says so once (issue 113).
 
 ## Tests
 

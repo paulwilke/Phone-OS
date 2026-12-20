@@ -2,6 +2,12 @@
 
 Each release names what changed for the people who use the device, what was removed and what is not verified. "Host-tested" means a test under `pio test -e native` or a Python or Node test; "compiled" means only built; "verified on the device" means seen on the real hardware, as the "Verified" line of the decision in [docs/decisions.md](docs/decisions.md) records it with a date. An entry says what was known at its release; what was seen on the device later is in those lines. The notes of a release are in `docs/release-<major>.<minor>.md`.
 
+## 4.3.3
+
+Issue 113, found on the device on 2026-12-20. Host-tested and compiled; not verified on the device yet.
+
+- **A card that refuses a read at the start no longer costs the parents' settings.** The card refused to open `settings.toml` at the start, so the phone ran on its defaults: English, no Status tile, school time off. The owner then chose German, and the phone saved its settings, which replaced the parents' file with the defaults. Now each configuration file is tried three times. A `settings.toml` that the card lists but does not give, or that cannot be parsed, is never written over: a change made meanwhile applies until the restart. The log says so once (`config: unreadable-file settings`).
+
 ## 4.3.2
 
 What the owner heard when trying the recorder with 4.3.1 on 2026-12-20, acted on (D-78). Host-tested and compiled; not verified on the device yet.

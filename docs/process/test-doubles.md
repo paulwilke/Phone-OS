@@ -13,7 +13,7 @@ Every capability of [hardware-capabilities.md](../hardware/hardware-capabilities
 | `FakeAtTransport` | `reply(command, lines, final)`, `replyAfter`, `silence`, `replyPrompt` and `replyToBody`, `unsolicited(time, line)`, `restart()`, `setEcho`, `setCold` (silent until the power key), `advance`, `setNow` | `sent()`, `bodies()`, `unexpected()`, `powered()`, `pwrkeyPulses()`, `audioToModem()`, `audioSwitches()`, `dtr()`, `escapes()` |
 | `FakeEventLog` | none | `entries()` (with the epoch the clock knew), `lines()`, `contains()` |
 | `FakeHaptic` | none; it runs the real pattern player on the fake clock | `played()`, `fired()` with times |
-| `FakeConfigStore` | `put`, `failNextWrite()` (half of the data reaches the scratch file, the old file stays), `failAllWrites(bool)` | `scratchFileCount()` |
+| `FakeConfigStore` | `put`, `failNextWrite()` (half of the data reaches the scratch file, the old file stays), `failAllWrites(bool)`, `failRemoves(bool)`, `failNextReads(n)`, `refuseNextSizes(n)`, `failLists(bool)` | `scratchFileCount()` |
 | `FakeWifi` | `finishConnecting(success)`, `failAccessPoint`, `setStationAddress` | `ssid()`, `password()` |
 | `FakeTcpServer` | `connect()` returns a client to script: `fromPeer(bytes)`, `peerClose()`, `limitWritesTo(n)` | `sentToPeer()`, `closedBySoftware()`, `listening()`, `port()` |
 | `FakeMotion` | `setAvailable`, `failNextStart`, `tilt(x, y, z)`, `clearSample`, `shake()` | the interface |
@@ -33,4 +33,4 @@ A fake that cheats would let a test pass that the device then fails. They theref
 - **`FakeClock`** refuses dates before 2020 and offsets outside −12:00 … +14:00, like the interface says.
 - **`FakeRadioLink`** reports one delivery per sent message, in the order of sending.
 
-The scripting surface of each is tested in `test/test_fakes/` (28 tests); that every implementation, the fakes included, honours the interface contracts is the business of the contract suites.
+The scripting surface of each is tested in `test/test_fakes/` (29 tests); that every implementation, the fakes included, honours the interface contracts is the business of the contract suites.
