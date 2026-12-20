@@ -105,13 +105,13 @@ void test_the_radio_chip_follows_the_need() {
   r.needs.radioUsable = true;
   r.idle();
   TEST_ASSERT_TRUE(r.power.isEnabled(PowerDomain::Radio));
-  TEST_ASSERT_EQUAL(1, r.count("Radio: power on"));
+  TEST_ASSERT_EQUAL(1, r.count("Radio: awake"));
   r.idle();                                                         // logged at the change only
-  TEST_ASSERT_EQUAL(1, r.count("Radio: power on"));
+  TEST_ASSERT_EQUAL(1, r.count("Radio: awake"));
   r.needs.radioUsable = false;
   r.idle();
   TEST_ASSERT_FALSE(r.power.isEnabled(PowerDomain::Radio));
-  TEST_ASSERT_EQUAL(1, r.count("Radio: power off"));
+  TEST_ASSERT_EQUAL(1, r.count("Radio: asleep"));
 }
 
 void test_a_radio_chip_that_will_not_switch_is_tried_again() {
@@ -119,7 +119,7 @@ void test_a_radio_chip_that_will_not_switch_is_tried_again() {
   r.power.failDomain(PowerDomain::Radio, true);
   r.needs.radioUsable = true;
   r.idle();
-  TEST_ASSERT_EQUAL(0, r.count("Radio: power on"));                 // not claimed
+  TEST_ASSERT_EQUAL(0, r.count("Radio: awake"));                 // not claimed
   r.power.failDomain(PowerDomain::Radio, false);
   r.idle();
   TEST_ASSERT_TRUE(r.power.isEnabled(PowerDomain::Radio));

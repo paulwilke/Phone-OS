@@ -47,4 +47,4 @@ The console is the processor's own USB port. **Opening the serial port from a co
 
 ## What is not here
 
-The LoRa radio has no device implementation: `RadioLink` has none, the firmware starts without a radio and the feature is off.
+The LoRa radio has no device implementation: `RadioLink` has none, the firmware starts without a radio and the feature is off. Its chip keeps its supply and is put to sleep at start (`board::RadioChip`, D-79), because a chip without supply on the shared bus disturbed the SD card.

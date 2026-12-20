@@ -5,7 +5,8 @@
 //
 //   Cellular     the modem: begin() and shutdown() of the Modem, which owns its supply and its power key
 //   Positioning  the satellite receiver's rail (expander)
-//   Radio        the radio chip's rail (expander); the feature is off, nothing uses it yet
+//   Radio        the radio chip awake or asleep (RadioChip); its rail stays on, because a chip without power
+//                still on the shared bus disturbed the SD card (D-79). The feature is off, nothing uses it yet
 //   Frontlight   the display's light (a pin of the processor)
 //
 // "Cable present" is the charger's power-good bit and nothing else, and externalPower() follows it. The
@@ -21,20 +22,21 @@
 #include "FuelGauge.h"
 #include "Gpio.h"
 #include "MillisSource.h"
+#include "RadioChip.h"
 #include "Xl9555.h"
 
 namespace board {
 
 class BoardPower : public Power {
 public:
-  BoardPower(Xl9555& expander, Gpio& gpio, Charger& charger, FuelGauge& gauge, Modem& modem)
-      : expander_(expander), gpio_(gpio), charger_(charger), gauge_(gauge), modem_(modem) {}
+  BoardPower(Xl9555& expander, Gpio& gpio, Charger& charger, FuelGauge& gauge, Modem& modem, RadioChip& radio)
+      : expander_(expander), gpio_(gpio), charger_(charger), gauge_(gauge), modem_(modem), radio_(radio) {}
 
   // The start of the power side, once, after board::powerUp(): finds the charger (both addresses), checks
   // the gauge's capacity against the configured battery size and its end-of-discharge thresholds against
   // this cell's (D-42), writes each only on a difference, and puts
-  // the rails nobody has asked for yet into their idle state (receiver and radio off). Says what it found
-  // in the log, one line each.
+  // the parts nobody has asked for yet into their idle state: the receiver's rail off, the radio chip asleep
+  // on its rail, which stays on (D-79). Says what it found in the log, one line each.
   void begin(uint16_t batteryCapacityMah, GaugeCapacityWriter& writer, EventLog& log);
 
   // With a clock, one reading of the gauge and the charger serves every question for kReadingTtlMs: the
@@ -78,6 +80,7 @@ private:
   Charger& charger_;
   FuelGauge& gauge_;
   Modem& modem_;
+  RadioChip& radio_;
   EventLog* log_ = nullptr;
   MillisSource* millis_ = nullptr;
   Reading last_;
@@ -86,6 +89,7 @@ private:
   bool estimating_ = false;  // the percentage is the voltage's: said once when it starts and when it ends
   bool inputLimitRefused_ = false;  // a refused write while on the cable is said once, not every second
   bool frontlight_ = false;
+  bool radioAwake_ = false;
   uint32_t switchOns_[4] = {};
 };
 

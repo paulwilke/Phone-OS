@@ -61,9 +61,9 @@ struct PowerDecision {
   bool modemShouldSleep = false;
   bool cpuMaySleep = false;
   uint32_t cpuSleepMs = 0;  // at most this long, then something is due again
-  // Power for the radio chip: true only while the radio software really uses it.
-  // Cutting power while it is in use leaves the radio library confused.
-  bool radioShouldBePowered = false;
+  // The radio chip awake: true only while the radio software really uses it; asleep otherwise, its supply
+  // always on (D-79). Putting it to sleep while it is in use leaves the radio library confused.
+  bool radioShouldBeAwake = false;
   // Nobody uses the device: on the battery, no call, nothing to send or search, no key for kIdleSeconds, locked,
   // the parents' page closed. The battery's reserve line switches off only then (D-71).
   bool standby = false;

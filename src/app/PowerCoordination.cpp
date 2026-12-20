@@ -31,11 +31,11 @@ PowerDecision PowerCoordination::apply(const Needs& needs, bool displayOn, uint3
 
   const PowerDecision out = PowerPolicy::decide(in);
 
-  // The radio chip follows the need. This is the place that ends the round-the-clock reception on
-  // a device that never uses the radio.
-  if (out.radioShouldBePowered != power_.isEnabled(PowerDomain::Radio)) {
-    if (power_.setEnabled(PowerDomain::Radio, out.radioShouldBePowered))
-      log_.log(out.radioShouldBePowered ? "Radio: power on" : "Radio: power off");
+  // The radio chip follows the need: awake while the radio software uses it, asleep otherwise. Its supply
+  // stays on either way (D-79); the start has put it to sleep already.
+  if (out.radioShouldBeAwake != power_.isEnabled(PowerDomain::Radio)) {
+    if (power_.setEnabled(PowerDomain::Radio, out.radioShouldBeAwake))
+      log_.log(out.radioShouldBeAwake ? "Radio: awake" : "Radio: asleep");
   }
 
   // A modem that is switched off is neither put to sleep nor woken.

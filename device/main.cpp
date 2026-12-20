@@ -40,6 +40,7 @@
 #include <board/ModemTransport.h>
 #include <board/PinMap.h>
 #include <board/PowerUp.h>
+#include <board/RadioChip.h>
 #include <board/SdCard.h>
 #include <board/SdConfigStore.h>
 #include <board/EnergyLog.h>
@@ -119,6 +120,9 @@ board::TimeSync timeSync(deviceClock, eventLog);
 // The panel, driven with the GDEQ031T10 profile (docs/hardware/device-display.md). A build without a profile says so at
 // start and does not drive the panel.
 Esp32SpiPort displaySpi;
+// The radio chip, on the same bus with its own chip select: kept powered and asleep (D-79).
+Esp32SpiPort radioSpi;
+board::RadioChip radioChip(radioSpi, gpio, delays);
 board::EpdWire displayWire(displaySpi, gpio, delays);
 board::EinkDisplay display(displayWire, &board::gdeq031t10Profile(), millisSource, eventLog);
 
@@ -291,7 +295,7 @@ void setup() {
   modemConfig.apn = loaded.profile.modemApn;
   modemConfig.simPin = loaded.simPin;
   modem.reset(new A7682EDriver(modemTransport, modemConfig));
-  power.reset(new board::BoardPower(expander, gpio, charger, gauge, *modem));
+  power.reset(new board::BoardPower(expander, gpio, charger, gauge, *modem, radioChip));
   power->setClock(millisSource);   // one reading of the battery chips a second serves every question (D-31)
   gnss.reset(new board::BoardGnss(*power, gnssUart, deviceClock));
 
