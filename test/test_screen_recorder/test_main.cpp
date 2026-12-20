@@ -204,6 +204,36 @@ void test_a_delete_the_card_refuses_is_said_on_the_list_where_the_recording_stil
   TEST_ASSERT_EQUAL(0, page.memos());
 }
 
+void test_a_playback_has_the_volume_of_a_call_with_buttons_and_the_arrow_keys() {
+  Page page;
+  page.key(Key::Select);
+  page.run(3000);
+  page.key(Key::Back);
+  page.key(Key::Down);
+  page.key(Key::Down);
+  page.key(Key::Select);                 // the recording
+  page.key(Key::Select);                 // play
+  TEST_ASSERT_TRUE(page.says("Playing"));
+  TEST_ASSERT_TRUE(page.says("Volume"));
+  TEST_ASSERT_TRUE(page.says("Quieter"));
+  TEST_ASSERT_TRUE(page.says("Louder"));
+  TEST_ASSERT_EQUAL(6, page.recorder.volume());
+  page.key(Key::Up);
+  TEST_ASSERT_EQUAL(7, page.recorder.volume());
+  TEST_ASSERT_EQUAL(16, page.sound.gain());
+  page.key(Key::Down);
+  page.key(Key::Down);
+  TEST_ASSERT_EQUAL(5, page.recorder.volume());
+  const std::vector<Rect> buttons = page.view.targets(kContent);
+  TEST_ASSERT_EQUAL(2, buttons.size());
+  page.screen.handle(Input::touch(buttons[0].x + buttons[0].w / 2, buttons[0].y + buttons[0].h / 2));   // Quieter
+  TEST_ASSERT_EQUAL(4, page.recorder.volume());
+  page.screen.handle(Input::touch(buttons[1].x + buttons[1].w / 2, buttons[1].y + buttons[1].h / 2));   // Louder
+  page.screen.handle(Input::touch(buttons[1].x + buttons[1].w / 2, buttons[1].y + buttons[1].h / 2));
+  TEST_ASSERT_EQUAL(6, page.recorder.volume());
+  TEST_ASSERT_EQUAL(apps::Recorder::State::Playing, page.recorder.state());   // the keys did not stop it
+}
+
 void test_every_view_is_drawn_inside_the_screen_in_every_language() {
   languages::forEach([](const std::string& language, i18n::Translator&) {
     // 0 the list after a refusal with the longest line, 1 a minute, 2 until stopped, 3 a playback,
@@ -258,6 +288,7 @@ int main() {
   RUN_TEST(test_back_on_the_list_leaves_the_page);
   RUN_TEST(test_deleting_asks_first_and_keep_is_where_the_selection_starts);
   RUN_TEST(test_a_delete_the_card_refuses_is_said_on_the_list_where_the_recording_still_stands);
+  RUN_TEST(test_a_playback_has_the_volume_of_a_call_with_buttons_and_the_arrow_keys);
   RUN_TEST(test_every_view_is_drawn_inside_the_screen_in_every_language);
   return UNITY_END();
 }

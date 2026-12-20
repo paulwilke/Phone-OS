@@ -6,14 +6,12 @@
 #include "ui/SoftKeys.h"
 #include "ui/Symbols.h"
 #include "ui/Text.h"
+#include "ui/VolumeRow.h"
 #include "ui/Wording.h"
 
 namespace ui {
 
 namespace {
-
-constexpr int kBoxWidth = 22, kBoxGap = 6, kBoxHeight = 18;
-constexpr int kVolumeButtonHeight = 32;   // as tall as the soft keys: a finger finds them the same way
 
 // The largest of the fonts that holds the whole text in `width`; a number must be there in full.
 const Font& fontThatFits(const std::string& words, int width) {
@@ -94,22 +92,10 @@ void CallScreen::draw(Display& display, const Rect& area) {
       y += body.lineHeight();
     }
     y += 8;
-    const int total = Calls::kMaxVolume * kBoxWidth + (Calls::kMaxVolume - 1) * kBoxGap;
-    int x = area.x + (area.w - total) / 2;
-    for (int i = 0; i < Calls::kMaxVolume; ++i) {
-      const Rect box{x, y, kBoxWidth, kBoxHeight};
-      if (i < state().volume) display.fillRect(box, true);
-      else display.outlineRect(box, true);
-      x += kBoxWidth + kBoxGap;
-    }
-    y += kBoxHeight + 10;
-    // The two buttons share the width of the page, wider than the row of boxes: a finger, and "Moins fort".
-    const int left = area.x + 8, width = area.w - 16;
-    const int half = (width - kBoxGap) / 2;
-    quieter_ = {left, y, half, kVolumeButtonHeight};
-    louder_ = {left + width - half, y, half, kVolumeButtonHeight};
-    drawSoftKeyButton(display, quieter_, t().get("call.quieter"), symbol::kDown, true);
-    drawSoftKeyButton(display, louder_, t().get("call.louder"), symbol::kUp, false);
+    const VolumeButtons buttons =
+        drawVolumeRow(display, area, y, state().volume, Calls::kMaxVolume, t().get("call.quieter"), t().get("call.louder"));
+    quieter_ = buttons.quieter;
+    louder_ = buttons.louder;
   }
 }
 

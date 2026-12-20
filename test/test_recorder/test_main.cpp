@@ -349,6 +349,68 @@ void test_a_playback_gives_the_samples_in_order_and_ends_by_itself() {
   TEST_ASSERT_TRUE(same);
 }
 
+void test_a_playback_starts_loud_and_its_volume_goes_from_0_to_7_like_a_call() {
+  Rig rig;
+  rig.recorder.record(false, rig.now);
+  rig.run(60000);
+  TEST_ASSERT_EQUAL(Recorder::kDefaultVolume, rig.recorder.volume());
+  TEST_ASSERT_EQUAL(Outcome::None, rig.recorder.play("20261217-143005.wav", rig.now));
+  TEST_ASSERT_EQUAL(12, rig.sound.gain());                // level 6: +12 dB
+  TEST_ASSERT_TRUE(rig.recorder.changeVolume(+1));
+  TEST_ASSERT_EQUAL(7, rig.recorder.volume());
+  TEST_ASSERT_EQUAL(16, rig.sound.gain());                // at once, while it plays
+  TEST_ASSERT_FALSE(rig.recorder.changeVolume(+1));       // the top
+  TEST_ASSERT_EQUAL(7, rig.recorder.volume());
+  for (int i = 0; i < 7; ++i) TEST_ASSERT_TRUE(rig.recorder.changeVolume(-1));
+  TEST_ASSERT_EQUAL(0, rig.recorder.volume());
+  TEST_ASSERT_EQUAL(-24, rig.sound.gain());               // quiet, never silent
+  TEST_ASSERT_FALSE(rig.recorder.changeVolume(-1));
+  rig.recorder.stop(Outcome::Stopped);
+  TEST_ASSERT_EQUAL(Outcome::None, rig.recorder.play("20261217-143005.wav", rig.now));
+  TEST_ASSERT_EQUAL(0, rig.recorder.volume());            // kept for the next playback
+  TEST_ASSERT_EQUAL(-24, rig.sound.gain());
+}
+
+void test_a_read_the_card_refuses_during_a_playback_is_tried_again_and_nothing_is_skipped() {
+  Rig rig;
+  rig.recorder.record(false, rig.now);
+  rig.run(60000);
+  const std::string name = "20261217-143005.wav";
+  rig.sound.setRoom(8000);
+  rig.store.failNextReads(1);                              // the header: tried again at once
+  TEST_ASSERT_EQUAL(Outcome::None, rig.recorder.play(name, rig.now));
+  for (int pass = 0; pass < 400 && rig.recorder.state() == Recorder::State::Playing; ++pass) {
+    if (pass == 20 || pass == 90) rig.store.failNextReads(3);   // three passes without the card, twice
+    rig.sound.play(4000);
+    rig.now += 250;
+    rig.recorder.poll(rig.now);
+  }
+  TEST_ASSERT_EQUAL(Outcome::Played, rig.recorder.outcome());
+  TEST_ASSERT_EQUAL(960000, rig.sound.heard().size());     // the whole recording, not cut at a refusal
+  const std::string data = rig.file(name);
+  bool same = true;
+  for (size_t i = 0; i < rig.sound.heard().size(); i += 997) same = same && rig.sound.heard()[i] == sampleAt(data, i);
+  TEST_ASSERT_TRUE(same);
+}
+
+void test_a_card_that_stays_silent_ends_the_playback_after_two_seconds() {
+  Rig rig;
+  rig.recorder.record(false, rig.now);
+  rig.run(60000);
+  rig.sound.setRoom(8000);
+  TEST_ASSERT_EQUAL(Outcome::None, rig.recorder.play("20261217-143005.wav", rig.now));
+  rig.store.failNextReads(1000000);
+  int passes = 0;
+  for (; passes < 400 && rig.recorder.state() == Recorder::State::Playing; ++passes) {
+    rig.sound.play(4000);
+    rig.now += 250;
+    rig.recorder.poll(rig.now);
+  }
+  TEST_ASSERT_EQUAL(Recorder::State::Idle, rig.recorder.state());
+  TEST_ASSERT_TRUE(passes <= 12);                          // about 2 s, not the minute
+  TEST_ASSERT_TRUE(rig.services.logged("the card stopped answering"));
+}
+
 void test_a_call_ends_a_playback_and_none_starts_during_one() {
   Rig rig;
   rig.recorder.record(false, rig.now);
@@ -429,6 +491,9 @@ int main() {
   RUN_TEST(test_the_list_has_the_newest_first_with_its_length);
   RUN_TEST(test_a_recording_cut_short_by_a_restart_is_put_right_at_the_next_start);
   RUN_TEST(test_a_playback_gives_the_samples_in_order_and_ends_by_itself);
+  RUN_TEST(test_a_playback_starts_loud_and_its_volume_goes_from_0_to_7_like_a_call);
+  RUN_TEST(test_a_read_the_card_refuses_during_a_playback_is_tried_again_and_nothing_is_skipped);
+  RUN_TEST(test_a_card_that_stays_silent_ends_the_playback_after_two_seconds);
   RUN_TEST(test_a_call_ends_a_playback_and_none_starts_during_one);
   RUN_TEST(test_a_file_that_is_not_a_recording_is_not_played);
   RUN_TEST(test_a_recording_is_deleted_but_not_the_one_that_runs);

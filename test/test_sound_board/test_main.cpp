@@ -48,7 +48,17 @@ void test_the_codec_starts_in_slave_mode_with_the_16_khz_dividers_and_both_paths
   TEST_ASSERT_EQUAL_HEX8(0x0C, bus.reg(kEs8311Address, 0x09));  // 16-bit I2S into the DAC, not muted
   TEST_ASSERT_EQUAL_HEX8(0x0C, bus.reg(kEs8311Address, 0x0A));  // 16-bit I2S out of the ADC, not muted
   TEST_ASSERT_EQUAL_HEX8(0x1A, bus.reg(kEs8311Address, 0x14));  // the analog microphone with its amplifier
+  TEST_ASSERT_EQUAL_HEX8(0xCB, bus.reg(kEs8311Address, 0x17));  // the microphone at +6 dB (measured, Es8311.cpp)
   TEST_ASSERT_EQUAL_HEX8(0xBF, bus.reg(kEs8311Address, 0x32));  // the speaker at 0 dB
+}
+
+void test_the_volume_register_follows_the_gain_in_half_decibels_and_stops_at_its_ends() {
+  TEST_ASSERT_EQUAL_HEX8(0xBF, Es8311::volumeOf(0));
+  TEST_ASSERT_EQUAL_HEX8(0xD7, Es8311::volumeOf(12));
+  TEST_ASSERT_EQUAL_HEX8(0x8F, Es8311::volumeOf(-24));
+  TEST_ASSERT_EQUAL_HEX8(0xFF, Es8311::volumeOf(32));
+  TEST_ASSERT_EQUAL_HEX8(0xFF, Es8311::volumeOf(40));   // no wrap to silence above +32 dB
+  TEST_ASSERT_EQUAL_HEX8(0x00, Es8311::volumeOf(-200));
 }
 
 void test_a_codec_that_does_not_answer_does_not_start() {
@@ -176,6 +186,7 @@ void test_a_writer_and_a_reader_on_two_threads_lose_nothing_and_keep_the_order()
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_the_codec_starts_in_slave_mode_with_the_16_khz_dividers_and_both_paths_on);
+  RUN_TEST(test_the_volume_register_follows_the_gain_in_half_decibels_and_stops_at_its_ends);
   RUN_TEST(test_a_codec_that_does_not_answer_does_not_start);
   RUN_TEST(test_a_refused_write_puts_the_codec_back_to_sleep);
   RUN_TEST(test_standby_switches_the_paths_and_the_analog_parts_off);

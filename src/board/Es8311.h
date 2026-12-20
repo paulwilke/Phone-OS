@@ -27,6 +27,8 @@ public:
   bool start();
   // The speaker's volume, 0 (silent) to 255 (+32 dB; 191 is 0 dB).
   bool setVolume(uint8_t level);
+  // The volume register for a gain in dB, -95.5 to +32 in steps of 0.5 dB; outside that, the nearest end.
+  static uint8_t volumeOf(int decibels);
   // Back to sleep: both paths and the analog parts off.
   void standby();
 

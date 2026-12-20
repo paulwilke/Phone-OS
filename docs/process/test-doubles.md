@@ -33,4 +33,4 @@ A fake that cheats would let a test pass that the device then fails. They theref
 - **`FakeClock`** refuses dates before 2020 and offsets outside −12:00 … +14:00, like the interface says.
 - **`FakeRadioLink`** reports one delivery per sent message, in the order of sending.
 
-The scripting surface of each is tested in `test/test_fakes/` (27 tests); that every implementation, the fakes included, honours the interface contracts is the business of the contract suites.
+The scripting surface of each is tested in `test/test_fakes/` (28 tests); that every implementation, the fakes included, honours the interface contracts is the business of the contract suites.

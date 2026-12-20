@@ -47,6 +47,10 @@ public:
   // The buffer is empty and the task has sent silence long enough to have flushed the DMA buffers.
   bool drained() const override { return !ring_ || (ring_->size() == 0 && silentTransfers_ >= 10); }
   uint32_t lost() const override { return lost_; }
+  void setPlaybackGain(int decibels) override {
+    gainDb_ = decibels;
+    if (running_ && !recording_) codec_.setVolume(board::Es8311::volumeOf(decibels));
+  }
 
 private:
   bool start(uint32_t sampleRate, bool recording) {
@@ -87,7 +91,10 @@ private:
       return false;
     }
     recording_ = recording;
-    if (!recording) speaker_.codec(true);
+    if (!recording) {
+      codec_.setVolume(board::Es8311::volumeOf(gainDb_));   // start() set 0 dB
+      speaker_.codec(true);
+    }
     running_ = true;
     taskDone_ = false;
     if (xTaskCreatePinnedToCore(&Esp32Sound::task, "sound", 4096, this, 5, nullptr, 0) != pdPASS) {
@@ -151,4 +158,5 @@ private:
   std::atomic<uint32_t> silentTransfers_{0};
   bool recording_ = false;
   uint32_t settleFrames_ = 0;
+  int gainDb_ = 0;
 };

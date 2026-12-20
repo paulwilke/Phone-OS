@@ -36,6 +36,16 @@ public:
   // the modem registered, ended a recording after 8 s.
   static constexpr uint32_t kWriteRetryMs = 1000;
   static constexpr uint32_t kDefaultLongestMinutes = 120;
+  // The playback's volume, 0 to 7 like a call's (Calls::kMaxVolume), and its gain in dB at each level. Starts at
+  // 6: at the codec's 0 dB a recording was too quiet from the speaker and only well heard held to the ear (the
+  // owner, 2026-12-20). The top leaves room to the codec's +32 dB; a loud recording clips there first.
+  static constexpr int kMaxVolume = 7;
+  static constexpr int kDefaultVolume = 6;
+  static constexpr int kVolumeGainDb[kMaxVolume + 1] = {-24, -18, -12, -6, 0, 6, 12, 16};
+  // A read the card refuses during a playback is tried again on the next passes; the playback ends only when the
+  // card gives nothing for this long. The buffer holds 8 s. Seen on the device on 2026-12-20: about one read in
+  // thirty refused, each one answered on the next try; a single refusal had ended the playback where it was.
+  static constexpr uint32_t kReadGiveUpMs = 2000;
 
   enum class State : uint8_t { Idle, Recording, Playing };
   // Why a recording or a playback did not start, or why it ended.
@@ -98,6 +108,10 @@ public:
   // Why the last start was refused or the last recording or playback ended.
   Outcome outcome() const { return outcome_; }
   void clearOutcome() { outcome_ = Outcome::None; }
+  // The playback's volume, 0 to kMaxVolume; kept until the device restarts.
+  int volume() const { return volume_; }
+  // One step louder (+1) or quieter (-1); false at either end, where nothing changes.
+  bool changeVolume(int delta);
   // The device must not go to light sleep: the sound task and the buffer need the processor.
   bool needsCpu() const { return state_ != State::Idle; }
 
@@ -113,7 +127,7 @@ private:
   void closePiece();
   void drain();
   void endRecording(Outcome why);
-  void feedPlayback();
+  void feedPlayback(uint32_t nowMs);
 
   Sound& sound_;
   Folder& folder_;
@@ -135,6 +149,9 @@ private:
   bool writeRefused_ = false;      // the last write was refused; it is tried again after kWriteRetryMs
   uint32_t writeRefusedMs_ = 0;
   // playback
+  int volume_ = kDefaultVolume;
+  bool readRefused_ = false;       // the last read of a playback was refused; tried again on the next pass
+  uint32_t readRefusedMs_ = 0;     // when the refusals began
   uint64_t playPos_ = 0;           // the next byte of the file to read
   uint64_t playEnd_ = 0;
   std::string out_;                // read from the card, not yet taken by the sound

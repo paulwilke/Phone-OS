@@ -35,4 +35,8 @@ public:
   // Samples lost since the last start because the buffer was full (recording) or empty (playback): a loop that
   // was held up longer than the buffer lasts. Counted, never hidden.
   virtual uint32_t lost() const = 0;
+
+  // The speaker's loudness in dB against the codec's 0 dB (-95 to +32); kept for every later playback and
+  // applied at once to one that runs.
+  virtual void setPlaybackGain(int decibels) = 0;
 };
