@@ -26,10 +26,10 @@ void BoardPower::begin(uint16_t batteryCapacityMah, GaugeCapacityWriter& writer,
   log.log(describeCapacityCheck(ensureCapacity(gauge_, writer, batteryCapacityMah)));
   log.log(describeEndOfDischargeCheck(ensureEndOfDischarge(gauge_, writer)));
   // The boot state of the expander powers the receiver and the radio. Nobody has asked for them yet, and a
-  // receiver that stays on drains the battery for nothing. The radio's rail stays on and the chip goes to sleep:
-  // without power it disturbed the SD card's answers on the shared bus (D-79).
+  // receiver that stays on drains the battery for nothing. The radio's rail stays on (the boot state sets it, and
+  // nothing in this firmware cuts it while the board runs) and the chip goes to sleep: without power it disturbed
+  // the SD card's answers on the shared bus (D-79).
   setEnabled(PowerDomain::Positioning, false);
-  if (!expander_.level(leg::kRadioPower)) expander_.set(leg::kRadioPower, true);
   radio_.begin();
   radioAwake_ = false;
   log.log(radio_.sleep() ? "Radio: asleep, its supply stays on"
@@ -51,7 +51,6 @@ bool BoardPower::setEnabled(PowerDomain domain, bool on) {
     case PowerDomain::Radio: {
       // Awake or asleep; the rail is never switched off while the board runs (D-79).
       if (on == radioAwake_) return true;
-      if (on && !expander_.level(leg::kRadioPower) && !expander_.set(leg::kRadioPower, true)) return false;
       if (!(on ? radio_.wake() : radio_.sleep())) return false;
       if (on) ++switchOns_[(int)domain];
       radioAwake_ = on;

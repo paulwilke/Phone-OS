@@ -4,9 +4,9 @@ PowerDecision PowerPolicy::decide(const PowerInputs& in) {
   PowerDecision out;
 
   // Rule 5 first, because it does not depend on quiet or calls, and because the
-  // function returns early below. Placed lower, the radio would lose power in the
+  // function returns early below. Placed lower, the radio would be put to sleep in the
   // middle of a call (a test pins this).
-  out.radioShouldBePowered = in.radioRunning;
+  out.radioShouldBeAwake = in.radioRunning;
 
   // Rule 6.
   if (in.externalPower) return out;

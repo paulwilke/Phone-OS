@@ -12,6 +12,10 @@
 // SetSleep (0x84) with the cold start (0x00): nothing is kept, and a radio driver that wakes the chip sets it up
 // afresh. The chip takes a command only when its BUSY line is low, and BUSY is high while it sleeps, which is
 // how sleep() knows that the command was taken. A falling edge of the chip select wakes it into standby.
+//
+// A reset of the processor alone (a crash, a restart, a flash over USB) leaves the expander and with it the
+// radio's supply as they were, so the chip that the last start put to sleep is still asleep: BUSY is high, and
+// begin() only holds the chip select high. sleep() therefore wakes the chip before the command.
 
 #include <cstdint>
 
@@ -33,8 +37,8 @@ public:
 
   // The chip select an output and high, BUSY an input.
   void begin();
-  // Waits until the chip is ready, sends SetSleep and checks that BUSY rose. False when the chip stayed busy
-  // (nothing is sent then) or did not go to sleep.
+  // Wakes the chip (which also waits until it is ready), sends SetSleep and checks that BUSY rose. False when
+  // the chip stayed busy (nothing is sent then) or did not go to sleep.
   bool sleep();
   // A falling edge of the chip select; true when BUSY went low within kRadioReadyMs.
   bool wake();

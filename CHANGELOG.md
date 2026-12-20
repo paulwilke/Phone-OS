@@ -6,7 +6,7 @@ Each release names what changed for the people who use the device, what was remo
 
 The cause of the card's refusals, found on the device on 2026-12-20 (D-79). Host-tested and compiled; the cause measured on the device with throwaway builds, this firmware not verified on the device yet (open point 51).
 
-- **The SD card no longer refuses reads, writes and deletes now and then.** About one read of 4 KB in 150 was refused: a recording that stopped, a delete that did not happen, and once the parents' settings not read at a start. The radio chip, unused in this firmware, was switched off at every start while it stayed on the card's bus, and without power it disturbed the card's answers. Its supply now stays on and the chip sleeps (about 160 nA). Measured with the radio powered: none of 4940 reads refused, against 68 of 9218 with it off. The start says "Radio: asleep, its supply stays on".
+- **The SD card no longer refuses reads, writes and deletes now and then while the phone runs.** About one read of 4 KB in 150 was refused: a recording that stopped, a delete that did not happen, a playback that ended early. The radio chip, unused in this firmware, was switched off at every start while it stayed on the card's bus, and without power it disturbed the card's answers. Its supply now stays on and the chip sleeps (about 160 nA). Measured with the radio powered: none of 4940 reads refused, against 68 of 9218 with it off. The start says "Radio: asleep, its supply stays on". Not explained by this: the parents' settings once not read at a start (issue 113). The radio was still powered at that moment (it was switched off only after the settings were read); the retries of 4.3.3 guard that read.
 
 ## 4.3.2
 

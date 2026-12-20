@@ -3,7 +3,8 @@
 // The SX1262 behind its SPI port: records every write with the levels of the chip selects at that moment, and
 // raises its BUSY line when it takes SetSleep with its chip select low, as the real chip does while it sleeps. A
 // falling chip select wakes it into standby (BUSY low). stuck() makes it a chip that takes no command and stays
-// busy, as one without power would.
+// busy, as one without power would. startAsleep() is a chip that an earlier start put to sleep and that kept its
+// supply through a reset of the processor alone.
 
 #include <vector>
 
@@ -40,6 +41,12 @@ public:
   // Busy for good: nothing is taken, nothing answers.
   void stuck() {
     stuck_ = true;
+    gpio_.setInput(board::pin::kRadioBusy, true);
+  }
+
+  // Asleep before anything happened: BUSY high until the chip select falls.
+  void startAsleep() {
+    asleep_ = true;
     gpio_.setInput(board::pin::kRadioBusy, true);
   }
 

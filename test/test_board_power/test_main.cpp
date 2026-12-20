@@ -427,12 +427,16 @@ void test_start_keeps_the_radio_powered_and_puts_the_chip_to_sleep() {
   TEST_ASSERT_TRUE(r.log.contains("Radio: asleep, its supply stays on"));
 }
 
-void test_a_rail_the_radio_lost_is_switched_on_again_at_start() {
+// A reset of the processor alone (a crash, a restart, a flash over USB) keeps the radio's supply, so the chip the
+// last start put to sleep is still asleep: it is woken and put to sleep again, and the start says it sleeps.
+void test_a_chip_still_asleep_from_the_last_start_is_said_to_sleep() {
   BoardPowerRig r(false);
-  r.expander.set(leg::kRadioPower, false);  // a build before D-79 restarted without a power cut
+  r.radioChip.startAsleep();
   r.impl.begin(1500, r.writer, r.log);
-  TEST_ASSERT_TRUE(r.expander.level(leg::kRadioPower));
   TEST_ASSERT_TRUE(r.radioChip.asleep());
+  TEST_ASSERT_EQUAL(1, r.radioChip.writes().size());
+  TEST_ASSERT_TRUE(r.log.contains("Radio: asleep, its supply stays on"));
+  TEST_ASSERT_FALSE(r.log.contains("did not go to sleep"));
 }
 
 void test_a_radio_chip_that_does_not_go_to_sleep_is_said_and_keeps_its_rail() {
@@ -556,7 +560,7 @@ int main(int, char**) {
   RUN_TEST(test_thresholds_the_gauge_refuses_are_logged_and_do_not_stop_the_start);
   RUN_TEST(test_start_puts_the_receiver_and_the_radio_into_their_idle_state);
   RUN_TEST(test_start_keeps_the_radio_powered_and_puts_the_chip_to_sleep);
-  RUN_TEST(test_a_rail_the_radio_lost_is_switched_on_again_at_start);
+  RUN_TEST(test_a_chip_still_asleep_from_the_last_start_is_said_to_sleep);
   RUN_TEST(test_a_radio_chip_that_does_not_go_to_sleep_is_said_and_keeps_its_rail);
   RUN_TEST(test_the_radio_domain_wakes_and_puts_the_chip_to_sleep_and_never_cuts_its_rail);
   RUN_TEST(test_the_domains_switch_their_own_legs);

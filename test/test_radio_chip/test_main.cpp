@@ -74,6 +74,20 @@ void test_a_chip_that_is_busy_for_a_moment_is_waited_for_before_the_command() {
   TEST_ASSERT_EQUAL(5 + 1, delay.elapsedMs);  // five polls, then the pause after SetSleep
 }
 
+// A reset of the processor alone keeps the radio's supply: the chip the last start put to sleep is still
+// asleep, BUSY high, and only a falling chip select wakes it.
+void test_a_chip_still_asleep_from_the_last_start_is_woken_and_put_to_sleep_again() {
+  Rig r;
+  r.chip.startAsleep();
+  const uint32_t before = r.delay.elapsedMs();
+  TEST_ASSERT_TRUE(r.radio.sleep());
+  TEST_ASSERT_TRUE(r.chip.asleep());
+  TEST_ASSERT_EQUAL(1, r.chip.writes().size());
+  TEST_ASSERT_EQUAL_HEX8(0x84, r.chip.writes()[0].bytes[0]);
+  TEST_ASSERT_EQUAL(1, r.delay.elapsedMs() - before);  // no wait for a chip that does not answer
+  TEST_ASSERT_TRUE(r.gpio.level(pin::kRadioCs));
+}
+
 void test_a_chip_that_stays_busy_is_sent_nothing_and_the_wait_ends() {
   Rig r;
   r.chip.stuck();
@@ -122,6 +136,7 @@ int main(int, char**) {
   RUN_TEST(test_begin_releases_the_chip_select_and_reads_busy);
   RUN_TEST(test_sleep_sends_set_sleep_with_a_cold_start_while_only_the_radio_is_selected);
   RUN_TEST(test_a_chip_that_is_busy_for_a_moment_is_waited_for_before_the_command);
+  RUN_TEST(test_a_chip_still_asleep_from_the_last_start_is_woken_and_put_to_sleep_again);
   RUN_TEST(test_a_chip_that_stays_busy_is_sent_nothing_and_the_wait_ends);
   RUN_TEST(test_a_chip_that_takes_the_command_but_does_not_sleep_is_reported);
   RUN_TEST(test_wake_pulls_the_chip_select_low_and_waits_for_standby);

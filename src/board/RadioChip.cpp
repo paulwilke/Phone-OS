@@ -19,7 +19,9 @@ bool RadioChip::waitReady() {
 }
 
 bool RadioChip::sleep() {
-  if (!waitReady()) return false;
+  // Woken first: a chip that a reset of the processor alone left asleep keeps BUSY high and takes no command
+  // until its chip select falls. An awake chip only sees the chip select go low and high again.
+  if (!wake()) return false;
   const uint8_t command[] = {kSx1262SetSleep, kSx1262SleepColdStart};
   gpio_.write(pin::kRadioCs, false);
   spi_.write(command, sizeof(command));
