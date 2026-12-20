@@ -5,7 +5,8 @@
 //   the list     "Record a minute", "Record nonstop", then the recordings, the newest first
 //   a recording  big: "Recording", the time left (or recorded) in steps of 10 seconds; Select or a tap adds a
 //                minute; Back stops and saves
-//   a playback   the recording's time and how far it got; Back stops
+//   a playback   the recording's time and how far it got, and the volume as a call has it: seven boxes,
+//                "Quieter" and "Louder" under them, the keys Up and Down too; Back stops
 //   a recording  chosen in the list: "Play", "Delete" (with a question)
 //
 // The time moves in steps of 10 seconds, not every second: each change of the picture keeps the e-ink panel busy
@@ -21,6 +22,7 @@
 #include "apps/recorder/Recorder.h"
 #include "i18n/Translator.h"
 #include "ui/ListView.h"
+#include "ui/VolumeRow.h"
 
 namespace apps {
 
@@ -56,6 +58,7 @@ private:
   ui::ListView list_;
   std::vector<Recorder::Memo> memos_;
   Recorder::Memo memo_;   // the one chosen
+  ui::VolumeButtons volume_;   // where the playback's buttons were drawn last; a tap is matched against them
 };
 
 }  // namespace apps

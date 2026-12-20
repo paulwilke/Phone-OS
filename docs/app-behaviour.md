@@ -537,6 +537,9 @@ Not part of the core: an app built into the firmware behind `apps::Services` ([a
 | REC-25 | The folder takes names, never paths | `test_the_folder_takes_names_never_paths` | — | done |
 | REC-26 | A write the card refuses once is tried again a second later, and no sample is lost | `test_a_write_the_card_refuses_once_is_tried_again_and_nothing_is_lost` | — | done |
 | REC-27 | A delete the card refuses keeps the recording, and the outcome says so (issue 109) | `test_a_delete_the_card_refuses_keeps_the_recording_and_says_so` | — | done |
+| REC-28 | A playback starts loud, and its volume goes from 0 to 7 like a call's, at once and kept for the next | `test_a_playback_starts_loud_and_its_volume_goes_from_0_to_7_like_a_call` | — | done |
+| REC-29 | A read the card refuses during a playback is tried again, and no sample is skipped | `test_a_read_the_card_refuses_during_a_playback_is_tried_again_and_nothing_is_skipped` | — | done |
+| REC-30 | A card that stays silent ends a playback after about two seconds | `test_a_card_that_stays_silent_ends_the_playback_after_two_seconds` | — | done |
 
 ## Not ported
 

@@ -76,6 +76,7 @@ public:
   size_t write(const int16_t*, size_t) override { return 0; }
   bool drained() const override { return true; }
   uint32_t lost() const override { return 0; }
+  void setPlaybackGain(int) override {}
 };
 
 }  // namespace boot

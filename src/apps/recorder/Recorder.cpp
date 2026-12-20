@@ -188,7 +188,7 @@ void Recorder::poll(uint32_t nowMs) {
   if (state_ == State::Playing) {
     const Outcome refused = refusal(services_.conditions(), false);
     if (refused != Outcome::None) return stop(refused);
-    feedPlayback();
+    feedPlayback(nowMs);
     if (playPos_ >= playEnd_ && out_.empty() && sound_.drained()) stop(Outcome::Played);
     return;
   }
@@ -237,36 +237,55 @@ void Recorder::poll(uint32_t nowMs) {
   }
 }
 
+bool Recorder::changeVolume(int delta) {
+  const int wanted = std::max(0, std::min(kMaxVolume, volume_ + delta));
+  if (wanted == volume_) return false;
+  volume_ = wanted;
+  sound_.setPlaybackGain(kVolumeGainDb[volume_]);
+  return true;
+}
+
 Recorder::Outcome Recorder::play(const std::string& name, uint32_t nowMs) {
-  (void)nowMs;
   if (state_ != State::Idle) stop(Outcome::Stopped);
   outcome_ = refusal(services_.conditions(), false);
   if (outcome_ != Outcome::None) return outcome_;
   std::string head;
   uint32_t data = 0;
   const int64_t size = folder_.size(name);
-  if (size < 0 || !folder_.read(name, 0, head, wav::kHeaderBytes) || !wav::readable(head, data)) return outcome_ = Outcome::BadFile;
+  // The header is read up to three times: a card that refuses one read must not call a good recording bad.
+  bool read = false;
+  for (int attempt = 0; attempt < 3 && size >= 0 && !read; ++attempt) read = folder_.read(name, 0, head, wav::kHeaderBytes);
+  if (size < 0 || !read || !wav::readable(head, data)) return outcome_ = Outcome::BadFile;
   file_ = name;
   playPos_ = wav::kHeaderBytes;
   playEnd_ = std::min<uint64_t>(wav::kHeaderBytes + data, (uint64_t)size);
   out_.clear();
   played_ = 0;
+  readRefused_ = false;
+  sound_.setPlaybackGain(kVolumeGainDb[volume_]);
   if (!sound_.startPlayback(wav::kSampleRate)) return outcome_ = Outcome::NoSound;
   state_ = State::Playing;
-  feedPlayback();
+  feedPlayback(nowMs);
   return Outcome::None;
 }
 
 // Gives the sound what it takes, reading the file in pieces as it goes.
-void Recorder::feedPlayback() {
+void Recorder::feedPlayback(uint32_t nowMs) {
   for (int round = 0; round < 8; ++round) {
     if (out_.size() < 2 && playPos_ < playEnd_) {
       std::string piece;
       const size_t want = (size_t)std::min<uint64_t>(kWriteBytes, playEnd_ - playPos_);
       if (!folder_.read(file_, playPos_, piece, want) || piece.empty()) {
-        playPos_ = playEnd_;   // a card that fails ends the playback where it is
-        break;
+        if (!readRefused_) {
+          readRefused_ = true;
+          readRefusedMs_ = nowMs;
+        } else if (nowMs - readRefusedMs_ >= kReadGiveUpMs) {
+          playPos_ = playEnd_;   // a card that stays silent ends the playback where it is
+          services_.log("Recorder: the card stopped answering, " + file_ + " played to " + std::to_string(played_ / wav::kBytesPerSecond) + " s");
+        }
+        break;                   // what is in the buffer plays on; the read is tried again next pass
       }
+      readRefused_ = false;
       playPos_ += piece.size();
       out_ += piece;
     }

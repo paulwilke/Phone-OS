@@ -98,6 +98,16 @@ Outgoing calls hung the modem two seconds after dialling when the IMS was not re
 
 **Owner's check.** Open point 50: after flashing, the log on the card has "Board: expander answers, started" (or "answers at the second try"); after several resets in a row, the same. If "silent at two tries" appears: note whether it was right after a flash or after resets, and how many.
 
+## The recorder was quiet, and the card refused one read in thirty
+
+**What was seen** (2026-12-20, firmware 4.3.1, the owner trying the voice recorder; two recordings read back on the device by a throwaway build). Speech a hand away from the microphone at the top, at 0 dB of ADC volume (Espressif's value): a per-second RMS of 150 to 1300, peaks per tenth of a second mostly 512 to 4095 (bins of powers of two), one tenth of a second in two minutes at 31211. From the speaker at the codec's 0 dB the owner heard it well only held to the ear. Reading the two files in pieces of 4 KB, 24 of about 750 reads failed with `open(): ... does not exist`, each answered at the next try; `ff_sd_status(): Check status failed` came now and then, at 4 MHz on the SPI bus.
+
+**Why it is easy to miss.** A refused read ended a playback silently where it was, so a recording of a minute sounded like a shorter one; nothing said so. And a recording that is 20 dB under full scale sounds fine held to the ear.
+
+**Driver rule.** (D-78) The microphone runs at +6 dB of ADC volume; the playback has the volume of a call, up to +16 dB on the DAC. A reader of the card tries a refused read again before it gives up; one refusal is not a missing file.
+
+**Owner's check.** Open point 49: record a minute, play it at the start level and at Louder, say whether it is loud enough and whether the loudest words crackle.
+
 ## Smaller facts that cost time
 
 - **The charger changed during the production series.** Newer boards carry an SY6970 on I2C address 0x6A, older ones a BQ25896 on 0x6B. A driver that looks at only one address treats the bus as broken.

@@ -12,6 +12,7 @@
 //                        scratch file, the old file stays
 //   failAllWrites(bool)  every write fails before it starts (a full or missing card)
 //   failRemoves(bool)    every remove fails and the file stays (a card that briefly does not answer)
+//   failNextReads(n)     the next n readAt() calls fail (a card that refuses a read now and then)
 //   put(path, data)      sets a file without any checks, for the start of a test
 // Reading back: scratchFileCount() (hidden scratch files in the store).
 
@@ -43,6 +44,10 @@ public:
   }
   bool readAt(const std::string& path, uint64_t offset, std::string& out, size_t maxBytes) override {
     out.clear();
+    if (failReads_ > 0) {
+      --failReads_;
+      return false;
+    }
     const File* f = file(path);
     if (!f) return false;
     if (offset < f->data.size()) out = f->data.substr((size_t)offset, maxBytes);
@@ -128,6 +133,7 @@ public:
   void failNextWrite() { failNext_ = true; }
   void failAllWrites(bool fail) { failAll_ = fail; }
   void failRemoves(bool fail) { failRemoves_ = fail; }
+  void failNextReads(int count) { failReads_ = count; }
   void put(const std::string& path, const std::string& data) {
     makeParent(path);
     files_[key(path)] = {path, data};
@@ -174,6 +180,7 @@ private:
   bool failNext_ = false;
   bool failAll_ = false;
   bool failRemoves_ = false;
+  int failReads_ = 0;
   int64_t free_ = -1;
   int appends_ = 0;
 };

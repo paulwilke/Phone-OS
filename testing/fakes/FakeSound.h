@@ -8,7 +8,7 @@
 //   failStart(bool)          the codec does not answer
 //   dropOut()                the sound stops by itself (a driver that failed)
 //   lose(count)              `count` samples were lost (the loop was held up)
-// Reading back: recording(), playing(), starts(), heard(), rate().
+// Reading back: recording(), playing(), starts(), heard(), rate(), gain() (the last setPlaybackGain).
 
 #include <algorithm>
 #include <cstdint>
@@ -43,6 +43,7 @@ public:
   }
   bool drained() const override { return buffer_.empty(); }
   uint32_t lost() const override { return lost_; }
+  void setPlaybackGain(int decibels) override { gain_ = decibels; }
 
   void hear(size_t count, int16_t value) {
     if (running_ && recording_) mic_.insert(mic_.end(), count, value);
@@ -66,6 +67,7 @@ public:
   int starts() const { return starts_; }
   const std::vector<int16_t>& heard() const { return heard_; }
   uint32_t rate() const { return rate_; }
+  int gain() const { return gain_; }
 
 private:
   bool start(uint32_t sampleRate, bool recording) {
@@ -86,6 +88,7 @@ private:
   uint32_t rate_ = 0;
   uint32_t lost_ = 0;
   uint32_t next_ = 0;
+  int gain_ = 0;
   size_t room_ = 1u << 20;
   std::deque<int16_t> mic_;
   std::deque<int16_t> buffer_;

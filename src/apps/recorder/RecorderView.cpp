@@ -145,6 +145,17 @@ void RecorderView::drawRunning(ui::Display& display, const ui::Rect& area) {
     y += text.lineHeight();
   }
   y += 12;
+  volume_ = ui::VolumeButtons{};
+  if (!recording) {
+    // The same as in a call (ui/VolumeRow.h), with the call's words: the child knows them from there.
+    for (std::string_view part : ui::text::wrap(text, t_.get("call.volume"), area.w - 2 * kInset)) {
+      ui::text::drawCentered(display, text, area, y, part);
+      y += text.lineHeight();
+    }
+    y += 8;
+    volume_ = ui::drawVolumeRow(display, area, y, recorder_.volume(), Recorder::kMaxVolume, t_.get("call.quieter"),
+                                t_.get("call.louder"));
+  }
   if (recording && !recorder_.untilStopped()) {
     const std::string hint = t_.get("recorder.more-hint");
     for (std::string_view part : ui::text::wrap(small, hint, area.w - 2 * kInset)) {
@@ -170,6 +181,7 @@ ui::SoftKeys RecorderView::keys() {
 
 std::vector<ui::Rect> RecorderView::targets(const ui::Rect& area) {
   if (recorder_.state() == State::Recording && !recorder_.untilStopped()) return {area};   // a tap anywhere: a minute more
+  if (recorder_.state() == State::Playing) return {volume_.quieter, volume_.louder};
   if (recorder_.state() != State::Idle) return {};
   rebuild();
   return list_.targets(listArea(area));
@@ -215,6 +227,10 @@ bool RecorderView::input(const ui::Input& input, const ui::Rect& area) {
   }
   if (recorder_.state() == State::Playing) {
     if (input.isKey(ui::Key::Back)) recorder_.stop(Outcome::Stopped);
+    else if (input.isKey(ui::Key::Up)) recorder_.changeVolume(+1);
+    else if (input.isKey(ui::Key::Down)) recorder_.changeVolume(-1);
+    else if (input.kind == ui::Input::Kind::Touch && volume_.quieter.contains(input.x, input.y)) recorder_.changeVolume(-1);
+    else if (input.kind == ui::Input::Kind::Touch && volume_.louder.contains(input.x, input.y)) recorder_.changeVolume(+1);
     return true;
   }
   if (input.isKey(ui::Key::Back)) {
