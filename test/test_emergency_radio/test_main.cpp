@@ -324,14 +324,15 @@ void test_a_radio_that_does_not_start_ends_the_emergency() {
   TEST_ASSERT_FALSE(d.core.takeRadioStopRequest());
 }
 
-void test_the_radio_chip_stays_powered_while_the_radio_runs_without_a_contact() {
+// The chip's supply is never cut (D-79); what follows the radio is whether the chip is awake.
+void test_the_radio_chip_stays_awake_while_the_radio_runs_without_a_contact() {
   Device d;
   d.radio.setUp(true);                                 // up, nobody heard yet
   d.core.setRadio(&d.radio);
   const PowerDecision decision = d.core.poll(false, 10000);
-  TEST_ASSERT_TRUE(decision.radioShouldBePowered);
+  TEST_ASSERT_TRUE(decision.radioShouldBeAwake);
   d.core.setRadio(nullptr);
-  TEST_ASSERT_FALSE(d.core.poll(false, 10000).radioShouldBePowered);
+  TEST_ASSERT_FALSE(d.core.poll(false, 10000).radioShouldBeAwake);
 }
 
 int main() {
@@ -353,6 +354,6 @@ int main() {
   RUN_TEST(test_ending_the_sos_stops_the_radio_ends_save_mode_and_closes_the_door_again);
   RUN_TEST(test_cellular_that_the_child_switched_off_stays_off_until_a_search_and_is_off_after);
   RUN_TEST(test_a_radio_that_does_not_start_ends_the_emergency);
-  RUN_TEST(test_the_radio_chip_stays_powered_while_the_radio_runs_without_a_contact);
+  RUN_TEST(test_the_radio_chip_stays_awake_while_the_radio_runs_without_a_contact);
   return UNITY_END();
 }

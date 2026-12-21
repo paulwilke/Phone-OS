@@ -110,8 +110,8 @@ PowerDecision AppCore::poll(bool displayOn, uint32_t nextRenderInMs) {
   PowerCoordination::Needs needs;
   needs.callActive = calls_.modemBusy();
   needs.pendingWork = messaging_.hasWork() || emergency_.ping().active() || emergency_.phase() != SosFlow::Phase::Idle;
-  // The chip is powered while the radio software runs, not only once it knows a contact: a radio that
-  // has just started knows nobody yet and must not lose its power for that.
+  // The chip is awake while the radio software runs, not only once it knows a contact: a radio that has
+  // just started knows nobody yet and must not be put to sleep for that. Its supply is never cut (D-79).
   needs.radioUsable = connectivity_.radioAttached();
   needs.wifiActive = connectivity_.wifiActive();
   return powerCoordination_.apply(needs, displayOn, nextRenderInMs);

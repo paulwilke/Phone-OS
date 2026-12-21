@@ -421,7 +421,7 @@ Tests in `test/test_emergency_radio/`.
 | RAD-10 | Ending the SOS asks the host to stop the radio, ends save mode, and closes the door to strangers again | `test_ending_the_sos_stops_the_radio_ends_save_mode_and_closes_the_door_again` | — | done |
 | RAD-11 | Cellular that the child had switched off stays off in the emergency, a search switches it on, and it is off again after the emergency | `test_cellular_that_the_child_switched_off_stays_off_until_a_search_and_is_off_after` | — | done |
 | RAD-12 | A radio that does not start ends the emergency and gives cellular back | `test_a_radio_that_does_not_start_ends_the_emergency` | — | done |
-| RAD-13 | The chip stays powered while the radio runs without a contact | `test_the_radio_chip_stays_powered_while_the_radio_runs_without_a_contact` | — | done |
+| RAD-13 | The chip stays awake while the radio runs without a contact (its supply is never cut, D-79) | `test_the_radio_chip_stays_awake_while_the_radio_runs_without_a_contact` | — | done |
 | RAD-14 | A search on demand that finds a network keeps the modem on and lets the SOS text out by SMS while the emergency and the radio go on, and the radio sends nothing | `test_a_search_on_demand_that_finds_a_network_lets_the_sos_text_out_by_sms` | — | done |
 | RAD-15 | The timer searches and finds the network (the queued SOS text leaves), a network lost again is searched for, then the modem is off; the timer counts from the switching off | `test_the_timer_searches_and_a_lost_network_starts_the_search_again` | — | done |
 | RAD-16 | With the timer at 0 the modem is never searched by itself, the control still works | `test_timer_zero_never_searches_by_itself_and_the_control_still_does` | — | done |
