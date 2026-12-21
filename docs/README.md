@@ -104,6 +104,7 @@ A document marked "top" lives at the top of `docs/`, not in the folder, because 
 | Document | What it is for |
 |---|---|
 | [apps/recorder.md](apps/recorder.md) | how an app is built in (its narrow interface, the build switch, the crash lock) and the voice recorder: its rules, its files, the sound on the device, fetching the recordings |
+| [apps/hyphenation.md](apps/hyphenation.md) | where the book reader may break a German, Czech or Slovak word: the patterns, their tables and sizes, the minimum letters, the edge cases, the sources and licences |
 
 ## The interface: the framework, the text and the refresh, and one document per screen (`ui/`)
 
