@@ -14,7 +14,7 @@ The books are `.txt` and `.epub` files directly in `/books/` on the card, put th
 
 `/books/reader.pos` is the reader's own file: the text size, and for each book the place (chapter and byte offset), how far it was read, when it was read last, and its title. A book whose size changed is another book and starts at the beginning. A damaged file is ignored.
 
-**Build switch.** `-D PHONE_OS_APP_READER=0` leaves the reader out (`src/apps/Apps.h`). It costs about 225 KB of flash: 171 KB of hyphenation patterns, 36 KB of code and 15 KB for the two reading fonts (measured in the symbols of the firmware, 2026-12-21; the whole firmware is then 1.94 MB of the 3.3 MB slot).
+**Build switch.** `-D PHONE_OS_APP_READER=0` leaves the reader out (`src/apps/Apps.h`). It costs about 225 KB of flash: 171 KB of hyphenation patterns, 36 KB of code and 15 KB for the two reading fonts (measured in the symbols of the firmware, 2026-12-21; with the MeshCore radio of main the whole firmware is 2.09 MB of the 3.3 MB slot).
 
 **The crash lock.** As for the recorder: a start after a crash or the watchdog with the reader's page open switches `[reader] enabled` off and logs "Reader: switched off, its page was open when the firmware failed; the parents switch it on again". A book that makes the reader fail must not do it at every start.
 

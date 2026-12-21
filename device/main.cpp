@@ -1,8 +1,10 @@
 // The firmware: the capabilities of the board wired into boot::Runtime exactly as sim/main.cpp wires the
 // fakes into it for the simulator (docs/hardware/device.md). The loop is the host's duties that only hardware can do:
 // read the keys and the touch, run the modem and the receiver, feed the clock, carry out the power logic's
-// decision on sleeping, restart and switch off when asked, and answer a request to start the radio with
-// "not available": this firmware has no radio.
+// decision on sleeping, restart and switch off when asked, and start and stop the radio when the application asks.
+// The radio (MeshCore, device/MeshCoreRadio) is created only on the application's request: the SOS without a
+// mobile network (D-62), or the radio page where the profile allows it. It is destroyed again when the emergency
+// ends, and its chip goes back to sleep; its rail is never switched (D-79).
 //
 // The USB console is the processor's own USB port. Opening the serial port from a computer resets the ESP32,
 // and nothing here waits for a computer to open it: output that nobody takes is dropped.
@@ -41,6 +43,7 @@
 #include <board/PinMap.h>
 #include <board/PowerUp.h>
 #include <board/RadioChip.h>
+#include <board/RadioIdentity.h>
 #include <board/SdCard.h>
 #include <board/SdConfigStore.h>
 #include <board/EnergyLog.h>
@@ -66,6 +69,7 @@
 #include "Esp32UsbPort.h"
 #include "Esp32WifiRadio.h"
 #include "FlashAssets.h"
+#include "MeshCoreRadio.h"
 #include "SerialLog.h"
 #include "ShippedCatalogs.h"
 #include "Sleep.h"
@@ -150,6 +154,67 @@ board::LoopStats loopStats;
 uint32_t lastVoltageCheckMs = 0;
 const char* const kBoardName = "T-Deck Pro MAX";   // on the status page and the splash picture
 const char* const kProjectName = "Phone OS";   // on the splash picture; never shortened, it wraps
+
+// ---- the radio ---------------------------------------------------------------------------------------------
+std::unique_ptr<MeshCoreRadio> meshRadio;
+uint32_t lastAdvertiseMs = 0;
+// A node is heard as a contact only after its advertisement, and strangers write to it only then. Once at the
+// start and then every ten minutes while the emergency lasts: a few bytes of the name, within the airtime limit.
+constexpr uint32_t kAdvertiseEveryMs = 10UL * 60UL * 1000UL;
+
+// The application asked for the radio. Its rail is never switched (D-79): the expander's boot state has it on, and
+// the chip has slept since the start of the firmware. The Radio domain wakes it (its chip select falls, BUSY low is
+// awaited), and begin() sets it up from nothing, as the cold start of that sleep leaves it: RadioLib pulls the
+// reset line (GPIO 4) and waits for BUSY before every command. A chip that did not wake is tried all the same,
+// because that reset brings up any chip that can work at all, and in an emergency the radio is worth the try.
+// The antenna switch (leg kRadioAntenna: high is the internal antenna, the one that comes with the device, D-61)
+// is high in the boot state already and is set again, so that the radio does not depend on what else wrote the
+// expander; a switch that does not answer keeps the boot state.
+void startRadio() {
+  if (meshRadio) return;
+  if (!power->setEnabled(PowerDomain::Radio, true)) eventLog.log("Radio: the chip did not wake; its reset is tried");
+  if (!expander.set(board::leg::kRadioAntenna, true)) eventLog.log("Radio: the antenna switch did not answer");
+  meshRadio.reset(new MeshCoreRadio(deviceClock));
+  // The key pair on the card (board/RadioIdentity.h): a file the card did not give is never written over.
+  const board::RadioIdentityFile stored = board::readRadioIdentity(configStore, MeshCoreRadio::kIdentityBytes);
+  using Found = board::RadioIdentityFile::State;
+  Found found = stored.state;
+  // A key pair the adapter does not take is not one (it checks only the size, which the reading checked already).
+  if (found == Found::Read && !meshRadio->setIdentity(stored.bytes)) found = Found::Damaged;
+  if (!meshRadio->begin(runtime->core().profile().radioName)) {
+    eventLog.log("Radio: the chip does not answer");
+    meshRadio.reset();
+    power->setEnabled(PowerDomain::Radio, false);   // a sleep that fails here is tried again by the power coordination
+    runtime->core().radioStartFailed();
+    return;
+  }
+  // A chip that only its reset woke is awake now: the domain is told, so that it agrees with the chip.
+  power->setEnabled(PowerDomain::Radio, true);
+  const std::string identity = meshRadio->identity();
+  if (found == Found::Read) eventLog.log("Radio: the stored identity is used");
+  else if (found == Found::Unreadable)
+    eventLog.log("Radio: the stored identity could not be read; a new one is used until the next start, the file is kept");
+  else if (board::storeNewRadioIdentity(configStore, found, identity))
+    eventLog.log(found == Found::Damaged ? "Radio: the stored identity was damaged; a new one was made and stored"
+                                         : "Radio: a new identity was made and stored");
+  else eventLog.log("Radio: a new identity was made and could not be stored");
+  runtime->core().setRadio(meshRadio.get());
+  meshRadio->advertise();
+  lastAdvertiseMs = millis();
+  eventLog.log("Radio: started");
+}
+
+// The emergency is over. The application lets go first, because nothing may hold the object when it goes; the
+// chip is then put to sleep through the Radio domain (SetSleep, D-79), never cut off.
+void stopRadio() {
+  runtime->core().setRadio(nullptr);
+  if (!meshRadio) return;
+  meshRadio->end();
+  meshRadio.reset();
+  eventLog.log(power->setEnabled(PowerDomain::Radio, false)
+                   ? "Radio: stopped, the chip asleep"
+                   : "Radio: stopped; the chip did not go to sleep, the power coordination tries again");
+}
 
 // What the console asks of the device.
 class Host : public board::ConsoleHost {
@@ -415,8 +480,15 @@ void loop() {
                             : decision.modemShouldSleep ? board::EnergyState::ModemSleep
                                                         : board::EnergyState::Awake);
 
-    // The radio is not part of this firmware: a request to start it is answered with "not available".
-    if (runtime->core().takeRadioStartRequest()) eventLog.log("Radio: not available in this firmware");
+    if (runtime->core().takeRadioStartRequest()) startRadio();
+    if (runtime->core().takeRadioStopRequest()) stopRadio();
+    if (meshRadio) {
+      meshRadio->loop();
+      if (now - lastAdvertiseMs >= kAdvertiseEveryMs) {
+        meshRadio->advertise();
+        lastAdvertiseMs = now;
+      }
+    }
     if (runtime->core().powerOffRequested()) powerOff();
     if (runtime->restartRequested()) consoleHost.restart();
   }
@@ -424,9 +496,12 @@ void loop() {
   // The pass is timed without the sleep or the pause that ends it (decisions D-20, D-25; docs/hardware/device-console.md).
   const uint32_t workUs = micros() - passStartUs;
   uint32_t sleptMs = 0;
-  if (decision.cpuMaySleep && !haptic.busy() && decision.cpuSleepMs > 0) {
+  // A packet the radio holds (its DIO1 is high) is read at the next pass, not after a sleep, and a packet MeshCore
+  // waits to send (an ACK) leaves at its time, not at the next wake of the timer (device/Sleep.h).
+  if (decision.cpuMaySleep && !haptic.busy() && decision.cpuSleepMs > 0 &&
+      !(meshRadio && (radioLineHigh() || meshRadio->hasWork()))) {
     const uint32_t before = millis();
-    const SleepReport report = lightSleep(decision.cpuSleepMs);
+    const SleepReport report = lightSleep(decision.cpuSleepMs, meshRadio != nullptr);
     // A sleep that nothing ended did not happen: the processor went down and came up at once (a wake line already
     // at its level), which the night of 2026-10-14 counted as 23 % asleep at 105 mA. Only the timer or a line
     // ending it is sleep.

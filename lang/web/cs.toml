@@ -99,6 +99,8 @@ config.radio.name.label = "Název rádia"
 config.radio.name.help = "Název tohoto telefonu v rádiové síti s dlouhým dosahem."
 config.radio.peer.label = "Výchozí protějšek"
 config.radio.peer.help = "Název zařízení, kterému se posílají rádiové zprávy, když není vybrán příjemce."
+config.radio.cellular_retry.label = "Hledání mobilní sítě (minuty)"
+config.radio.cellular_retry.help = "Během nouzového režimu rádia je mobilní modem vypnutý. Vždy po tolika minutách se zapne a až 90 sekund hledá síť. 0 = nikdy sám od sebe."
 
 # Home screen: which tiles of the second page the child sees
 config.home.label = "Úvodní obrazovka: druhá strana"
