@@ -6,9 +6,11 @@
 // the built-in ones.
 //
 // Choosing applies at once: the page asks the core to switch (`AppCore::setInterfaceLanguage`), and
-// the next frame, this one included, is in the new language. The core keeps the choice in the profile.
-// A language the core refuses stays as it was. The page does not close itself: whoever chose can see
-// the result, and Back leaves.
+// the next frame is in the new language. The core keeps the choice in the profile. A choice the core
+// takes also closes the page, back to the page that opened it, now in the new language: a choice
+// confirms and goes back, which is what the owner expected on the device, and the page that opened
+// this one shows the result (D-81). A language the core refuses changes nothing and the page stays open, so the
+// child sees that it did not take. Back leaves without a change.
 //
 // The language in use stands under the title ("Now: Deutsch"), because the focus moves away from it.
 // The list opens with the focus on it. The order is the translator's (by language code).

@@ -67,7 +67,7 @@ The parents' page is a web page that the device serves over Wi-Fi. It is for the
 
 ## The settings
 
-On the device, the page **Options** (second page of the home screen, tile **Settings**) has five boxes; Enter or a tap changes the one in focus: **Volume in calls** ("4 of 7"), **Message vibration**, **Wi-Fi** (opens the Wi-Fi page), **Language** (opens the language page, each language by its own name) and **Switch off**: press it twice ("press twice", then "press again: off"); any other key takes the first press back, and with the USB cable plugged in it says "unplug USB first".
+On the device, the page **Options** (second page of the home screen, tile **Settings**) has five boxes; Enter or a tap changes the one in focus: **Volume in calls** ("4 of 7"), **Message vibration**, **Wi-Fi** (opens the Wi-Fi page), **Language** (opens the language page, each language by its own name; choosing one switches the device to it at once and goes back to **Options**) and **Switch off**: press it twice ("press twice", then "press again: off"); any other key takes the first press back, and with the USB cable plugged in it says "unplug USB first".
 
 On the **Status** page, Enter steps through the visibility of remote queries, and "Switch off: press x twice" switches the device off. With the USB cable plugged in it cannot, and says "Switch off: unplug USB first". "Restart: press r twice" restarts the device (press r again at "Restart? Press r again"); any other key takes the first press back, and a restart works with the cable plugged in.
 

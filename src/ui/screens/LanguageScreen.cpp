@@ -84,7 +84,7 @@ bool LanguageScreen::onInput(const Input& input, const Rect& area) {
   rebuild();
   bool chosen = false;
   const bool used = list_.handle(input, listArea(area), &chosen);
-  if (chosen) app().setInterfaceLanguage(codes_[list_.selected()]);
+  if (chosen && app().setInterfaceLanguage(codes_[list_.selected()])) nav().back();
   return used;
 }
 
