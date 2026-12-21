@@ -122,6 +122,22 @@ bool SdConfigStore::writeAt(const std::string& path, uint64_t offset, std::strin
   return ok;
 }
 
+bool SdConfigStore::rename(const std::string& from, const std::string& to) {
+  if (!card_.ready() || !safepath::valid(from.c_str()) || !safepath::valid(to.c_str()) || isScratch(from) ||
+      isScratch(to) || from.back() == '/' || to.back() == '/')
+    return false;
+  SdVolume& v = card_.volume();
+  if (!v.exists(from) || v.isDirectory(from) || v.isDirectory(to)) return false;
+  if (v.exists(to) && !v.removeFile(to)) {  // FAT does not rename over a file
+    card_.operationFailed();
+    return false;
+  }
+  const bool ok = v.rename(from, to);
+  if (ok) card_.operationSucceeded();
+  else card_.operationFailed();
+  return ok;
+}
+
 int64_t SdConfigStore::freeBytes() { return card_.ready() ? card_.volume().freeBytes() : -1; }
 
 bool SdConfigStore::remove(const std::string& path) {

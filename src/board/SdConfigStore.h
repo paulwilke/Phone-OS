@@ -48,6 +48,7 @@ public:
   bool list(const std::string& dir, std::vector<FileEntry>& out) override;
   bool append(const std::string& path, std::string_view data) override;
   bool writeAt(const std::string& path, uint64_t offset, std::string_view data) override;
+  bool rename(const std::string& from, const std::string& to) override;
   int64_t freeBytes() override;
 
 private:

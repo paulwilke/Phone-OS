@@ -67,6 +67,14 @@ public:
     (void)path, (void)offset, (void)data;
     return false;
   }
+  // Gives the whole file `from` the name `to` in the same directory, replacing a file of that name (a book sent
+  // again over the parents' page, D-84). A file under `to` is removed first: a failure after that leaves the data
+  // complete under `from`, never half of it under `to`. False when `from` does not exist or cannot be renamed; a
+  // store that cannot rename returns false, which is what this default does.
+  virtual bool rename(const std::string& from, const std::string& to) {
+    (void)from, (void)to;
+    return false;
+  }
   // Free bytes on the medium; -1 when it is not known.
   virtual int64_t freeBytes() { return -1; }
 };
