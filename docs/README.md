@@ -119,7 +119,7 @@ A document marked "top" lives at the top of `docs/`, not in the folder, because 
 | [ui/screen-compose.md](ui/screen-compose.md) | writing a message: the character set and limits, ready-made messages, sending |
 | [ui/screen-gnss.md](ui/screen-gnss.md) | the position page: the receiver held while it is open, four values, the last known position with its age |
 | [ui/screen-home.md](ui/screen-home.md) | the home screen: which tiles exist for which profile, their order, what each does, the badge, school time |
-| [ui/screen-language.md](ui/screen-language.md) | the language page: native names, choosing at once through the core |
+| [ui/screen-language.md](ui/screen-language.md) | the language page: native names, choosing at once through the core and going back |
 | [ui/screen-lock.md](ui/screen-lock.md) | the lock: two presses of Enter, no clock, what it says instead |
 | [ui/screen-messages.md](ui/screen-messages.md) | the history: lists, marks, words from codes, reading, reply and call back, delete |
 | [ui/screen-motion.md](ui/screen-motion.md) | the motion page: the sensor started after the first frame, the pinned ball mapping, shakes |

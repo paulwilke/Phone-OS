@@ -1,5 +1,6 @@
 // Host tests for the language page: every language by its own name, the one in use, choosing at once through the
-// core, languages that parents put on the card, a long name, and the layout.
+// core and going back (D-81), a language the core refuses, languages that parents put on the card, a long name, and
+// the layout.
 // allow-non-english: the catalogs under test contain German and French.
 
 #include <unity.h>
@@ -80,17 +81,38 @@ void test_the_page_follows_the_language_in_use_when_it_opens() {
 
 // ---- choosing ---------------------------------------------------------------------------------------------------
 
-void test_choosing_applies_at_once_through_the_core_and_the_page_stays() {
+void test_choosing_applies_at_once_through_the_core_and_goes_back_to_the_opener() {
   Page page;
   page.key(Key::Up);                                                    // English -> Deutsch
+  TEST_ASSERT_EQUAL(0, page.rig.nav.calls.size());                      // moving the focus chooses nothing
   page.key(Key::Select);
   TEST_ASSERT_EQUAL_STRING("de", page.rig.translator.language().c_str());
   TEST_ASSERT_EQUAL_STRING("de", page.rig.core.profile().interfaceLanguage.c_str());   // the choice is held in the profile
-  TEST_ASSERT_TRUE(page.says("Sprache", FontSize::Small));              // this very page is already in German
-  TEST_ASSERT_TRUE(page.says("Jetzt: Deutsch", FontSize::Small));
-  TEST_ASSERT_TRUE(page.says("Deutsch", FontSize::Text, true));
-  TEST_ASSERT_EQUAL(0, page.rig.nav.calls.size());                      // it does not close itself
-  TEST_ASSERT_EQUAL_STRING("W\xC3\xA4hlen", page.screen.softKeys().action.c_str());
+  TEST_ASSERT_EQUAL(1, page.rig.nav.calls.size());                      // the choice confirms and goes back one step (D-81)
+  TEST_ASSERT_EQUAL_STRING("back", page.rig.nav.last().c_str());
+}
+
+// The core refuses a language it has no catalog for. The page then stays open and nothing changes: the screen here
+// reads a translator that knows one language more than the core's, which is how a refusal reaches the page.
+void test_a_language_the_core_refuses_keeps_the_page_open_and_changes_nothing() {
+  DeviceRig rig;                                                         // the core's translator: no Spanish
+  i18n::Translator seenByScreen = languages::loaded();
+  addUserLanguage(seenByScreen, "es", "Espa\xC3\xB1" "ol");            // the screen lists it: cs de en es fr qps-ploc sk
+  ui::Session session;
+  LanguageScreen screen(ScreenContext{rig.core, seenByScreen, rig.nav, session});
+  rig.poll();
+  screen.onEnter();
+  screen.render(rig.frame);
+  screen.handle(Input::pressed(Key::Down));                              // English -> Espanol
+  screen.render(rig.frame);
+  TEST_ASSERT_TRUE(shows::text(rig.frame, "Espa\xC3\xB1" "ol", FontSize::Text, kContent, true));
+  TEST_ASSERT_TRUE(screen.handle(Input::pressed(Key::Select)));
+  TEST_ASSERT_EQUAL_STRING("en", rig.translator.language().c_str());     // refused
+  TEST_ASSERT_EQUAL_STRING("en", rig.core.profile().interfaceLanguage.c_str());
+  TEST_ASSERT_FALSE(rig.core.settingsNeedWrite());                       // nothing to write back to the card
+  TEST_ASSERT_EQUAL(0, rig.nav.calls.size());                            // and the page stays
+  screen.render(rig.frame);
+  TEST_ASSERT_TRUE(shows::text(rig.frame, "Now: English", FontSize::Small, kContent));
 }
 
 void test_the_page_only_asks_the_core_and_does_not_switch_the_translator_itself() {
@@ -106,13 +128,15 @@ void test_the_page_only_asks_the_core_and_does_not_switch_the_translator_itself(
   TEST_ASSERT_EQUAL_STRING("de", rig.translator.language().c_str());     // the request arrived at the core
   TEST_ASSERT_EQUAL_STRING("de", rig.core.profile().interfaceLanguage.c_str());
   TEST_ASSERT_EQUAL_STRING("en", seenByScreen.language().c_str());       // and nothing else happened
+  TEST_ASSERT_EQUAL_STRING("back", rig.nav.last().c_str());
 }
 
-void test_choosing_the_language_in_use_changes_nothing() {
+// The language in use is a choice like the others: it is confirmed, and the page goes back.
+void test_choosing_the_language_in_use_keeps_it_and_goes_back() {
   Page page;
   page.key(Key::Select);
   TEST_ASSERT_EQUAL_STRING("en", page.rig.translator.language().c_str());
-  TEST_ASSERT_TRUE(page.says("Now: English", FontSize::Small));
+  TEST_ASSERT_EQUAL_STRING("back", page.rig.nav.last().c_str());
 }
 
 void test_the_sms_language_stays_whatever_the_child_chooses() {
@@ -130,15 +154,22 @@ void test_a_tap_on_a_language_chooses_it() {
   const Rect row = probe.rowRect({kContent.x, kContent.y + header, kContent.w, kContent.h - header}, 3);   // the fourth (cs, de, en, fr, sk): Francais
   TEST_ASSERT_TRUE(page.screen.handle(Input::touch(row.x + 10, row.y + 5)));
   TEST_ASSERT_EQUAL_STRING("fr", page.rig.translator.language().c_str());
+  TEST_ASSERT_EQUAL_STRING("back", page.rig.nav.last().c_str());
 }
 
-void test_back_goes_back() {
+// Back leaves without a choice, wherever the focus is.
+void test_back_goes_back_and_changes_nothing() {
   Page page;
   TEST_ASSERT_EQUAL_STRING("Back", page.screen.softKeys().back.c_str());
   TEST_ASSERT_EQUAL_STRING("Pick", page.screen.softKeys().action.c_str());
   TEST_ASSERT_TRUE(page.screen.softKeys().scroll);
+  page.key(Key::Up);                                                     // the focus on Deutsch
   TEST_ASSERT_TRUE(page.screen.handle(Input::pressed(Key::Back)));
+  TEST_ASSERT_EQUAL(1, page.rig.nav.calls.size());
   TEST_ASSERT_EQUAL_STRING("back", page.rig.nav.last().c_str());
+  TEST_ASSERT_EQUAL_STRING("en", page.rig.translator.language().c_str());
+  TEST_ASSERT_EQUAL_STRING("en", page.rig.core.profile().interfaceLanguage.c_str());
+  TEST_ASSERT_FALSE(page.rig.core.settingsNeedWrite());
 }
 
 // ---- languages from the card ------------------------------------------------------------------------------------------
@@ -211,12 +242,13 @@ int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_every_language_is_listed_by_its_own_name_with_the_one_in_use_in_focus);
   RUN_TEST(test_the_page_follows_the_language_in_use_when_it_opens);
-  RUN_TEST(test_choosing_applies_at_once_through_the_core_and_the_page_stays);
+  RUN_TEST(test_choosing_applies_at_once_through_the_core_and_goes_back_to_the_opener);
+  RUN_TEST(test_a_language_the_core_refuses_keeps_the_page_open_and_changes_nothing);
   RUN_TEST(test_the_page_only_asks_the_core_and_does_not_switch_the_translator_itself);
-  RUN_TEST(test_choosing_the_language_in_use_changes_nothing);
+  RUN_TEST(test_choosing_the_language_in_use_keeps_it_and_goes_back);
   RUN_TEST(test_the_sms_language_stays_whatever_the_child_chooses);
   RUN_TEST(test_a_tap_on_a_language_chooses_it);
-  RUN_TEST(test_back_goes_back);
+  RUN_TEST(test_back_goes_back_and_changes_nothing);
   RUN_TEST(test_a_language_that_parents_put_on_the_card_is_listed_and_can_be_chosen);
   RUN_TEST(test_many_languages_scroll_with_the_focus_and_the_last_can_be_reached);
   RUN_TEST(test_a_name_from_a_card_that_does_not_fit_is_shortened_inside_the_row);

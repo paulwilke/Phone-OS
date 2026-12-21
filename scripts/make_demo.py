@@ -116,8 +116,8 @@ KEYS = ["up", "down", "select", "back", "home", "inbox", "compose"]
 # or a key that does nothing on the device.
 # The arrows of a list are drawn on the soft key bar whatever the cursor does: at the end of a list the key does nothing.
 SCROLL_KEYS = ("up", "down")
+# Choosing the language in use on the Language page is no longer one: the choice goes back to the options (D-81).
 SOFT_KEY_IDLE_OK = {
-    ("language", "select"),   # choosing the language that is already in use
     ("motion", "select"),     # Reset on the motion page, with the sensor at rest: there is nothing to reset
 }
 
