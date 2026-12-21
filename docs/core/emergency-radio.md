@@ -4,7 +4,7 @@ Code: `src/app/EmergencyRadio.{h,cpp}`, with `Connectivity` (save mode, the star
 
 ## The antenna
 
-The owner's note (2026-11-04): the emergency radio ideally uses a **LoRa antenna screwed on** for it; the radio is not a normal function but for the case that the mobile network has failed. The radio page says so under the Europe note ("Ideally a LoRa antenna is screwed on for the radio.", `radio.antenna`, English, German and French); [hardware/device.md](../hardware/device.md) has the hardware side.
+The owner's note (2026-11-04): the emergency radio ideally uses a **LoRa antenna screwed on** for it; the radio is not a normal function but for the case that the mobile network has failed. The radio page says so under the Europe note ("Ideally a LoRa antenna is screwed on for the radio.", `radio.antenna`, in every shipped language); [hardware/device.md](../hardware/device.md) has the hardware side.
 
 ## The rules
 

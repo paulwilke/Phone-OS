@@ -1,6 +1,6 @@
 // Host tests for the radio page: the head line, the controls each state offers, the contacts with their way
 // and age, writing to one, scrolling, and the layout in every language.
-// allow-non-english: the catalogs under test contain German and French.
+// allow-non-english: the catalogs under test contain German, French, Czech and Slovak.
 
 #include <unity.h>
 
@@ -137,6 +137,12 @@ void test_the_page_says_that_the_radio_setting_holds_for_europe_only() {
   page.rig.language("fr");
   page.draw();
   TEST_ASSERT_TRUE(page.saysWrapped("Le r\xC3\xA9glage radio ne vaut que pour l'Europe (UE, 869 MHz)."));
+  page.rig.language("cs");
+  page.draw();
+  TEST_ASSERT_TRUE(page.saysWrapped("Nastaven\xC3\xAD r\xC3\xA1" "dia plat\xC3\xAD jen pro Evropu (EU, 869 MHz)."));
+  page.rig.language("sk");
+  page.draw();
+  TEST_ASSERT_TRUE(page.saysWrapped("Nastavenie r\xC3\xA1" "dia plat\xC3\xAD len pre Eur\xC3\xB3pu (E\xC3\x9A, 869 MHz)."));
 }
 
 void test_during_the_emergency_a_contact_can_be_written_to_without_free_text() {
@@ -168,6 +174,12 @@ void test_the_page_says_that_a_lora_antenna_is_ideally_screwed_on() {
   page.rig.language("fr");
   page.draw();
   TEST_ASSERT_TRUE(page.saysWrapped("Pour la radio, visser de pr\xC3\xA9" "f\xC3\xA9rence une antenne LoRa."));
+  page.rig.language("cs");
+  page.draw();
+  TEST_ASSERT_TRUE(page.saysWrapped("Pro r\xC3\xA1" "dio je nejlep\xC5\xA1\xC3\xAD na\xC5\xA1roubovat ant\xC3\xA9nu LoRa."));
+  page.rig.language("sk");
+  page.draw();
+  TEST_ASSERT_TRUE(page.saysWrapped("Pre r\xC3\xA1" "dio je najlep\xC5\xA1ie priskrutkova\xC5\xA5 ant\xC3\xA9nu LoRa."));
 }
 
 // D-67: the control that checks the mobile network is offered during the emergency only, and asks for one search.
@@ -191,6 +203,15 @@ void test_the_control_that_checks_the_mobile_network_is_offered_during_the_emerg
   page.rig.language("de");
   page.draw();
   TEST_ASSERT_TRUE(page.says("Mobilfunknetz", FontSize::Text, true));
+  // The Czech and Slovak words wrap inside the button; each word is looked for on its own.
+  page.rig.language("cs");
+  page.draw();
+  TEST_ASSERT_TRUE(page.says("Zkontrolovat", FontSize::Text, true));
+  TEST_ASSERT_TRUE(page.says("s\xC3\xAD\xC5\xA5", FontSize::Text, true));
+  page.rig.language("sk");
+  page.draw();
+  TEST_ASSERT_TRUE(page.says("Skontrolova\xC5\xA5", FontSize::Text, true));
+  TEST_ASSERT_TRUE(page.says("sie\xC5\xA5", FontSize::Text, true));
 }
 
 // ---- the controls ------------------------------------------------------------------------------------------------
@@ -285,9 +306,10 @@ void test_back_goes_back_and_the_arrows_are_offered_with_more_than_one_row() {
 
 // ---- layout ---------------------------------------------------------------------------------------------------------
 
+// State 4 is the radio's emergency: the control that checks the mobile network is a row of its own (D-67).
 void test_every_state_is_drawn_inside_the_screen_in_every_language() {
   languages::forEach([](const std::string& language, i18n::Translator&) {
-    for (int state = 0; state < 4; ++state) {
+    for (int state = 0; state < 5; ++state) {
       Page page(state == 0 ? ProfileBuilder().childName("Alex").build() : allowed(true));
       page.rig.language(language);
       if (state >= 2) {
@@ -298,6 +320,14 @@ void test_every_state_is_drawn_inside_the_screen_in_every_language() {
         }
         page.rig.core.setRadio(&page.rig.radio);
         page.rig.poll();
+      }
+      if (state == 4) {
+        page.rig.modem.setNetwork("", 0);
+        page.rig.poll();
+        TEST_ASSERT_TRUE(page.rig.core.beginSos());
+        TEST_ASSERT_TRUE(page.rig.core.chooseSos(SosPing::Kind::Emergency));
+        page.rig.poll();
+        TEST_ASSERT_TRUE_MESSAGE(page.rig.core.state().emergencyRadio, language.c_str());
       }
       page.draw();
       FrameBuffer fb;

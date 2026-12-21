@@ -1,6 +1,6 @@
 // Host tests for the SOS page: the choice and its countdown, school time and the five taps, the
 // progress of the ping and how it ended, what leaving does, and the layout in every language.
-// allow-non-english: the catalogs under test contain German and French.
+// allow-non-english: the catalogs under test contain German, French, Czech and Slovak.
 
 #include <unity.h>
 
@@ -267,6 +267,21 @@ void test_pressing_sos_again_during_the_radio_emergency_shows_it_and_not_a_new_c
   TEST_ASSERT_EQUAL_STRING("End SOS", page.screen.softKeys().action.c_str());
 }
 
+void test_the_key_that_ends_the_radio_emergency_in_every_language() {
+  const std::pair<const char*, const char*> words[] = {
+      {"en", "End SOS"}, {"de", "SOS Ende"}, {"fr", "Fin SOS"}, {"cs", "Ukon\xC4\x8Dit SOS"}, {"sk", "Ukon\xC4\x8Di\xC5\xA5 SOS"}};
+  for (const auto& [language, word] : words) {
+    Page page(ProfileBuilder().childName("Alex").radio(true).build());
+    page.rig.language(language);
+    page.rig.modem.setNetwork("", 0);
+    page.rig.poll();
+    page.press();
+    page.key(Key::Select);                                           // the emergency, without a network
+    TEST_ASSERT_TRUE_MESSAGE(page.rig.core.state().emergencyRadio, language);
+    TEST_ASSERT_EQUAL_STRING_MESSAGE(word, page.screen.softKeys().action.c_str(), language);
+  }
+}
+
 void test_the_page_keeps_the_device_from_locking_while_an_emergency_is_open_or_running() {
   Page page;
   TEST_ASSERT_FALSE(page.screen.preventsAutoLock());
@@ -451,11 +466,16 @@ void test_the_words_in_german_and_french() {
 
 // ---- the layout --------------------------------------------------------------------------------------------------------
 
+// Phase 6 is the radio's emergency, whose key ends it (D-62).
 void test_every_phase_is_drawn_inside_the_screen_in_every_language() {
   languages::forEach([](const std::string& language, i18n::Translator&) {
-    for (int phase = 0; phase < 6; ++phase) {
-      Page page(phase == 1 ? inSchool() : ProfileBuilder().childName("Alex").build());
+    for (int phase = 0; phase < 7; ++phase) {
+      Page page(phase == 1 ? inSchool() : ProfileBuilder().childName("Alex").radio(phase == 6).build());
       page.rig.language(language);
+      if (phase == 6) {
+        page.rig.modem.setNetwork("", 0);
+        page.rig.poll();
+      }
       if (phase == 5) page.rig.core.setCellularEnabled(false);
       if (phase == 5) for (size_t i = 0; i < Messaging::kOutboxSize; ++i) page.rig.core.send(kParentTwo, "x");
       page.press();
@@ -463,6 +483,10 @@ void test_every_phase_is_drawn_inside_the_screen_in_every_language() {
       if (phase == 3) { page.letter('1'); page.seconds(5); }
       if (phase == 4) { page.letter('1'); page.seconds(40); }
       if (phase == 5) { page.letter('1'); page.seconds(40); }
+      if (phase == 6) {
+        page.letter('1');
+        TEST_ASSERT_TRUE_MESSAGE(page.rig.core.state().emergencyRadio, language.c_str());
+      }
       FrameBuffer fb;
       page.screen.render(fb);
       // The pseudo-language is 40 % longer than any real one; the one action word beside the arrows
@@ -508,6 +532,7 @@ int main(int, char**) {
   RUN_TEST(test_every_way_out_of_the_page_releases_the_search_through_the_stack);
   RUN_TEST(test_during_the_radio_emergency_the_one_key_ends_the_sos);
   RUN_TEST(test_pressing_sos_again_during_the_radio_emergency_shows_it_and_not_a_new_choice);
+  RUN_TEST(test_the_key_that_ends_the_radio_emergency_in_every_language);
   RUN_TEST(test_the_page_keeps_the_device_from_locking_while_an_emergency_is_open_or_running);
   RUN_TEST(test_in_school_time_the_page_warns_and_shows_the_number_of_taps_instead_of_the_choice);
   RUN_TEST(test_five_taps_send_the_emergency_and_lift_the_lock_and_four_do_not);
