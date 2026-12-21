@@ -54,12 +54,14 @@ def good_graph():
         for i, other in enumerate(others):
             edges.append({"from": language, "key": ["up", "down", "inbox", "compose"][i], "to": ids[(other, "home")]})
             edges.append({"from": language, "tap": {"x": 0, "y": 40 + 30 * i, "w": 240, "h": 30}, "to": ids[(other, "home")]})
+        # Choosing the language in use confirms it and goes back to the options (D-81).
+        edges.append({"from": language, "key": "select", "to": ids[(code, "settings")]})
     # Every key a state does not lead anywhere with was pressed and changed nothing.
     for node in nodes:
         have = {e["key"] for e in edges if e["from"] == node["id"] and "key" in e}
         node["idle"] = [k for k in KEYS if k not in have]
     # The soft keys drawn: Back everywhere; the arrows of the phone page, which are at the end of a list and do nothing
-    # there, as on the device; Choose on the Language screen, which does nothing on the language in use.
+    # there, as on the device; Choose on the Language screen, which goes back on the language in use too.
     for node in nodes:
         node["soft"] = {"phone": ["back", "up", "down"], "language": ["back", "select"]}.get(node["screen"], [] if node["screen"] == "home" else ["back"])
     return {"starts": starts, "complete": True, "nodes": nodes, "edges": edges}
@@ -77,12 +79,17 @@ graph = good_graph()
 found = problems(graph)
 check(found == [], "a graph that has everything passes: " + "; ".join(found[:3]))
 
-# The arrows of a list that is at its end are drawn and do nothing, as on the device; the choice of the language in use too.
+# The arrows of a list that is at its end are drawn and do nothing, as on the device.
 phone = next(n for n in graph["nodes"] if n["screen"] == "phone" and n["lang"] == "en")
 check("up" in phone["soft"] and "up" in phone["idle"] and problems(graph) == [], "a scroll arrow that is drawn and does nothing at the end of a list is not a dead key")
-language = next(n for n in graph["nodes"] if n["screen"] == "language" and n["lang"] == "en")
-check("select" in language["idle"] and problems(graph) == [],
-      "Enter on the language that is in use changes nothing and is allowed (the device does nothing there either)")
+# Enter on the language in use goes back to the options (D-81); a walk in which it does nothing is a dead key.
+g = copy.deepcopy(graph)
+language = next(n for n in g["nodes"] if n["screen"] == "language" and n["lang"] == "en")
+g["edges"] = [e for e in g["edges"] if not (e["from"] == language["id"] and e.get("key") == "select")]
+language["idle"].append("select")
+found = problems(g)
+check(has(found, f"state {language['id']} (language, en): the soft key select is drawn and leads nowhere"),
+      "Enter on the language in use that does nothing fails: " + "; ".join(found[:2]))
 
 # A key that was never pressed: the walk stopped short (the old cap on the states of a screen did this).
 g = copy.deepcopy(graph)

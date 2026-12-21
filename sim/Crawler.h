@@ -68,7 +68,7 @@ struct Crawl {
   // that is not complete has keys that are drawn and lead nowhere.
   bool complete = true;
   // Steps (a state, the step as a console line) that changed nothing, so that no edge exists for them: a key at
-  // the end of a list, the choice of the language that is in use.
+  // the end of a list, Reset on the motion page with the sensor at rest.
   std::vector<std::pair<int, std::string>> unchanged;
 };
 

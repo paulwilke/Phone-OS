@@ -23,6 +23,7 @@ For the parents and the owner of the device. The three guides have the same head
 | [user-guide.md](user-guide.md) | the guide for the parents: the device, school time, SOS, the parents' page, settings, battery, what to do without network or SIM or with a blank screen |
 | [de/benutzerhandbuch.md](de/benutzerhandbuch.md) | the same guide in German, with the same headings |
 | [fr/guide-utilisateur.md](fr/guide-utilisateur.md) | the same guide in French, with the same headings |
+| [de/geraetecheck.md](de/geraetecheck.md) | the device check of [testing/device-check.md](testing/device-check.md) in German, with the German screen texts; the English one is the reference |
 | [de/abnahmetest.md](de/abnahmetest.md) | the acceptance test the owner goes through on the device after every update, in German, with a column for the date and the result |
 | [upgrading.md](upgrading.md) | from a device that runs 3.2: what to save, what to look at in the files, how to flash, what happens at the first start, how to go back |
 
@@ -119,7 +120,7 @@ A document marked "top" lives at the top of `docs/`, not in the folder, because 
 | [ui/screen-compose.md](ui/screen-compose.md) | writing a message: the character set and limits, ready-made messages, sending |
 | [ui/screen-gnss.md](ui/screen-gnss.md) | the position page: the receiver held while it is open, four values, the last known position with its age |
 | [ui/screen-home.md](ui/screen-home.md) | the home screen: which tiles exist for which profile, their order, what each does, the badge, school time |
-| [ui/screen-language.md](ui/screen-language.md) | the language page: native names, choosing at once through the core |
+| [ui/screen-language.md](ui/screen-language.md) | the language page: native names, choosing at once through the core and going back |
 | [ui/screen-lock.md](ui/screen-lock.md) | the lock: two presses of Enter, no clock, what it says instead |
 | [ui/screen-messages.md](ui/screen-messages.md) | the history: lists, marks, words from codes, reading, reply and call back, delete |
 | [ui/screen-motion.md](ui/screen-motion.md) | the motion page: the sensor started after the first frame, the pinned ball mapping, shakes |
@@ -146,12 +147,13 @@ A document marked "top" lives at the top of `docs/`, not in the folder, because 
 | [configuration-reference.md](configuration-reference.md) | every configuration key, generated from the schema: type, default, limits, meaning (top) |
 | [web/wifi-controller.md](web/wifi-controller.md) | Wi-Fi settings and modes, the access point password, the idle switch-off |
 
-## Testing the screens automatically: the concept and the framework it needs (`testing/`)
+## Testing: the screens automatically, and the device by hand (`testing/`)
 
 | Document | What it is for |
 |---|---|
 | [testing/ui-testing.md](testing/ui-testing.md) | the concept of automated UI tests: what a scenario, an expectation and a golden frame are, what `sim/scripts` can do and what is missing, how a test fails, how it runs in CI, the three languages, what stays out, the owner's decisions |
 | [testing/ui-testing-framework-requirements.md](testing/ui-testing-framework-requirements.md) | the numbered requirements for the UI testing framework built in its own repository: scenario format, the interface to the simulator, outputs, golden frames, the configuration file `ui-tests/ui-tests.toml`, performance, portability, licensing, non-goals |
+| [testing/device-check.md](testing/device-check.md) | the device check for 4.3.4: a walk-through of about 20 minutes at the desk, before the phone goes to the child and after an update, of everything a family relies on (start and version, language, calls, texts and the ready-made messages, SOS without alarming anybody, the voice recorder, battery, the parents' page, school time, switching off and on), each step with what to do and the exact screen text, then the log lines to look for at the cable; German version [de/geraetecheck.md](de/geraetecheck.md) |
 
 ## Working without the device: the simulator, the test doubles, the demo, translating (`process/`)
 
