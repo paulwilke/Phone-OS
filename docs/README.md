@@ -104,6 +104,12 @@ A document marked "top" lives at the top of `docs/`, not in the folder, because 
 |---|---|
 | [apps/recorder.md](apps/recorder.md) | how an app is built in (its narrow interface, the build switch, the crash lock) and the voice recorder: its rules, its files, the sound on the device, fetching the recordings |
 
+## Proposals: not decided, not built (`proposals/`)
+
+| Document | What it is for |
+|---|---|
+| [proposals/ebook-reader.md](proposals/ebook-reader.md) | a book reader as an app of D-77: what Inkdeck's reader and other readers could give, our own scope and size, the owner's open questions |
+
 ## The interface: the framework, the text and the refresh, and one document per screen (`ui/`)
 
 | Document | What it is for |
