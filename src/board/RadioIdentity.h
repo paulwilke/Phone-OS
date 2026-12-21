@@ -1,8 +1,11 @@
 #pragma once
 
-// The radio's key pair on the card (D-63, item 6): hex in /radio-identity.txt, in the root where the parents'
-// page does not reach, plain text like everything on the card (D-55). Without it the node is a stranger to every
-// contact again after a restart, so a key pair that is on the card is never replaced by a new one.
+// The radio's key pair on the card (D-63, item 6): hex in /radio-identity.txt in the root, plain text like
+// everything on the card (D-55). The parents' page reaches it like any other file, behind the web password: its
+// Files tab lists and shows it, the private key included, and can replace or delete it (docs/security.md). A file
+// deleted there, or replaced by something that is no key pair (Damaged below), gives the node a new key pair at the
+// next start of the radio. Without it the node is a stranger to every contact again after a restart, so a key pair
+// that is on the card is never replaced by a new one.
 //
 // The card of the device refused a read now and then, and a write after a refused read once put defaults over the
 // parents' settings (issue 113). So a read is tried kRadioIdentityReadTries times, and a file it still does not

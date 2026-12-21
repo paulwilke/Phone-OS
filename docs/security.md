@@ -36,6 +36,7 @@ Everything on the SD card is stored as ordinary files, readable by anyone who ta
 - `messages.log` holds all messages. A deleted message stays in the file, marked as deleted, and is only skipped on reading ([message-store.md](core/message-store.md)).
 - `system.log` holds phone numbers and the first 60 characters of every text sent; for texts from strangers that were dropped it holds the number and the first 120 characters.
 - Positions appear in the sent SOS texts and in the replies to position queries, and so in `messages.log`.
+- `radio-identity.txt` holds the key pair of the emergency radio's node, the private key included ([device.md](hardware/device.md)): whoever has it can pose as the device on the radio and read the radio messages sent to it. The parents' page reaches it like every file on the card (the Files tab lists and shows it, and can replace or delete it).
 
 What loss or theft means: whoever has the device or the card can read the contacts, the messages and positions, and the passwords, and knows the SIM's PIN. Report a lost device to the operator so that the SIM is blocked.
 
@@ -75,4 +76,4 @@ The device does not defend against being located by the network (the cell the de
 ## Things the device does not do and this page does not promise
 
 - No firmware binary is handed out (D-23: no firmware binary is handed out); whoever builds the firmware answers for the result.
-- The radio (LoRa) has no driver yet ([open-points.md](open-points.md), point 9).
+- The emergency radio (LoRa) is MeshCore as it is (D-59), with MeshCore's own cipher and nothing of ours on top: a radio name can be spoofed by whoever is in range ([messaging.md](core/messaging.md)), and during the radio's emergency anybody in range may write to the device (D-62). It is not verified on the device ([open-points.md](open-points.md), point 9).
