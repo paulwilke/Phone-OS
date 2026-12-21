@@ -5,8 +5,9 @@
 // firmware, and the layer check, never see it.
 //
 // Driven by device/main.cpp (D-62): created when the application asks for the radio, destroyed when the
-// emergency ends. The caller must have switched the radio's rail on (board::leg::kRadioPower) and chosen the
-// antenna before begin(), and must call loop() on every pass of its main loop.
+// emergency ends. The radio's rail is never switched (D-79): the caller wakes the chip through the Radio power
+// domain and chooses the antenna before begin(), calls loop() on every pass of its main loop, and calls end()
+// before it puts the chip back to sleep and destroys the object.
 
 #include <cstddef>
 #include <cstdint>
@@ -18,6 +19,9 @@
 
 class MeshCoreRadio : public RadioLink {
 public:
+  // The size of the key pair identity() gives and setIdentity() takes (MeshCore's private and public key).
+  static constexpr size_t kIdentityBytes = 96;
+
   explicit MeshCoreRadio(Clock& clock);
   ~MeshCoreRadio() override;
   MeshCoreRadio(const MeshCoreRadio&) = delete;
@@ -29,9 +33,13 @@ public:
   // A stored key pair, before begin(). False for a blob of the wrong size.
   bool setIdentity(const std::string& blob);
 
-  // Starts the SX1262 on the shared SPI bus (EU settings from platformio.ini) and the mesh. False when the
-  // chip does not answer; the object then stays not ready and sends nothing.
+  // Starts the SX1262 on the shared SPI bus (EU settings from platformio.ini) and the mesh. The chip is set up
+  // from nothing (RadioLib resets it through its reset line), which is what the cold start of D-79's sleep
+  // leaves. False when the chip does not answer; the object then stays not ready and sends nothing.
   bool begin(const std::string& nodeName);
+
+  // Takes the interrupt handler off DIO1 and sends nothing more; the chip itself is put to sleep by the caller.
+  void end();
 
   // Receives, sends from the queue, counts the ACK windows. Cheap when nothing is happening.
   void loop();

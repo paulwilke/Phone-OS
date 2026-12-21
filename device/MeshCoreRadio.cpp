@@ -23,6 +23,8 @@
 #include <helpers/StaticPoolPacketManager.h>
 #include <helpers/radiolib/CustomSX1262Wrapper.h>
 
+static_assert(MeshCoreRadio::kIdentityBytes == PRV_KEY_SIZE + PUB_KEY_SIZE, "the identity is MeshCore's key pair");
+
 namespace {
 
 constexpr size_t kMaxInbox = 16;     // received messages waiting for poll(); the oldest is dropped beyond this
@@ -63,6 +65,10 @@ struct Pending {
   bool confirmed = false;
 };
 
+// MeshCore builds its clock and its packet pool once, at the start of its own firmware, and never frees them: the
+// pool's packets and queues are allocated with new and have no destructor. So each start of the radio leaves
+// about 5 KB of the heap behind (16 packets of 260 bytes and their queues), once per emergency; a restart of the
+// firmware gives it back.
 class ChatNode : public BaseChatMesh {
 public:
   ChatNode(CustomSX1262Wrapper& radio, mesh::RNG& rng, mesh::RTCClock& rtc, SimpleMeshTables& tables)
@@ -248,6 +254,16 @@ bool MeshCoreRadio::begin(const std::string& nodeName) {
   m.nodeName = nodeName;
   m.up = true;
   return true;
+}
+
+void MeshCoreRadio::end() {
+  Impl& m = *impl_;
+  if (!m.up) {
+    return;
+  }
+  // The handler only sets a flag of MeshCore's, but a handler of an object that is gone has no business on the line.
+  m.chip.clearDio1Action();
+  m.up = false;
 }
 
 void MeshCoreRadio::loop() {
