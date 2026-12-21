@@ -97,8 +97,8 @@ The tile **Recorder** exists only with `[recorder] enabled` (tab **Basics**, "Vo
 
 ### 11. Switch off and on
 
-*Do:* unplug the USB cable. First page, the **power symbol**: the page "Switch off" asks "Switch off?", with **Cancel** first and **Yes, switch off**. Choose **Yes, switch off**.
-*Must happen:* the screen shows the start picture with "Switched off" and keeps it; no key answers. (With the cable plugged in the device refuses: "Switch off only without cable".)
+*Do:* unplug the USB cable. First page, the **power symbol**: the page "Switch off" has one row, **Switch off**. Choose it: the page now asks "Switch off?", with **Cancel** first (the focus starts on it) and **Yes, switch off**. Choose **Yes, switch off**.
+*Must happen:* the screen shows the start picture with "Switched off" and keeps it; no key answers. (With the cable plugged in, the row says "unplug USB first" next to **Switch off**, and choosing it does nothing: no question, the device stays on.)
 *Then:* switch it on with the switch on the right of the case. Within about a minute "Connected"; unlock: the status bar no longer says "School time", and **Phone** opens "Whom to call?" again.
 
 ### 12. The emergency radio (only if PR 89 is in the firmware)

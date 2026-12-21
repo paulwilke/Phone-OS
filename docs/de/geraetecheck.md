@@ -97,8 +97,8 @@ Die Kachel **Diktat** gibt es nur mit `[recorder] enabled` (Reiter **Allgemein**
 
 ### 11. Aus- und einschalten
 
-*Tun:* das USB-Kabel abziehen. Erste Seite, das **Ausschalt-Symbol**: Die Seite "Ausschalten" fragt "Ausschalten?", mit **Abbrechen** zuerst und **Ja, ausschalten**. **Ja, ausschalten** wählen.
-*Muss passieren:* Der Bildschirm zeigt das Startbild mit "Ausgeschaltet" und behält es; keine Taste antwortet. (Mit eingestecktem Kabel weigert sich das Gerät: "Ausschalten nur ohne Kabel".)
+*Tun:* das USB-Kabel abziehen. Erste Seite, das **Ausschalt-Symbol**: Die Seite "Ausschalten" hat eine Zeile, **Ausschalten**. Sie wählen: Jetzt fragt die Seite "Ausschalten?", mit **Abbrechen** zuerst (dort steht die Auswahl) und **Ja, ausschalten**. **Ja, ausschalten** wählen.
+*Muss passieren:* Der Bildschirm zeigt das Startbild mit "Ausgeschaltet" und behält es; keine Taste antwortet. (Mit eingestecktem Kabel steht neben **Ausschalten** "erst USB abziehen", und das Wählen bewirkt nichts: keine Frage, das Gerät bleibt an.)
 *Dann:* mit dem Schalter rechts am Gehäuse einschalten. Nach etwa einer Minute "Verbunden"; entsperren: Die Statusleiste sagt nicht mehr "Schulzeit", und **Telefon** öffnet wieder "Wen anrufen?".
 
 ### 12. Der Notfunk (nur wenn PR 89 in der Firmware ist)
