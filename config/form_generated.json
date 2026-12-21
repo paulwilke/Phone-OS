@@ -88,7 +88,7 @@
               "required": false,
               "secret": false,
               "apply": "restart",
-              "default": "1500",
+              "default": "1400",
               "min_val": 100,
               "max_val": 10000,
               "enums": "",
@@ -136,7 +136,7 @@
               "required": false,
               "secret": false,
               "apply": "restart",
-              "default": "en",
+              "default": "",
               "min_val": 0,
               "max_val": 10,
               "enums": "",
@@ -570,6 +570,44 @@
             }
           ],
           "group": "advanced"
+        },
+        {
+          "id": "recorder",
+          "label": "config.recorder.label",
+          "help": "config.recorder.help",
+          "list": false,
+          "field": "",
+          "keys": [
+            {
+              "name": "enabled",
+              "type": "bool",
+              "required": false,
+              "secret": false,
+              "apply": "restart",
+              "default": "false",
+              "min_val": 0,
+              "max_val": 0,
+              "enums": "",
+              "label": "config.recorder.enabled.label",
+              "help": "config.recorder.enabled.help",
+              "field": "recorder.enabled"
+            },
+            {
+              "name": "longest_minutes",
+              "type": "integer",
+              "required": false,
+              "secret": false,
+              "apply": "restart",
+              "default": "120",
+              "min_val": 10,
+              "max_val": 480,
+              "enums": "",
+              "label": "config.recorder.longest_minutes.label",
+              "help": "config.recorder.longest_minutes.help",
+              "field": "recorder.longestMinutes"
+            }
+          ],
+          "group": "basics"
         },
         {
           "id": "quiet_hours",

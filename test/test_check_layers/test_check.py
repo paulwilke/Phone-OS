@@ -56,6 +56,16 @@ CASES = [
      {**GOOD, "device/MeshCoreRadio.h": "#pragma once\n", "device/main.cpp": '#include "MeshCoreRadio.h"\n'}, 0, ""),
     ("src includes MeshCore", {**GOOD, "src/app/A.h": '#include <helpers/BaseChatMesh.h>\n'}, 1, "MeshCore include"),
     ("a test includes MeshCore", {**GOOD, "test/test_x/t.cpp": '#include "MeshCore.h"\n'}, 1, "MeshCore include"),
+    # D-77: an app never reaches the core, not even through a header of the ui.
+    ("an app draws with a list", {**GOOD, "src/ui/ListView.h": '#include "ui/Display.h"\n', "src/ui/Display.h": "",
+                                  "src/apps/A.h": '#include "ui/ListView.h"\n#include "hal/Gpio.h"\n'}, 0, ""),
+    ("an app includes the core", {**GOOD, "src/app/AppCore.h": "", "src/apps/A.h": '#include "app/AppCore.h"\n'}, 1,
+     "an app may include only"),
+    ("an app reaches the core through the ui", {**GOOD, "src/app/AppCore.h": "", "src/ui/AppScreen.h": '#include "app/AppCore.h"\n',
+                                                 "src/apps/A.h": '#include "ui/AppScreen.h"\n'}, 1, "reaches the core through"),
+    ("an app reaches a board header", {**GOOD, "src/apps/A.h": '#include "board/Pins.h"\n'}, 1, "an app may include only"),
+    ("the frame includes the page of an app", {**GOOD, "src/apps/AppView.h": "", "src/ui/H.h": '#include "apps/AppView.h"\n'}, 0, ""),
+    ("the frame includes an app", {**GOOD, "src/apps/R.h": "", "src/ui/H.h": '#include "apps/R.h"\n'}, 1, "ui may include only"),
 ]
 
 

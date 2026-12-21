@@ -43,14 +43,10 @@ void ModemTransport::pwrkeyPulse() {
   expanderLeg(leg::kModemPowerKey, true, "the power key high again");
 }
 
+// Through the speaker's one owner (D-77): a playback of the voice recorder never silences a call.
 void ModemTransport::setAudioToModem(bool on) {
-  if (on) {
-    expanderLeg(leg::kAudioSelect, true, "the sound to the modem");
-    expanderLeg(leg::kAmplifier, true, "the amplifier on");
-  } else {
-    expanderLeg(leg::kAmplifier, false, "the amplifier off");
-    expanderLeg(leg::kAudioSelect, false, "the sound to the codec");
-  }
+  if (!speaker_.modem(on)) log_.log(on ? "Modem: the expander refused to give the speaker to the modem"
+                                       : "Modem: the expander refused to take the speaker from the modem");
 }
 
 void ModemTransport::setDtr(bool high) { gpio_.write(pin::kModemDtr, high); }

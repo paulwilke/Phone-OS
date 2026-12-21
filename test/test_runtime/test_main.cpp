@@ -28,6 +28,7 @@
 #include <fakes/FakeMessageLog.h>
 #include <fakes/FakeModem.h>
 #include <fakes/FakeMotion.h>
+#include <fakes/FakeSound.h>
 #include <fakes/FakePower.h>
 #include <fakes/FakeRadioLink.h>
 #include <fakes/FakeTcpServer.h>
@@ -71,6 +72,7 @@ struct World {
   FakeTcpServer tcp;
   FakeRadioLink radio;
   FakeMotion motion;
+  FakeSound sound;
   PageAssets assets;
   i18n::Translator translator = languages::loaded();
   std::unique_ptr<boot::Runtime> runtime;
@@ -94,7 +96,7 @@ struct World {
     ms = static_cast<uint32_t>(clock.uptimeMillis());
     runtime = std::make_unique<boot::Runtime>(
         boot::Capabilities{clock, power, modem, gnss, haptic, log, store, wifi, tcp, assets, display,
-                           [] { return 12345678u; }, "0.0.0-test", &radio, &motion},
+                           [] { return 12345678u; }, "0.0.0-test", &radio, &motion, "", nullptr, &sound},
         translator, ms);
   }
 
@@ -132,11 +134,12 @@ void test_it_boots_on_the_fakes_and_shows_the_home_screen_in_the_configured_lang
 //
 // The guard against pages that exist in the tree and nowhere in the device: three screen packages were once
 // merged late and nothing registered them, so the home screen's tiles opened nothing. Two rules, tried on the
-// real wiring with every feature on (the radio, the parents' tools, a sensor, Wi-Fi).
+// real wiring with every feature on (the radio, the parents' tools, a sensor, Wi-Fi, the voice recorder).
 
 const char* kEverything =
     "[child]\nname = \"Alex\"\n[interface]\nlanguage = \"en\"\n[sms]\nlanguage = \"en\"\n"
     "[time]\ntimezone = \"Europe/Berlin\"\n[features]\nradio = true\nparent_tools = true\nfree_text = true\n"
+    "[recorder]\nenabled = true\n"
     "[[tiles]]\nlabel = \"Parent One\"\naction = \"call\"\ntarget = \"+491701111111\"\n";
 
 // A second contact who is not on a tile gives the recipient page its "other" row, and free text its "new number".
@@ -220,9 +223,9 @@ void test_the_motion_page_runs_the_sensor_only_while_it_is_open_through_the_runt
   FrameBuffer fb;
   w.boot(fb);
   w.run(2);
-  // The motion tile is the thirteenth: seven of the child's (the light and the power tile among them), then
-  // network, GPS, clock, options, Wi-Fi.
-  for (int i = 0; i < 12; ++i) w.runtime->input(ui::Input::pressed(ui::Key::Down), w.ms);
+  // The motion tile is the fourteenth: eight of the child's (the light, the recorder and the power tile among
+  // them), then network, GPS, clock, options, Wi-Fi.
+  for (int i = 0; i < 13; ++i) w.runtime->input(ui::Input::pressed(ui::Key::Down), w.ms);
   w.runtime->input(ui::Input::pressed(ui::Key::Select), w.ms);
   TEST_ASSERT_EQUAL(ui::screen::kMotion, w.runtime->stack().visibleId());
   TEST_ASSERT_FALSE(w.motion.running());                 // the page says it is starting first
@@ -588,6 +591,52 @@ void test_a_change_of_language_at_run_time_changes_the_next_frame_and_nothing_el
   TEST_ASSERT_TRUE(fb == reference);
 }
 
+void test_a_settings_file_not_read_at_the_start_is_never_overwritten_by_a_change_on_the_phone() {
+  // Issue 113: the card refused settings.toml at the start, the child chose a language, and the parents'
+  // file was replaced by one written from the defaults.
+  World w;
+  w.store.refuseNextSizes(config::ConfigLoader::kReadTries);
+  FrameBuffer fb;
+  w.boot(fb);
+  w.run(1);
+  TEST_ASSERT_TRUE(w.runtime->core().setInterfaceLanguage("de"));
+  w.runtime->step(w.ms + 10);
+  TEST_ASSERT_EQUAL_STRING("de", w.translator.language().c_str());      // the choice applies, for this run
+  std::string onCard;
+  TEST_ASSERT_TRUE(w.store.read("/config/settings.toml", onCard, 4096));
+  TEST_ASSERT_EQUAL_STRING(settings().c_str(), onCard.c_str());           // the parents' file, untouched
+  w.runtime->core().setMessageVibration(false);
+  w.runtime->step(w.ms + 20);
+  int said = 0;
+  for (const std::string& line : w.log.lines()) said += line.find("settings.toml was not read at the start") != std::string::npos;
+  TEST_ASSERT_EQUAL(1, said);                                             // said once, not at every change
+
+  // The same change after a start that read the file is saved.
+  World read;
+  read.boot(fb);
+  read.run(1);
+  TEST_ASSERT_TRUE(read.runtime->core().setInterfaceLanguage("de"));
+  read.runtime->step(read.ms + 10);
+  TEST_ASSERT_TRUE(read.store.read("/config/settings.toml", onCard, 4096));
+  TEST_ASSERT_TRUE(onCard.find("language = \"de\"") != std::string::npos);
+  TEST_ASSERT_TRUE(onCard.find("Alex") != std::string::npos);
+}
+
+void test_a_settings_file_the_parents_page_wrote_is_not_written_over_until_the_restart() {
+  World w;
+  FrameBuffer fb;
+  w.boot(fb);
+  w.run(1);
+  const std::string theirs = "[child]\nname = \"Alex\"\n[interface]\nlanguage = \"fr\"\n";
+  TEST_ASSERT_TRUE(w.store.write("/config/settings.toml", theirs));    // what the page's save does
+  w.runtime->core().settingsReplacedOnCard();
+  TEST_ASSERT_TRUE(w.runtime->core().setInterfaceLanguage("de"));
+  w.runtime->step(w.ms + 10);
+  std::string onCard;
+  TEST_ASSERT_TRUE(w.store.read("/config/settings.toml", onCard, 4096));
+  TEST_ASSERT_EQUAL_STRING(theirs.c_str(), onCard.c_str());
+}
+
 void test_an_unknown_language_changes_nothing() {
   World w;
   FrameBuffer fb;
@@ -614,18 +663,18 @@ void test_the_shipped_languages_draw_the_home_screen_without_cut_off() {
   });
 }
 
-void test_the_three_languages_draw_three_different_pictures() {
-  FrameBuffer pictures[3];
-  const char* codes[3] = {"en", "de", "fr"};
-  for (int i = 0; i < 3; ++i) {
+void test_every_shipped_language_draws_its_own_picture() {
+  constexpr int kLanguages = 5;
+  FrameBuffer pictures[kLanguages];
+  const char* codes[kLanguages] = {"en", "de", "fr", "cs", "sk"};
+  for (int i = 0; i < kLanguages; ++i) {
     World w;
     w.store.put("/config/settings.toml", settings(codes[i]));
     w.boot(pictures[i]);
     w.run(1);
   }
-  TEST_ASSERT_FALSE(pictures[0] == pictures[1]);
-  TEST_ASSERT_FALSE(pictures[0] == pictures[2]);
-  TEST_ASSERT_FALSE(pictures[1] == pictures[2]);
+  for (int i = 0; i < kLanguages; ++i)
+    for (int j = i + 1; j < kLanguages; ++j) TEST_ASSERT_FALSE_MESSAGE(pictures[i] == pictures[j], (std::string(codes[i]) + " and " + codes[j]).c_str());
 }
 
 // ---- the other things the host does ---------------------------------------------------------------------
@@ -785,9 +834,11 @@ int main() {
   RUN_TEST(test_an_sos_runs_through_the_real_wiring_and_reaches_the_parent);
   RUN_TEST(test_numbers_written_with_blanks_reach_the_modem_as_dial_strings);
   RUN_TEST(test_a_change_of_language_at_run_time_changes_the_next_frame_and_nothing_else);
+  RUN_TEST(test_a_settings_file_not_read_at_the_start_is_never_overwritten_by_a_change_on_the_phone);
+  RUN_TEST(test_a_settings_file_the_parents_page_wrote_is_not_written_over_until_the_restart);
   RUN_TEST(test_an_unknown_language_changes_nothing);
   RUN_TEST(test_the_shipped_languages_draw_the_home_screen_without_cut_off);
-  RUN_TEST(test_the_three_languages_draw_three_different_pictures);
+  RUN_TEST(test_every_shipped_language_draws_its_own_picture);
   RUN_TEST(test_the_web_service_is_the_real_one_and_answers_through_the_tcp_fake);
   RUN_TEST(test_the_server_runs_exactly_while_the_one_controller_says_wifi_is_up);
   RUN_TEST(test_the_page_keeps_an_answer_going_through_a_link_glitch);

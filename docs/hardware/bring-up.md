@@ -8,14 +8,14 @@ Before the first start: format the card FAT32 **with an MBR partition table** (m
 
 | # | Step | Expect | Date | Result |
 |---|---|---|---|---|
-| 1 | Flash and start. Read the first console lines | `Board: expander answers, started`; `SD card: ready`; `Keyboard: answers`; `Touch: CST66xx found`; `Display: profile GDEQ031T10 on UC8253, OTP waveform`; `Boot: the runtime runs` | | |
+| 1 | Flash and start. Read the first console lines | `Board: expander answers, started`; `SD card: ready`; `Boot: started after ...` (why it started, D-76); `Keyboard: answers`; `Touch: CST66xx found`; `Display: profile GDEQ031T10 on UC8253, OTP waveform`; `Boot: the runtime runs` | | |
 | 2 | Boots and shows a picture | a complete, upright, readable first picture (a full refresh with several flashes, about 3 s); not inverted (black text on white, not the reverse); no stripes, no cut-off at 120 rows; no console line "the panel stayed busy" | | |
 | 3 | Keyboard: type letters, Shift, Alt then a letter, Enter, Backspace, the `$` key, the mic key | the input is traced; letters are text, Enter select, Backspace back, `$` up, mic down; the symbol of the layer is the one printed on the key; no letter comes twice | | |
 | 4 | The three keys under the screen, left to right | home, inbox, compose (once for each press) | | |
 | 5 | Touch: tap in the four corners and the middle | one touch for each tap; the corners are `0,0`, `239,0`, `0,319`, `239,319` within a few pixels; nothing mirrored | | |
 | 6 | Haptic: trigger each pattern (a text to the device, a call, the self-test page once there is a picture) | click, ring (long), message (two short), sent (three short), failed (short, long) are different in a pocket | | |
 | 7 | Battery: `python3 scripts/deviceconfig.py battery` on battery and on the cable | the gauge's voltage, current and capacity are shown; the verdict line says the percentage agrees with the voltage | | |
-| 8 | After the first start the gauge's design capacity is 1500 mAh | `battery` shows the design capacity 1500; the full-charge capacity is seeded with 1500 by the one write and afterwards is what the gauge learns from its discharges, so it may be lower (decision D-32); the log says the capacity was written once; the second start says "nothing to write" | | |
+| 8 | After the first start the gauge's design capacity is 1400 mAh (or what `capacity_mah` names) | `battery` shows the design capacity 1400; the full-charge capacity is seeded with 1400 by the one write and afterwards is what the gauge learns from its discharges, so it may be lower (decision D-32); the log says the capacity was written once; the second start says "nothing to write" | | |
 | 9 | Charge state on the cable | cable in: the charger line says "power good yes" and the phase (charging or charge done); cable out: "power good no"; a full battery on the cable is "charge done", not "no cable" | | |
 | 10 | Nothing sleeps with a cable | with the cable in, the console stays alive for ten minutes of no input | | |
 | 11 | GNSS fix outdoors | the receiver is on while a position is wanted; a fix within a few minutes; `[gnss]`-lines or the position page show satellites and an HDOP; the clock epoch is set from it | | |

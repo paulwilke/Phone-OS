@@ -108,6 +108,10 @@ bool ConfigWriter::writeSettings(const Profile& p) const {
   out += "[wifi]\n";
   out += "auto_off_minutes = "; appendInt(out, (int64_t)p.wifi.autoOffMinutes); out += "\n\n";
 
+  out += "[recorder]\n";
+  out += "enabled = "; appendBool(out, p.recorder.enabled); out += "\n";
+  out += "longest_minutes = "; appendInt(out, (int64_t)p.recorder.longestMinutes); out += "\n\n";
+
   out += "[radio]\n";
   out += "name = "; appendStr(out, p.radioName); out += "\n";
   out += "peer = "; appendStr(out, p.radioPeer); out += "\n";

@@ -18,6 +18,7 @@
 #include <fakes/FakeGpio.h>
 #include <fakes/FakeI2cBus.h>
 #include <fakes/FakeModem.h>
+#include <fakes/FakeSx1262.h>
 #include <fakes/FakeUartPort.h>
 #include <NmeaSource.h>
 
@@ -34,7 +35,9 @@ struct BoardPowerRig {
   board::Xl9555 expander{bus};
   board::Charger charger{bus};
   board::FuelGauge gauge{bus};
-  board::BoardPower impl{expander, gpio, charger, gauge, modem};
+  FakeSx1262 radioChip{gpio};
+  board::RadioChip radio{radioChip, gpio, delay};
+  board::BoardPower impl{expander, gpio, charger, gauge, modem, radio};
 
   // `start` false leaves the chips attached and scripted but does not run the start-up.
   explicit BoardPowerRig(bool start = true) {
@@ -90,7 +93,11 @@ struct BoardPowerRig {
   // The Power contract's rig.
   Power& power() { return impl; }
   bool breakDomain(PowerDomain d) {
-    if (d != PowerDomain::Positioning && d != PowerDomain::Radio) return false;
+    if (d == PowerDomain::Radio) {
+      radioChip.stuck();  // its rail is not switched: a chip that takes no command cannot change its state
+      return true;
+    }
+    if (d != PowerDomain::Positioning) return false;
     bus.refuseRegisterWrite(board::i2c::kExpander, board::xl9555::kOutput0);
     return true;
   }

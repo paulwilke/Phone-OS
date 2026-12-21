@@ -4,7 +4,7 @@ Code: `sim/` (`Simulator.h`, `main.cpp`, `SimPanel.h`, `Png.h`, `DirectoryStore.
 
 The simulator runs the **same** application core, screen stack, configuration loader and web service as the firmware will, on the fakes of [test-doubles.md](process/test-doubles.md) made interactive: it is a platform below the capability interfaces, not a second implementation of the application. `sim/` may include `src/` and `testing/`; `src/` never includes `sim/` (`scripts/check_layers.py` checks it, and that no file includes MeshCore).
 
-It serves four purposes: looking at the device in three languages before there is any hardware, generating pictures and the demo instead of making them by hand ([demo.md](process/demo.md)), trying a translation on a simulated screen ([translating.md](translating.md)), and a second level of tests in which scripted scenarios run through the real wiring.
+It serves four purposes: looking at the device in five languages before there is any hardware, generating pictures and the demo instead of making them by hand ([demo.md](process/demo.md)), trying a translation on a simulated screen ([translating.md](translating.md)), and a second level of tests in which scripted scenarios run through the real wiring.
 
 ## Build and run
 

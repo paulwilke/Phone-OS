@@ -7,6 +7,14 @@
 The firmware carries lang/*.toml, lang/web/*.toml and VERSION as data. They cannot go through PlatformIO's
 embed_txtfiles, which names its objects after the file name alone and so cannot tell lang/en.toml from
 lang/web/en.toml. The simulator reads the same files from disk; there is one source of each.
+
+`kLanguages` lists every language of lang/, so that a new catalog is loaded on the device without a change in
+device/ShippedCatalogs.h (Czech and Slovak were missing there, issue 99). Each language but English is behind a
+switch, `PHONE_OS_LANG_<CODE>` (1 when not defined), so that a build can leave languages out (D-73):
+
+    PLATFORMIO_BUILD_FLAGS="-D PHONE_OS_LANG_CS=0 -D PHONE_OS_LANG_SK=0" pio run -e device
+
+English cannot be left out: it is the reference and the fallback of every message.
 """
 import os
 import sys
@@ -16,14 +24,24 @@ OUT = os.path.join(ROOT, "device", "ShippedAssets.h")
 DELIM = "phone_os_toml"
 
 
-def sources():
-    out = []
-    for sub, prefix in (("lang", "kLang"), ("lang/web", "kWeb")):
-        directory = os.path.join(ROOT, sub)
-        for name in sorted(os.listdir(directory)):
-            if name.endswith(".toml"):
-                out.append((prefix + name[:-5].capitalize().replace("-", "_"), os.path.join(directory, name)))
-    return out
+REFERENCE = "en"
+
+
+def languages():
+    """(code, symbol suffix) of every device catalog, English first."""
+    codes = sorted(name[:-5] for name in os.listdir(os.path.join(ROOT, "lang")) if name.endswith(".toml"))
+    codes.sort(key=lambda code: code != REFERENCE)
+    return [(code, code.capitalize().replace("-", "_")) for code in codes]
+
+
+def switch(code):
+    return "PHONE_OS_LANG_" + code.upper().replace("-", "_")
+
+
+def literal(symbol, path):
+    text = open(path, encoding="utf-8").read()
+    assert f"){DELIM}\"" not in text, path
+    return f"constexpr std::string_view {symbol}(R\"{DELIM}({text}){DELIM}\");"
 
 
 def render():
@@ -34,14 +52,44 @@ def render():
         "",
         "#include <string_view>",
         "",
-        "namespace shipped {",
-        "",
+        "// Which languages the firmware carries (D-73): every one by default; -D PHONE_OS_LANG_<CODE>=0 leaves one out.",
+        f"#if defined({switch(REFERENCE)}) && !{switch(REFERENCE)}",
+        "#error English is the reference and the fallback of every message and cannot be left out",
+        "#endif",
     ]
-    for symbol, path in sources():
-        text = open(path, encoding="utf-8").read()
-        assert f"){DELIM}\"" not in text, path
-        lines.append(f"constexpr std::string_view {symbol}(R\"{DELIM}({text}){DELIM}\");")
+    for code, _ in languages():
+        if code == REFERENCE:
+            continue
+        lines += [f"#ifndef {switch(code)}", f"#define {switch(code)} 1", "#endif"]
+    lines += ["", "namespace shipped {", ""]
+    for code, suffix in languages():
+        web = os.path.join(ROOT, "lang", "web", code + ".toml")
+        guarded = code != REFERENCE
+        if guarded:
+            lines.append(f"#if {switch(code)}")
+        lines.append(literal("kLang" + suffix, os.path.join(ROOT, "lang", code + ".toml")))
         lines.append("")
+        lines.append(literal("kWeb" + suffix, web) if os.path.exists(web) else f"constexpr std::string_view kWeb{suffix};")
+        if guarded:
+            lines.append("#endif")
+        lines.append("")
+    lines += [
+        "// One shipped language: its code, the device's catalog and the page's (empty when the page has none).",
+        "struct Language {",
+        "  std::string_view code;",
+        "  std::string_view device;",
+        "  std::string_view web;",
+        "};",
+        "",
+        "constexpr Language kLanguages[] = {",
+    ]
+    for code, suffix in languages():
+        entry = f'    {{"{code}", kLang{suffix}, kWeb{suffix}}},'
+        if code == REFERENCE:
+            lines.append(entry)
+        else:
+            lines += [f"#if {switch(code)}", entry, "#endif"]
+    lines += ["};", ""]
     version = open(os.path.join(ROOT, "VERSION"), encoding="utf-8").read().strip()
     lines.append(f"constexpr std::string_view kVersion(\"{version}\");")
     lines.append("")

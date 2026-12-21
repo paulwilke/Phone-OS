@@ -106,6 +106,33 @@ public:
     return true;
   }
 
+  bool append(const std::string& path, std::string_view data) override {
+    if (!safepath::valid(path.c_str()) || path.back() == '/') return false;
+    std::filesystem::path target;
+    if (!resolve(path, target, /*createParent=*/true)) return false;
+    std::error_code ec;
+    if (std::filesystem::is_directory(target, ec)) return false;
+    std::ofstream out(target, std::ios::binary | std::ios::app);
+    out.write(data.data(), static_cast<std::streamsize>(data.size()));
+    return static_cast<bool>(out);
+  }
+  bool writeAt(const std::string& path, uint64_t offset, std::string_view data) override {
+    if (!safepath::valid(path.c_str())) return false;
+    std::filesystem::path target;
+    if (!resolve(path, target, /*createParent=*/false)) return false;
+    std::error_code ec;
+    const auto size = std::filesystem::file_size(target, ec);
+    if (ec || offset + data.size() > size) return false;
+    std::fstream io(target, std::ios::binary | std::ios::in | std::ios::out);
+    io.seekp(static_cast<std::streamoff>(offset));
+    io.write(data.data(), static_cast<std::streamsize>(data.size()));
+    return static_cast<bool>(io);
+  }
+  int64_t freeBytes() override {
+    std::error_code ec;
+    const auto space = std::filesystem::space(root_, ec);
+    return ec ? -1 : static_cast<int64_t>(space.available);
+  }
   bool remove(const std::string& path) override {
     std::filesystem::path file;
     if (!existingFile(path, file)) return false;

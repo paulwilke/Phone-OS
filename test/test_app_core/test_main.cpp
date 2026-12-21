@@ -37,7 +37,7 @@ struct Hardware {
   i18n::Translator translator;
 
   Hardware() {
-    for (const char* file : {"en.toml", "de.toml", "fr.toml"}) {
+    for (const char* file : {"en.toml", "de.toml", "fr.toml", "cs.toml", "sk.toml"}) {
       std::ifstream in(std::string("lang/") + file);
       std::stringstream ss;
       ss << in.rdbuf();

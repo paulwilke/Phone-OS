@@ -12,6 +12,7 @@ namespace config {
 struct Diagnostic {
   enum class Code {
     MissingFile,     // file not found; args: file
+    UnreadableFile,  // on the card, or the card cannot tell, but not read in three tries; args: file
     OversizedFile,   // file larger than kMaxFileBytes; args: file
     SyntaxError,     // TOML parse error; args: file, line-number, error-code-name
     UnknownKey,      // key not in the schema; args: file, key-path

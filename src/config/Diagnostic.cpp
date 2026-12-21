@@ -5,6 +5,7 @@ namespace config {
 const char* diagnosticName(Diagnostic::Code code) {
   switch (code) {
     case Diagnostic::Code::MissingFile:      return "missing-file";
+    case Diagnostic::Code::UnreadableFile:   return "unreadable-file";
     case Diagnostic::Code::OversizedFile:    return "oversized-file";
     case Diagnostic::Code::SyntaxError:      return "syntax-error";
     case Diagnostic::Code::UnknownKey:       return "unknown-key";

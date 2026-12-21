@@ -78,6 +78,11 @@ Tests in `test/test_positioning/`.
 | POS-16 | A start-up fix runs out its time even if the receiver cannot be switched on | `test_a_start_up_fix_runs_out_its_time_even_if_the_receiver_cannot_be_switched_on` | — | done |
 | POS-17 | Other reasons never end or log a start-up fix that was not requested | `test_the_end_of_a_startup_fix_is_not_claimed_by_other_reasons` | — | done |
 | POS-18 | The start-up fix is logged when it starts and when it ends | `test_the_startup_fix_is_logged` | — | done |
+| POS-19 | A switch-on that keeps failing is logged at its first failure and once more, with the number of tries, when it works | `test_a_switch_that_keeps_failing_is_logged_once_and_once_more_when_it_works` | — | done |
+| POS-20 | A switch-off that keeps failing is logged once, and once more when it works | `test_a_switch_off_that_keeps_failing_is_logged_once` | — | done |
+| POS-21 | A start-up fix whose receiver cannot be switched on writes four lines in its three minutes at the loop's pace of 50 passes a second | `test_a_failing_start_up_fix_writes_four_lines_in_three_minutes` | — | done |
+| POS-22 | A run of failures that ended because no reason holds the receiver is closed with its count, and the next failure is logged again | `test_a_new_run_of_failures_is_logged_again` | — | done |
+| POS-23 | A run of failures that changes direction is closed before the next is logged | `test_a_run_that_changes_direction_is_closed_before_the_next_begins` | — | done |
 
 ## SchoolTime
 
@@ -534,6 +539,43 @@ Tests in `test/test_app_core/`.
 | APP-24 | A language in the profile is applied at start | `test_a_language_in_the_profile_is_applied_at_start` | — | done |
 | APP-25 | The state has the Unix time (0 while unknown) and the uptime, to measure ages and idle times against | `test_the_state_has_the_time_to_measure_ages_against_and_what_the_radio_says` | — | done |
 | APP-26 | The state tells whether calls are possible: ready, SMS only, or IMS missing | `test_the_state_tells_whether_calls_are_possible` | — | done |
+
+## The voice recorder (an app, D-77)
+
+Not part of the core: an app built into the firmware behind `apps::Services` ([apps/recorder.md](apps/recorder.md)). Its rules are listed here because they are the phone's rules applied to it. Tests in `test/test_recorder/`.
+
+| Id | Behaviour | Test | Previous | Status |
+|---|---|---|---|---|
+| REC-01 | A minute's recording ends after a minute and is a complete WAV file | `test_a_recording_takes_a_minute_and_is_a_complete_wav_file` | — | done |
+| REC-02 | The card is written in pieces, not at every pass of the loop | `test_the_card_is_written_in_pieces_not_at_every_pass` | — | done |
+| REC-03 | Each press adds a minute | `test_each_press_adds_a_minute` | — | done |
+| REC-04 | A nonstop recording runs past the minute until it is stopped | `test_a_recording_until_stopped_runs_past_the_minute_until_stopped` | — | done |
+| REC-05 | A long recording goes to files of ten minutes without a gap | `test_a_long_recording_goes_to_files_of_ten_minutes_without_a_gap` | — | done |
+| REC-06 | A nonstop recording ends at the parents' longest | `test_a_recording_until_stopped_ends_at_the_parents_longest` | — | done |
+| REC-07 | A call ends a recording and keeps what was recorded | `test_a_call_ends_a_recording_and_keeps_what_was_recorded` | — | done |
+| REC-08 | Nothing starts during a call or school time | `test_nothing_starts_during_a_call_or_school_time` | — | done |
+| REC-09 | School time ends a recording | `test_school_time_ends_a_recording` | — | done |
+| REC-10 | A weak battery refuses a start and ends a recording, unless the cable is in | `test_a_weak_battery_refuses_a_start_and_ends_a_recording_unless_a_cable_is_in` | — | done |
+| REC-11 | A battery between the two lines lets a recording run on | `test_a_battery_between_the_two_lines_lets_a_recording_run_on` | — | done |
+| REC-12 | A hundred recordings are the most, and nothing is deleted by itself | `test_a_hundred_recordings_are_the_most_and_nothing_is_deleted_by_itself` | — | done |
+| REC-13 | A full card refuses a start and ends a recording before the reserve | `test_a_full_card_refuses_a_start_and_ends_a_recording_before_the_reserve` | — | done |
+| REC-14 | A card that refuses a write twice, a second apart, ends the recording | `test_a_card_that_refuses_a_write_twice_ends_the_recording` | — | done |
+| REC-15 | A codec that does not start leaves no file | `test_a_codec_that_does_not_start_leaves_no_file` | — | done |
+| REC-16 | A sound that drops out ends the recording and keeps it | `test_a_sound_that_drops_out_ends_the_recording_and_keeps_it` | — | done |
+| REC-17 | Lost samples are counted in the log, not hidden | `test_lost_samples_are_counted_in_the_log_not_hidden` | — | done |
+| REC-18 | The names say when; without a clock they are numbered | `test_the_names_say_when_and_without_a_clock_they_are_numbered` | — | done |
+| REC-19 | The list has the newest first, with its length | `test_the_list_has_the_newest_first_with_its_length` | — | done |
+| REC-20 | A recording cut short by a restart is put right at the next start | `test_a_recording_cut_short_by_a_restart_is_put_right_at_the_next_start` | — | done |
+| REC-21 | A playback gives the samples in order and ends by itself | `test_a_playback_gives_the_samples_in_order_and_ends_by_itself` | — | done |
+| REC-22 | A call ends a playback, and none starts during one | `test_a_call_ends_a_playback_and_none_starts_during_one` | — | done |
+| REC-23 | A file that is not a recording is not played | `test_a_file_that_is_not_a_recording_is_not_played` | — | done |
+| REC-24 | A recording is deleted, but not the one that runs | `test_a_recording_is_deleted_but_not_the_one_that_runs` | — | done |
+| REC-25 | The folder takes names, never paths | `test_the_folder_takes_names_never_paths` | — | done |
+| REC-26 | A write the card refuses once is tried again a second later, and no sample is lost | `test_a_write_the_card_refuses_once_is_tried_again_and_nothing_is_lost` | — | done |
+| REC-27 | A delete the card refuses keeps the recording, and the outcome says so (issue 109) | `test_a_delete_the_card_refuses_keeps_the_recording_and_says_so` | — | done |
+| REC-28 | A playback starts loud, and its volume goes from 0 to 7 like a call's, at once and kept for the next | `test_a_playback_starts_loud_and_its_volume_goes_from_0_to_7_like_a_call` | — | done |
+| REC-29 | A read the card refuses during a playback is tried again, and no sample is skipped | `test_a_read_the_card_refuses_during_a_playback_is_tried_again_and_nothing_is_skipped` | — | done |
+| REC-30 | A card that stays silent ends a playback after about two seconds | `test_a_card_that_stays_silent_ends_the_playback_after_two_seconds` | — | done |
 
 ## Not ported
 

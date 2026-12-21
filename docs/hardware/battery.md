@@ -15,7 +15,7 @@ The fuel gauge (a BQ27220) counts charge, but it only counts well once it has le
 
 ## The marks of the cell
 
-`kBatteryEmptyMv` 3300 and `kBatteryFullMv` 4200 (`src/hal/Power.h`) are the ends of the battery bar and what the status page shows next to the voltage. 3300 is where the firmware switches the device off (below); 4200 is the charger's target (4208 mV). The cell is a 3.7 V lithium-polymer cell of 1500 mAh according to the maker's page; its data sheet is not in this repository, and the maker's page names no protection circuit or cut-off voltage. Before 4.2.0 the empty mark was 3430, where **this** cell was flat under 140 mA on 2026-10-09; the device kept running below it.
+`kBatteryEmptyMv` 3300 and `kBatteryFullMv` 4200 (`src/hal/Power.h`) are the ends of the battery bar and what the status page shows next to the voltage. 3300 is where the firmware switches the device off (below); 4200 is the charger's target (4208 mV). The cell is a 3.7 V lithium-polymer cell of 1400 mAh (D-72: the maker's page says 1500, a cell taken out of a T-Deck MAX said 1400, and the gauge learned 1325 to 1397 mAh here); its data sheet is not in this repository, and the maker's page names no protection circuit or cut-off voltage. Before 4.2.0 the empty mark was 3430, where **this** cell was flat under 140 mA on 2026-10-09; the device kept running below it.
 
 The voltage table (`percentFromVoltage`) was measured down to 3430 mV; from there to 3300 mV it is a straight line from 3 % to 0 %, which is an extension and not a measurement.
 
@@ -25,6 +25,13 @@ The voltage table (`percentFromVoltage`) was measured down to 3430 mV; from ther
 - **Not known:** whether the cell has a protection circuit, and at what voltage it cuts off. The charger (SY6970) and the gauge (BQ27220) are not a protection of the cell, and the maker's page says nothing about one. Nobody should rely on the hardware protecting the cell.
 - **What the firmware does since 4.2.0:** `LowVoltageGuard` (`src/board/LowVoltageGuard.h`, tests in `test/test_low_voltage_guard/`). When the voltage on the battery stays below 3300 mV for 60 seconds, the main loop logs "Battery: <mV> mV for a minute, switching off to protect the cell" and asks for the same switch-off as the menu entry, so the modem says goodbye first and the picture says "Battery empty". The loop reads the voltage every five seconds. A reading at or above the limit, a cable, or an unknown reading starts the minute again, so a dip while the modem sends does not switch the device off. On a cable the switch-off is refused as always.
 - **The number is the agent's.** 3300 mV is above the 3.0 V below which lithium-polymer cells are generally harmed and 130 mV under the voltage where this cell was flat. If a dip switches the device off too early on the device, a new entry in [decisions.md](../decisions.md) changes it.
+
+## The reserve (decision D-71)
+
+- **Measured:** on 2026-12-12 the device switched itself off at 3295 mV after a day in standby. Switched on again five days later for one SMS, it registered, sent the SMS and was switched off by the guard one minute after the start ("3279 mV for a minute"): the start sagged the voltage of the empty cell under 3300 mV.
+- **What the firmware does since 4.2.12:** a second line, `kBatteryReserveMv` 3450 mV (`src/hal/Power.h`). While nobody uses the device (`PowerDecision::standby`, [power-policy.md](../core/power-policy.md)), a minute below it switches the device off with the picture "Battery low: a reserve is kept for one call or SMS" and the log line "Battery: <mV> mV for a minute in standby, switching off and keeping the reserve". While somebody uses it (a key in the last minute, unlocked, a call, a message or a position search going on, the parents' page open), only the empty line applies. Left alone after the start, it goes off at the reserve line again a minute later.
+- **What the reserve is:** in the discharge of 2026-12-11 to 12 (standby, about 60 mA) the gauge said 5 % at 3451 mV, 0 % at 3425 mV, and the cell gave about 110 mAh from 3451 mV to the switch-off. A start takes a few of them; a short call at about 250 mA takes 4 mAh a minute.
+- **The number is the agent's** (D-71). If the start after a reserve switch-off is still cut short, or the device goes off much too early in standby, a new entry changes it.
 
 ## On the device
 

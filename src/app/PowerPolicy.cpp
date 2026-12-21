@@ -4,9 +4,9 @@ PowerDecision PowerPolicy::decide(const PowerInputs& in) {
   PowerDecision out;
 
   // Rule 5 first, because it does not depend on quiet or calls, and because the
-  // function returns early below. Placed lower, the radio would lose power in the
+  // function returns early below. Placed lower, the radio would be put to sleep in the
   // middle of a call (a test pins this).
-  out.radioShouldBePowered = in.radioRunning;
+  out.radioShouldBeAwake = in.radioRunning;
 
   // Rule 6.
   if (in.externalPower) return out;
@@ -17,6 +17,7 @@ PowerDecision PowerPolicy::decide(const PowerInputs& in) {
   // A last input in the future (the clock jumped) counts as no quiet at all: when in doubt, stay awake.
   const uint32_t idle = in.nowSeconds > in.lastInputSeconds ? in.nowSeconds - in.lastInputSeconds : 0;
   const bool quiet = idle >= kIdleSeconds;
+  out.standby = quiet && !in.displayOn && !in.wifiActive;
 
   // Rules 2, 3, 7 and 9. A modem that is switched off is not put to sleep.
   const bool imsWaitOver = in.voiceSettled || in.registeredSeconds >= kImsWaitSeconds;

@@ -11,8 +11,9 @@ namespace ui {
 namespace {
 
 // The ready-made messages, in the order they are offered. The keys start with `sms.` so that the
-// catalog check holds them to the characters an SMS can carry.
-const char* const kCannedKeys[] = {"sms.canned.on-my-way", "sms.canned.arrived", "sms.canned.call-me",
+// catalog check holds them to the characters an SMS can carry. "Pick me up" is first: it is the one a child
+// needs when there is no time or no battery left to type (D-74).
+const char* const kCannedKeys[] = {"sms.canned.pick-me-up", "sms.canned.on-my-way", "sms.canned.arrived", "sms.canned.call-me",
                                    "sms.canned.late", "sms.canned.ok", "sms.canned.thanks"};
 
 void appendUtf8(std::string& out, uint32_t c) {
@@ -104,7 +105,7 @@ void ComposeScreen::fillCanned() {
   for (const char* key : kCannedKeys) {
     items.push_back({t().get(key), false});
     // The words that go out are the parents' language, not the screen's.
-    cannedBodies_.push_back(context().translator.getIn(context().app.profile().smsLanguage, key));
+    cannedBodies_.push_back(context().translator.getIn(context().app.profile().smsLanguageInEffect(), key));
   }
   list_.setItems(std::move(items));
 }
