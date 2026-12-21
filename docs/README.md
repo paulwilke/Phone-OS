@@ -10,8 +10,9 @@ The documents describe what exists in this repository; each one is written from 
 |---|---|
 | [decisions.md](decisions.md) | the running log of decisions: what was chosen or refused, by whom, why, and how it is checked; the "Verified" line of each says what was seen on the device and when |
 | [open-points.md](open-points.md) | the one list of open work, with the owner of every item |
+| [security.md](security.md) | what the device does against strangers and, plainly, what it does not protect against: forged sender numbers, the position query, the card in plain text, the USB console, the web page, the chip and modem, the network |
 | [CHANGELOG.md](../CHANGELOG.md) | what changed in each version for the people who use the device |
-| [release-4.2.md](release-4.2.md) | the current release notes: what 4.2 changed for the parents and the child, what was checked, what the owner tries on the device |
+| [release-4.3.md](release-4.3.md) | the current release notes: what 4.3 changed for the parents and the child (the voice recorder), what was checked, what the owner tries on the device |
 
 ## Manuals
 
@@ -29,6 +30,7 @@ For the parents and the owner of the device. The three guides have the same head
 
 | Document | What it is for |
 |---|---|
+| [release-4.2.md](release-4.2.md) | what release 4.2 changed for the parents and the child, what was checked, what the owner tries on the device |
 | [release-4.1.md](release-4.1.md) | what release 4.1 changed for the parents and the child, what was checked, what the owner tries on the device |
 | [release-4.0.md](release-4.0.md) | what release 4.0 is and is not, what was checked and where, the owner's checklist state, the decisions that belong to the owner |
 
@@ -96,6 +98,12 @@ A document marked "top" lives at the top of `docs/`, not in the folder, because 
 | [core/log-level.md](core/log-level.md) | which log lines are written on which level, and which are never dropped |
 | [core/i18n.md](core/i18n.md) | translation library, catalog format, plural rules, user catalogs |
 
+## Apps built into the firmware (`apps/`)
+
+| Document | What it is for |
+|---|---|
+| [apps/recorder.md](apps/recorder.md) | how an app is built in (its narrow interface, the build switch, the crash lock) and the voice recorder: its rules, its files, the sound on the device, fetching the recordings |
+
 ## The interface: the framework, the text and the refresh, and one document per screen (`ui/`)
 
 | Document | What it is for |
@@ -119,6 +127,7 @@ A document marked "top" lives at the top of `docs/`, not in the folder, because 
 | [ui/screen-number.md](ui/screen-number.md) | the typed number for a message: limits, canonical form, the profile switch |
 | [ui/screen-phone.md](ui/screen-phone.md) | the phone page: who is on it, what choosing does, the core's refusals |
 | [ui/screen-power.md](ui/screen-power.md) | the power page: switching off after a question |
+| [ui/screen-recorder.md](ui/screen-recorder.md) | the voice recorder's page: a minute or nonstop, Stop and a minute more, playing, deleting after a question |
 | [ui/screen-radio.md](ui/screen-radio.md) | the radio page: head line, controls per state, contacts with way and age, writing to one |
 | [ui/screen-recipient.md](ui/screen-recipient.md) | whom to write to, and when a new number is possible |
 | [ui/screen-selftest.md](ui/screen-selftest.md) | the self-test page: eight checks, the key test without a soft key, the receiver given back |
@@ -136,6 +145,13 @@ A document marked "top" lives at the top of `docs/`, not in the folder, because 
 | [web/web-interface.md](web/web-interface.md) | the parents' page and its API: the HTTP layer, the routes, the security model, the page, the service |
 | [configuration-reference.md](configuration-reference.md) | every configuration key, generated from the schema: type, default, limits, meaning (top) |
 | [web/wifi-controller.md](web/wifi-controller.md) | Wi-Fi settings and modes, the access point password, the idle switch-off |
+
+## Testing the screens automatically: the concept and the framework it needs (`testing/`)
+
+| Document | What it is for |
+|---|---|
+| [testing/ui-testing.md](testing/ui-testing.md) | the concept of automated UI tests: what a scenario, an expectation and a golden frame are, what `sim/scripts` can do and what is missing, how a test fails, how it runs in CI, the three languages, what stays out, the owner's decisions |
+| [testing/ui-testing-framework-requirements.md](testing/ui-testing-framework-requirements.md) | the numbered requirements for the UI testing framework built in its own repository: scenario format, the interface to the simulator, outputs, golden frames, the configuration file `ui-tests/ui-tests.toml`, performance, portability, licensing, non-goals |
 
 ## Working without the device: the simulator, the test doubles, the demo, translating (`process/`)
 

@@ -2,12 +2,14 @@
 
 #include <cstdio>
 #include <cstring>
+#include <set>
 
 #include "../app/SafePath.h"
 #include "../app/Toml.h"
 #include "../app/WifiController.h"
 #include "../config/ConfigLoader.h"
 #include "../config/Diagnostic.h"
+#include "../config/schema_generated.h"
 #include "Json.h"
 #include "Zip.h"
 
@@ -286,15 +288,20 @@ void WebApi::handle(const http::Request& req, http::Response& res, uint32_t now)
     if (strcmp(p, "/backup")   == 0) return backup(res);
     if (strcmp(p, "/languages") == 0) return languages(res);
     if (strncmp(p, "/lang/", 6) == 0) {
-      // "/lang/<code>", "/lang/<code>/labels" and "/lang/<code>/help": three answers (see langCatalog).
+      // "/lang/<code>", "/lang/<code>/labels" and "/lang/<code>/help?tab=<id>": the words, the labels, and the
+      // help texts of one tab (see langCatalog).
       const std::string rest(p + 6);
       for (const auto& part : {std::make_pair(std::string("/labels"), CatalogPart::Labels),
                                std::make_pair(std::string("/help"), CatalogPart::Help)}) {
         const std::string& suffix = part.first;
-        if (rest.size() > suffix.size() && rest.compare(rest.size() - suffix.size(), suffix.size(), suffix) == 0)
-          return langCatalog(rest.substr(0, rest.size() - suffix.size()).c_str(), res, part.second);
+        if (rest.size() > suffix.size() && rest.compare(rest.size() - suffix.size(), suffix.size(), suffix) == 0) {
+          char tab[kTabIdMax] = "";
+          if (part.second == CatalogPart::Help && !queryValue(req.query, "tab", tab, sizeof(tab)))
+            return jsonError(res, 400, "tab= missing or too long");
+          return langCatalog(rest.substr(0, rest.size() - suffix.size()).c_str(), res, part.second, tab);
+        }
       }
-      return langCatalog(rest.c_str(), res, CatalogPart::Words);
+      return langCatalog(rest.c_str(), res, CatalogPart::Words, "");
     }
   } else if (isMethod(req, "PUT") || isMethod(req, "POST")) {
     if (strcmp(p, "/settings") == 0) return putConfigJson(kSettingsPath, req, res);
@@ -391,8 +398,12 @@ void WebApi::state(http::Response& res, uint32_t now) {
 
 void WebApi::getConfigJson(const char* path, http::Response& res) {
   std::string text;
-  const bool found = store_.read(path, text, kMaxConfigFile + 1);
-  if (!found || text.empty()) {
+  // The page saves a tab into what this answers: "{}" for a file the card only refused would have the save
+  // replace the whole file with that one tab (issue 113). So only a file the card does not list is "{}".
+  const config::ConfigLoader::FileRead got = config::ConfigLoader::readFile(store_, path, text, kMaxConfigFile + 1);
+  if (got == config::ConfigLoader::FileRead::Unreadable) return jsonError(res, 503, "The card did not give the file; try again");
+  if (got == config::ConfigLoader::FileRead::Oversized) return jsonError(res, 413, "File too large; use the raw editor");
+  if (got == config::ConfigLoader::FileRead::Missing || text.empty()) {
     jsonResp(res, 200, "{}");
     return;
   }
@@ -432,7 +443,8 @@ bool WebApi::checkConfigText(const char* path, const char* text, size_t len,
   const auto result = loader.load();
 
   for (const auto& d : result.diagnostics) {
-    if (d.code == config::Diagnostic::Code::MissingFile) continue;
+    // The other two files are not in the one-file store, which cannot list: they are missing or unreadable to it.
+    if (d.code == config::Diagnostic::Code::MissingFile || d.code == config::Diagnostic::Code::UnreadableFile) continue;
 
     const std::string msg = [&]() -> std::string {
       if (d.code == config::Diagnostic::Code::SyntaxError && d.args.size() >= 3) {
@@ -472,6 +484,7 @@ bool WebApi::commit(const char* path, const char* data, size_t len,
   char line[128];
   snprintf(line, sizeof(line), "WEB: %s written (%u bytes)", path, (unsigned)len);
   app_.log(line);
+  if (safepath::sameFile(path, kSettingsPath)) app_.settingsReplacedOnCard();
   ok(res, warnings.c_str());
   return true;
 }
@@ -696,7 +709,7 @@ void WebApi::languages(http::Response& res) {
   jsonResp(res, 200, resp_);
 }
 
-void WebApi::langCatalog(const char* code, http::Response& res, CatalogPart part) {
+void WebApi::langCatalog(const char* code, http::Response& res, CatalogPart part, const char* tab) {
   if (*code == '\0') return jsonError(res, 400, "Language code missing");
 
   // The page can be had in every language the device has, and in one only the page has (a user
@@ -707,12 +720,24 @@ void WebApi::langCatalog(const char* code, http::Response& res, CatalogPart part
   for (const auto& web : translator_.webLanguages()) found = found || web == code;
   if (!found) return jsonError(res, 404, "Language not found");
 
-  // The page's words come in three answers because one buffer (kResponseMax, 12288 bytes) is too tight
-  // for all of them: the shipped French set is about 11.9 KB (words 2.4, labels 3.7, help 5.8 in 4.1), a user
-  // catalog with longer sentences would not fit, and the whole language would then be a 500. Two answers were
-  // enough until 4.1 brought the settings tabs, the weekday boxes and the tiles of [home] (each answer must keep
-  // half of the buffer free: test_sim_web). Words and labels are what the page needs to be usable; the help
-  // texts under the fields come last.
+  // The page's words come in pieces because one buffer (kResponseMax, 12288 bytes) is too tight for all of
+  // them: the shipped French set is about 12 KB (words 2.4, labels 3.7, help 6.1), a user catalog with longer
+  // sentences would not fit, and the whole language would then be a 500. The words and the labels are what the
+  // page needs to be usable. The help texts come per tab (D-56): the page asks for the ones of a tab when the
+  // parent first opens it, so the largest answer is the help of one tab, 1 to 2.5 KB, and not all of them
+  // (test_sim_web: the words and the labels stay under half of the buffer, the help of a tab under a quarter).
+  std::set<std::string> helpKeys;  // the help keys of the tab, when the part is Help
+  if (part == CatalogPart::Help) {
+    bool known = false;
+    for (const config::KeyDef& kd : config::kKeys) {
+      if (strcmp(kd.tab, tab) != 0) continue;
+      known = true;
+      if (*kd.help) helpKeys.insert(kd.help);
+      for (const config::SectionDef& sd : config::kSections)
+        if (strcmp(sd.file, kd.file) == 0 && strcmp(sd.name, kd.section) == 0 && *sd.help) helpKeys.insert(sd.help);
+    }
+    if (!known) return jsonError(res, 404, "Tab not found");
+  }
   const std::string codeStr(code);
   const auto webKeys = translator_.webTextsByPrefix(codeStr, "web.");
   const auto cfgKeys = translator_.webTextsByPrefix(codeStr, "config.");
@@ -735,6 +760,7 @@ void WebApi::langCatalog(const char* code, http::Response& res, CatalogPart part
   if (part != CatalogPart::Words) {
     for (const auto& kv : cfgKeys) {
       if (kv.first.size() < want.size() || kv.first.compare(kv.first.size() - want.size(), want.size(), want) != 0) continue;
+      if (part == CatalogPart::Help && helpKeys.count(kv.first) == 0) continue;
       emit(kv.first, kv.second);
     }
   }

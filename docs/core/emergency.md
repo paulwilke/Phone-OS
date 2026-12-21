@@ -34,7 +34,7 @@ If the text cannot even be queued (the queue is full), the ping fails at once: o
 
 ## Wording
 
-The component holds no sentence. The SMS is worded from the catalogs (`sms.sos.*`) in the **profile's SMS language** — the person who reads it is the parent, not the child, so the language of the screen does not matter. A language the catalogs do not have gives English. The child's name, the map template and the wording are read at every start, so a change in the profile applies to the next press.
+The component holds no sentence. The SMS is worded from the catalogs (`sms.sos.*`) in the **profile's SMS language** (while that is not set, the interface language) — the person who reads it is the parent, not the child, so the language of the screen does not matter. A language the catalogs do not have gives English. The child's name, the map template and the wording are read at every start, so a change in the profile applies to the next press.
 
 Without a name the anonymous wording is used ("SOS, I need help").
 

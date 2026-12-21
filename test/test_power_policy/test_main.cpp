@@ -4,6 +4,8 @@
 
 #include <unity.h>
 
+#include <string>
+
 #include <app/PowerPolicy.h>
 
 void setUp() {}
@@ -127,35 +129,35 @@ void test_a_switched_off_modem_lets_the_cpu_sleep() {
   TEST_ASSERT_TRUE(d.cpuMaySleep);
 }
 
-// Rule 5. Cause: the boot state of the port expander powers the radio chip, and with no
-// radio software running nobody read it: it received around the clock on every device
-// whose configuration has no radio.
-void test_the_radio_has_no_power_unless_it_is_in_use() {
+// Rule 5. The radio chip is awake only while the radio software uses it, and asleep otherwise
+// (D-79: its supply stays on, because without it the chip disturbed the SD card on the shared
+// bus; asleep it draws about 160 nA).
+void test_the_radio_sleeps_unless_it_is_in_use() {
   PowerInputs in = idleDevice();
   in.radioRunning = false;
-  TEST_ASSERT_FALSE(PowerPolicy::decide(in).radioShouldBePowered);
+  TEST_ASSERT_FALSE(PowerPolicy::decide(in).radioShouldBeAwake);
   in.radioRunning = true;
-  TEST_ASSERT_TRUE(PowerPolicy::decide(in).radioShouldBePowered);
+  TEST_ASSERT_TRUE(PowerPolicy::decide(in).radioShouldBeAwake);
 }
 
 // ... whether or not the device is quiet. decide() returns early during a call; had
-// the radio rule come after that return, the radio would have lost power in the middle
+// the radio rule come after that return, the radio would have been put to sleep in the middle
 // of a call. This test is why rule 5 is answered first: keep it.
 void test_the_radio_survives_a_call_and_pending_work() {
   PowerInputs in = idleDevice();
   in.radioRunning = true;
 
   in.callActive = true;
-  TEST_ASSERT_TRUE(PowerPolicy::decide(in).radioShouldBePowered);
+  TEST_ASSERT_TRUE(PowerPolicy::decide(in).radioShouldBeAwake);
 
   in.callActive = false;
   in.pendingWork = true;
-  TEST_ASSERT_TRUE(PowerPolicy::decide(in).radioShouldBePowered);
+  TEST_ASSERT_TRUE(PowerPolicy::decide(in).radioShouldBeAwake);
 
   // Just used, so not quiet: the radio stays on then too.
   in.pendingWork = false;
   in.lastInputSeconds = in.nowSeconds;
-  TEST_ASSERT_TRUE(PowerPolicy::decide(in).radioShouldBePowered);
+  TEST_ASSERT_TRUE(PowerPolicy::decide(in).radioShouldBeAwake);
 }
 
 // Rule 6. Saving brings nothing where power is plentiful, and light sleep takes the USB
@@ -169,7 +171,7 @@ void test_nothing_sleeps_on_external_power() {
   TEST_ASSERT_FALSE(d.cpuMaySleep);
   // The radio does not depend on the mains but on whether somebody needs it.
   in.radioRunning = true;
-  TEST_ASSERT_TRUE(PowerPolicy::decide(in).radioShouldBePowered);
+  TEST_ASSERT_TRUE(PowerPolicy::decide(in).radioShouldBeAwake);
 }
 
 // Rule 7. Asleep, the modem no longer answers AT commands and registration never
@@ -235,8 +237,8 @@ void test_no_sleep_time_without_permission() {
 }
 
 // The radio answer is a function of one input only. Every combination of the others is
-// run, so that no rule, whatever its place in the code, can take the radio's power
-// away or give it to it.
+// run, so that no rule, whatever its place in the code, can put the radio to sleep or
+// wake it.
 void test_the_radio_follows_only_its_own_input_in_every_combination() {
   for (unsigned bits = 0; bits < 1024; ++bits) {
     PowerInputs in = idleDevice();
@@ -252,9 +254,9 @@ void test_the_radio_follows_only_its_own_input_in_every_combination() {
     in.voiceSettled = bits & 512;
     in.registeredSeconds = 0;
     in.radioRunning = true;
-    TEST_ASSERT_TRUE(PowerPolicy::decide(in).radioShouldBePowered);
+    TEST_ASSERT_TRUE(PowerPolicy::decide(in).radioShouldBeAwake);
     in.radioRunning = false;
-    TEST_ASSERT_FALSE(PowerPolicy::decide(in).radioShouldBePowered);
+    TEST_ASSERT_FALSE(PowerPolicy::decide(in).radioShouldBeAwake);
   }
 }
 
@@ -297,6 +299,36 @@ void test_sleep_implies_all_its_conditions_in_every_combination() {
   }
 }
 
+// Standby (D-71): exactly when nobody uses the device, whatever the modem may do. A modem without a network or with
+// sleep forbidden must not keep a device that nobody uses from keeping its reserve.
+void test_standby_is_exactly_a_quiet_locked_device_on_the_battery_with_nothing_to_do() {
+  for (unsigned bits = 0; bits < 2048; ++bits) {
+    PowerInputs in = idleDevice();
+    in.callActive = bits & 1;
+    in.pendingWork = bits & 2;
+    in.modemSleepAllowed = bits & 4;
+    in.cellularEnabled = bits & 8;
+    in.displayOn = bits & 16;
+    in.externalPower = bits & 32;
+    in.modemRegistered = bits & 64;
+    in.wifiActive = bits & 128;
+    const bool quiet = bits & 256;
+    in.lastInputSeconds = quiet ? 0 : in.nowSeconds;
+    in.voiceSettled = bits & 512;
+    in.radioRunning = bits & 1024;
+    const bool expected =
+        quiet && !in.displayOn && !in.wifiActive && !in.callActive && !in.pendingWork && !in.externalPower;
+    TEST_ASSERT_EQUAL_MESSAGE(expected, PowerPolicy::decide(in).standby, std::to_string(bits).c_str());
+  }
+}
+
+void test_a_key_press_ends_standby_and_the_idle_time_brings_it_back() {
+  PowerInputs in = idleDevice();
+  TEST_ASSERT_TRUE(PowerPolicy::decide(in).standby);
+  in.lastInputSeconds = in.nowSeconds - (PowerPolicy::kIdleSeconds - 1);
+  TEST_ASSERT_FALSE(PowerPolicy::decide(in).standby);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_a_quiet_device_lets_everything_sleep);
@@ -309,7 +341,7 @@ int main(int, char**) {
   RUN_TEST(test_cpu_sleep_never_overshoots_the_next_render);
   RUN_TEST(test_a_clock_jump_back_does_not_confuse_it);
   RUN_TEST(test_a_switched_off_modem_lets_the_cpu_sleep);
-  RUN_TEST(test_the_radio_has_no_power_unless_it_is_in_use);
+  RUN_TEST(test_the_radio_sleeps_unless_it_is_in_use);
   RUN_TEST(test_the_radio_survives_a_call_and_pending_work);
   RUN_TEST(test_nothing_sleeps_on_external_power);
   RUN_TEST(test_a_modem_without_a_network_stays_awake);
@@ -319,5 +351,7 @@ int main(int, char**) {
   RUN_TEST(test_no_sleep_time_without_permission);
   RUN_TEST(test_the_radio_follows_only_its_own_input_in_every_combination);
   RUN_TEST(test_sleep_implies_all_its_conditions_in_every_combination);
+  RUN_TEST(test_standby_is_exactly_a_quiet_locked_device_on_the_battery_with_nothing_to_do);
+  RUN_TEST(test_a_key_press_ends_standby_and_the_idle_time_brings_it_back);
   return UNITY_END();
 }

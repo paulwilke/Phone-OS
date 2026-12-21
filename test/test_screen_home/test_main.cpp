@@ -107,6 +107,39 @@ void test_the_motion_tile_needs_a_motion_sensor() {
   TEST_ASSERT_TRUE(has(flat(HomeScreen(withSensor).pages()), Kind::Motion));
 }
 
+void test_the_recorder_tile_needs_the_build_and_the_parents() {
+  // D-77: the tile is there only when the build has the recorder and a sound path, and the parents switched it on.
+  Profile on = everything();
+  on.recorder.enabled = true;
+  DeviceRig rig(on);
+  TEST_ASSERT_FALSE(has(flat(HomeScreen(rig.context()).pages()), Kind::Recorder));   // no sound in this device
+  ScreenContext withSound = rig.context();
+  withSound.recorder = true;
+  const auto pages = HomeScreen(withSound).pages();
+  TEST_ASSERT_TRUE(has(pages[0], Kind::Recorder));                                  // the child's, page one
+  // Behind the light, before the power tile, which stays the last of the page.
+  TEST_ASSERT_TRUE(pages[0][pages[0].size() - 2] == Kind::Recorder);
+  TEST_ASSERT_TRUE(pages[0].back() == Kind::Power);
+
+  DeviceRig off(everything());
+  ScreenContext offWithSound = off.context();
+  offWithSound.recorder = true;
+  TEST_ASSERT_FALSE(has(flat(HomeScreen(offWithSound).pages()), Kind::Recorder));     // the parents did not
+}
+
+void test_the_recorder_tile_opens_its_page() {
+  Profile on = everything();
+  on.recorder.enabled = true;
+  DeviceRig rig(on);
+  ScreenContext withSound = rig.context();
+  withSound.recorder = true;
+  HomeScreen home(withSound);
+  for (int i = 0; i < 20 && home.selected() != Kind::Recorder; ++i) press(home, Key::Down);
+  TEST_ASSERT_TRUE(home.selected() == Kind::Recorder);
+  home.handle(Input::pressed(Key::Select));
+  TEST_ASSERT_TRUE(rig.nav.opened(screen::kRecorder));
+}
+
 void test_phone_text_and_sos_need_somebody_to_reach() {
   DeviceRig nobody(ProfileBuilder().noContacts().build());
   const auto kinds = flat(HomeScreen(nobody.context()).pages());
@@ -642,6 +675,8 @@ int main(int, char**) {
   RUN_TEST(test_status_and_wifi_are_the_parents_tools);
   RUN_TEST(test_the_wifi_tile_needs_a_wifi_to_switch);
   RUN_TEST(test_the_motion_tile_needs_a_motion_sensor);
+  RUN_TEST(test_the_recorder_tile_needs_the_build_and_the_parents);
+  RUN_TEST(test_the_recorder_tile_opens_its_page);
   RUN_TEST(test_phone_text_and_sos_need_somebody_to_reach);
   RUN_TEST(test_the_parents_switch_tiles_of_the_second_page_off);
   RUN_TEST(test_a_contact_ticked_for_sos_gives_the_sos_tile);

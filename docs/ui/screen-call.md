@@ -1,6 +1,6 @@
 # The call page
 
-Code: `src/ui/screens/CallScreen.{h,cpp}`; tests in `test/test_screen_call/`. It follows the core's call state, so it is right however it was opened: from the phone page after a dial, or by the stack when a call rings.
+Code: `src/ui/screens/CallScreen.{h,cpp}`, the volume row in `src/ui/VolumeRow.{h,cpp}` (shared with the voice recorder's playback); tests in `test/test_screen_call/`. It follows the core's call state, so it is right however it was opened: from the phone page after a dial, or by the stack when a call rings.
 
 | Phase | Title | Back is | Action |
 |---|---|---|---|

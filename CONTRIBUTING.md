@@ -9,7 +9,7 @@ Phone OS is an emergency phone for children, so a mistake costs more here than i
 3. **Comments explain why**, never what the next line does. A comment records a decision, a constraint or a bug that was found once.
 4. **No leftovers.** No placeholder markers (the words that promise work for later; `scripts/check_docs.py` has the list), no documentation of things that do not exist, no code that nothing uses. Open work is listed in [docs/open-points.md](docs/open-points.md), the one place for it, with the person who has to act.
 5. **Every module has tests.** Logic that can run on a laptop is written so that it does, and `pio test -e native` covers it. A bug that was found once gets a test, and you prove the test by putting the bug back and watching it fail.
-6. **Users read text from catalogs.** Anything shown to the user lives in `lang/en.toml`, `lang/de.toml` and `lang/fr.toml` (the device) or `lang/web/*.toml` (the parents' page); see [docs/core/i18n.md](docs/core/i18n.md). Pure logic modules contain no user text: they return codes and data, and the interface turns those into words.
+6. **Users read text from catalogs.** Anything shown to the user lives in `lang/en.toml`, `lang/de.toml`, `lang/fr.toml`, `lang/cs.toml` and `lang/sk.toml` (the device) or `lang/web/*.toml` (the parents' page); see [docs/core/i18n.md](docs/core/i18n.md). Pure logic modules contain no user text: they return codes and data, and the interface turns those into words.
 7. **Security limits are the owner's decision.** Do not weaken a password rule, a path check, a rate limit or a validation on your own initiative. Propose the change and explain why.
 8. **Decisions are written down.** A choice between options, a refusal or a reversal gets an entry in [docs/decisions.md](docs/decisions.md) in the same commit as the change; [CLAUDE.md](CLAUDE.md) has the rules.
 
@@ -19,6 +19,7 @@ You need [PlatformIO Core](https://docs.platformio.org/page/core/installation.ht
 
 ```bash
 pio test -e native              # host tests of the C++ code
+pio test -e native-asan         # the same tests under AddressSanitizer and UndefinedBehaviorSanitizer
 pio run -e sim                  # the simulator builds ...
 for s in sim/scripts/*.txt; do .pio/build/sim/program --script "$s" >/dev/null || echo "FAIL $s"; done   # ... and every scenario passes
 pio run -e device               # the firmware compiles (compile-only; flashing is the owner's decision)
@@ -50,7 +51,7 @@ python3 scripts/privacy_check.py --history # also every changed line, message an
 python3 test/test_privacy_check/test_history.py # the history scan finds a leak in a line, a message and a committer's identity
 ```
 
-`privacy_check.py` can also read a private denylist of real names and numbers that must never appear; see its header for how to keep one outside the repository.
+`privacy_check.py` scans the repository for personal data before it is published (it does not describe the device's behaviour). It can also read a private denylist of real names and numbers that must never appear; see its header for how to keep one outside the repository.
 
 ## Working on a change
 

@@ -43,6 +43,12 @@ Rules for the layers:
     screen never includes a hardware interface or any other part of the application directly,
     and never a board or a driver, so it can be drawn on any Display and tested without a device.
 
+  * src/apps/ (the apps built into the firmware, D-77) includes src/apps/, src/hal/, src/i18n/ and src/ui/, and
+    **nothing that reaches src/app/, src/config/, src/web/, src/boot/, src/board/ or src/drivers/, not even through
+    another header**: an app never gets AppCore, so it cannot dial, send or start an SOS. The check follows every
+    include to its end, because several headers of src/ui/ include AppCore themselves (AppScreen.h). src/ui/ may
+    include src/apps/AppView.h, the page an app hands to the device's frame, and nothing else of src/apps/.
+
 Everywhere (src/, sim/, testing/, test/): no include names MeshCore, whose code the project does not use.
 
 Exits with 1 on any finding.
@@ -69,6 +75,42 @@ APP_FACADE = os.path.join(ROOT, "src", "app", "AppCore.h")
 # The one other header of src/app/ a screen may use: a value class with no device behind it, which counts
 # shakes from the samples a screen is given. The sensor itself reaches the screen through ui/MotionSource.h.
 APP_PURE = os.path.join(ROOT, "src", "app", "ShakeDetector.h")
+# The one header of src/apps/ the device's frame includes: the page of an app.
+APP_VIEW = os.path.join(ROOT, "src", "apps", "AppView.h")
+# What an app must never reach, directly or through another header.
+APPS_FORBIDDEN = ("app", "config", "web", "boot", "board", "drivers")
+
+
+def includes_of(path):
+    """The project headers a file includes, resolved."""
+    out = []
+    try:
+        text = open(path, encoding="utf-8").read()
+    except OSError:
+        return out
+    for line in text.split("\n"):
+        m = INCLUDE.match(line)
+        if m and m.group(1) == '"':
+            out.append(resolve(path, m.group(2)))
+    return out
+
+
+def forbidden_reach(start):
+    """The first chain of includes from `start` that ends in a layer an app must not reach, or None."""
+    seen = {start}
+    queue = [(start, [start])]
+    src = os.path.join(ROOT, "src")
+    while queue:
+        path, chain = queue.pop(0)
+        for target in includes_of(path):
+            if target in seen or not os.path.exists(target):
+                continue
+            seen.add(target)
+            inside = os.path.relpath(target, src).split(os.sep)[0]
+            if inside in APPS_FORBIDDEN:
+                return chain + [target]
+            queue.append((target, chain + [target]))
+    return None
 
 
 UI_INPUT = (os.path.join(ROOT, "src", "ui", "Input.h"), os.path.join(ROOT, "src", "ui", "Display.h"),
@@ -151,10 +193,20 @@ def main():
                         problems.append(f"{rel}:{n}: config may include only config/, app/, hal/, i18n/, not {inside}/: {target}")
                     if where == "web" and inside not in ("web", "config", "app", "hal", "i18n"):
                         problems.append(f"{rel}:{n}: web may include only web/, config/, app/, hal/, i18n/, not {inside}/: {target}")
-                    if where == "ui" and inside not in ("ui", "i18n") and normal not in (APP_FACADE, APP_PURE):
-                        problems.append(f"{rel}:{n}: ui may include only ui/, i18n/, app/AppCore.h and app/ShakeDetector.h, not {inside}/: {target}")
+                    if where == "ui" and inside not in ("ui", "i18n") and normal not in (APP_FACADE, APP_PURE, APP_VIEW):
+                        problems.append(f"{rel}:{n}: ui may include only ui/, i18n/, app/AppCore.h, app/ShakeDetector.h and apps/AppView.h, not {inside}/: {target}")
+                    if where == "apps" and inside not in ("apps", "hal", "i18n", "ui"):
+                        problems.append(f"{rel}:{n}: an app may include only apps/, hal/, i18n/ and ui/, not {inside}/: {target}")
             elif PLATFORM.search(line) and not line.lstrip().startswith(("//", "*")):
                 problems.append(f"{rel}:{n}: platform dependency: {PLATFORM.search(line).group(0)}")
+    for path in files():
+        rel = os.path.relpath(path, ROOT)
+        if layer(rel) != "apps":
+            continue
+        chain = forbidden_reach(path)
+        if chain:
+            shown = " -> ".join(os.path.relpath(c, os.path.join(ROOT, "src")) for c in chain)
+            problems.append(f"{rel}: an app reaches the core through its includes: {shown}")
     for p in problems:
         print(p)
     if problems:

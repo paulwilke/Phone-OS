@@ -49,7 +49,7 @@ Catalog loadWeb(const std::string& name) {
 void useShippedWebSource(Translator& t, int* reads = nullptr) {
   t.setWebShippedSource([reads](Translator& into) {
     if (reads) ++*reads;
-    for (const char* name : {"en.toml", "de.toml", "fr.toml"}) into.addWeb(loadWeb(name));
+    for (const char* name : {"en.toml", "de.toml", "fr.toml", "cs.toml", "sk.toml"}) into.addWeb(loadWeb(name));
   });
 }
 
@@ -58,6 +58,8 @@ Translator shipped() {
   t.add(load("en.toml"));
   t.add(load("de.toml"));
   t.add(load("fr.toml"));
+  t.add(load("cs.toml"));
+  t.add(load("sk.toml"));
   return t;
 }
 
@@ -80,7 +82,7 @@ const char* kHead = "[meta]\ncode = \"xx\"\nname = \"Test\"\nnative = \"Test\"\n
 // key would show English on a German child's screen; a leftover key is a ghost.
 void test_shipped_languages_match_the_reference() {
   const Catalog en = load("en.toml");
-  for (const char* name : {"de.toml", "fr.toml"}) {
+  for (const char* name : {"de.toml", "fr.toml", "cs.toml", "sk.toml"}) {
     const Catalog other = load(name);
     const auto issues = other.compare(en);
     for (const auto& i : issues) TEST_MESSAGE((std::string(name) + ": " + i.key + ": " + i.what).c_str());
@@ -91,12 +93,14 @@ void test_shipped_languages_match_the_reference() {
 void test_language_picker_lists_the_shipped_languages_by_their_own_names() {
   Translator t = shipped();
   const auto langs = t.languages();
-  TEST_ASSERT_EQUAL(3, langs.size());
+  TEST_ASSERT_EQUAL(5, langs.size());
   std::string natives;
   for (const auto& l : langs) natives += l.native + ";";
   TEST_ASSERT_NOT_NULL(strstr(natives.c_str(), "Deutsch"));
   TEST_ASSERT_NOT_NULL(strstr(natives.c_str(), "Français"));
   TEST_ASSERT_NOT_NULL(strstr(natives.c_str(), "English"));
+  TEST_ASSERT_NOT_NULL(strstr(natives.c_str(), "\xC4\x8C" "e\xC5\xA1tina"));    // Čeština
+  TEST_ASSERT_NOT_NULL(strstr(natives.c_str(), "Sloven\xC4\x8Dina"));   // Slovenčina
 }
 
 // ---------------------------------------------------------------------------
@@ -152,6 +156,40 @@ void test_parser_checks_the_number_of_plural_forms() {
   TEST_ASSERT_FALSE(parses(three.c_str()));
   const std::string one = std::string(kHead) + "n = \"a single form serves every count\"\n";
   TEST_ASSERT_TRUE(parses(one.c_str()));
+}
+
+// Czech and Slovak: form 0 for 1, form 1 for 2 to 4, form 2 for 0 and 5 or more.
+void test_the_one_few_other_rule_has_three_forms() {
+  PluralRule rule;
+  TEST_ASSERT_TRUE(parsePluralRule("one-few-other", &rule));
+  TEST_ASSERT_TRUE(rule == PluralRule::OneFewOther);
+  TEST_ASSERT_EQUAL(3, pluralFormCount(rule));
+  const struct { uint32_t n; size_t form; } cases[] = {{0, 2}, {1, 0}, {2, 1}, {3, 1}, {4, 1}, {5, 2}, {11, 2}, {22, 2}, {100, 2}};
+  for (const auto& c : cases) TEST_ASSERT_EQUAL_MESSAGE(c.form, pluralIndex(rule, c.n), std::to_string(c.n).c_str());
+  TEST_ASSERT_EQUAL(1, pluralFormCount(PluralRule::Single));
+  TEST_ASSERT_EQUAL(2, pluralFormCount(PluralRule::OneOther));
+  TEST_ASSERT_EQUAL(2, pluralFormCount(PluralRule::ZeroOneOther));
+}
+
+// Three forms are right under one-few-other and wrong under a two-form rule; two forms are wrong under it.
+void test_a_catalog_under_one_few_other_needs_three_forms() {
+  const std::string head = "[meta]\ncode = \"xx\"\nname = \"Test\"\nnative = \"Test\"\nplural = \"one-few-other\"\n[strings]\n";
+  const std::string three = head + "n = [\"{n} one\", \"{n} few\", \"{n} other\"]\n";
+  TEST_ASSERT_TRUE(parses(three.c_str()));
+  const std::string two = head + "n = [\"{n} one\", \"{n} other\"]\n";
+  TEST_ASSERT_FALSE(parses(two.c_str()));
+  const std::string one = head + "n = \"a single form serves every count\"\n";
+  TEST_ASSERT_TRUE(parses(one.c_str()));
+  Translator t;
+  Catalog c;
+  TEST_ASSERT_TRUE(c.parse(three.data(), three.size()));
+  t.add(c);
+  t.select("xx");
+  const Arg arg[] = {{"n", "7"}};
+  TEST_ASSERT_EQUAL_STRING("7 one", t.plural("n", 1, arg, 1).c_str());
+  TEST_ASSERT_EQUAL_STRING("7 few", t.plural("n", 3, arg, 1).c_str());
+  TEST_ASSERT_EQUAL_STRING("7 other", t.plural("n", 5, arg, 1).c_str());
+  TEST_ASSERT_EQUAL_STRING("7 other", t.plural("n", 0, arg, 1).c_str());
 }
 
 // ---------------------------------------------------------------------------
@@ -275,7 +313,7 @@ void test_a_named_language_fills_placeholders_and_uses_its_own_plural_rule() {
 void test_the_texts_of_a_key_in_all_languages_come_without_repeats() {
   Translator t = shipped();
   std::vector<std::string> triggers = t.textsInAllLanguages("sms.command.where");
-  TEST_ASSERT_EQUAL(3, triggers.size());
+  TEST_ASSERT_EQUAL(5, triggers.size());
   bool english = false, german = false, french = false;
   for (const std::string& s : triggers) {
     english = english || s == "#WhereAreYou";
@@ -295,13 +333,13 @@ void test_a_language_added_later_adds_its_trigger_words() {
   Catalog nl;
   TEST_ASSERT_TRUE(nl.parse(text.data(), text.size()));
   t.add(nl);
-  TEST_ASSERT_EQUAL(4, t.textsInAllLanguages("sms.command.where").size());
+  TEST_ASSERT_EQUAL(6, t.textsInAllLanguages("sms.command.where").size());
 }
 
 // The page's catalogs are a set of their own with the same rules.
 void test_shipped_web_languages_match_the_reference() {
   const Catalog en = loadWeb("en.toml");
-  for (const char* name : {"de.toml", "fr.toml"}) {
+  for (const char* name : {"de.toml", "fr.toml", "cs.toml", "sk.toml"}) {
     const Catalog other = loadWeb(name);
     const auto issues = other.compare(en);
     for (const auto& i : issues) TEST_MESSAGE((std::string(name) + ": " + i.key + ": " + i.what).c_str());
@@ -339,7 +377,7 @@ void test_the_page_catalogs_are_read_once_and_let_go_on_release() {
   const auto again = t.webTextsByPrefix("de", "web.");
   TEST_ASSERT_EQUAL(2, reads);                                     // and read again when asked again
   TEST_ASSERT_TRUE(again.size() > 0);
-  TEST_ASSERT_EQUAL(3, t.languages().size());                      // the device's languages were never touched
+  TEST_ASSERT_EQUAL(5, t.languages().size());                      // the device's languages were never touched
 }
 
 // A language with a device catalog and no catalog for the page shows the page in English.
@@ -368,7 +406,7 @@ void test_a_user_catalog_for_the_page_changes_the_page_and_not_the_device() {
   TEST_ASSERT_TRUE(page.at("web.tab.status") != "web.tab.status");  // the rest of the page stays as shipped
   t.select("de");
   TEST_ASSERT_EQUAL_STRING("Telefon", t.text("home.phone"));
-  TEST_ASSERT_EQUAL(3, t.languages().size());
+  TEST_ASSERT_EQUAL(5, t.languages().size());
 }
 
 void test_a_user_catalog_for_the_page_with_wrong_placeholders_is_rejected() {
@@ -399,7 +437,7 @@ void test_a_user_catalog_can_add_a_language() {
       "[strings]\nhome.phone = \"Teléfono\"\ncall.busy = \"{name}: ocupado\"\n";
   std::vector<std::string> errors;
   TEST_ASSERT_TRUE(t.addUser(text.data(), text.size(), &errors));
-  TEST_ASSERT_EQUAL(4, t.languages().size());
+  TEST_ASSERT_EQUAL(6, t.languages().size());
   TEST_ASSERT_TRUE(t.select("es"));
   TEST_ASSERT_EQUAL_STRING("Teléfono", t.text("home.phone"));
   TEST_ASSERT_EQUAL_STRING("Papa: ocupado", t.get("call.busy", {{"name", "Papa"}}).c_str());
@@ -414,7 +452,7 @@ void test_a_user_catalog_can_override_single_messages_of_a_shipped_language() {
   t.select("de");
   TEST_ASSERT_EQUAL_STRING("Abholen", t.text("sos.pickup"));        // overridden
   TEST_ASSERT_EQUAL_STRING("Telefon", t.text("home.phone"));        // the rest is untouched
-  TEST_ASSERT_EQUAL(3, t.languages().size());
+  TEST_ASSERT_EQUAL(5, t.languages().size());
 }
 
 // A translator who drops or misspells a placeholder would make the device print
@@ -428,7 +466,7 @@ void test_a_user_catalog_with_wrong_placeholders_is_rejected() {
   TEST_ASSERT_FALSE(t.addUser(text.data(), text.size(), &errors));
   TEST_ASSERT_EQUAL(1, errors.size());
   TEST_ASSERT_NOT_NULL(strstr(errors[0].c_str(), "call.busy"));
-  TEST_ASSERT_EQUAL(3, t.languages().size());                       // nothing was added
+  TEST_ASSERT_EQUAL(5, t.languages().size());                       // nothing was added
 }
 
 void test_a_broken_user_catalog_adds_nothing_and_says_where() {
@@ -437,7 +475,7 @@ void test_a_broken_user_catalog_adds_nothing_and_says_where() {
   std::vector<std::string> errors;
   TEST_ASSERT_FALSE(t.addUser(text.data(), text.size(), &errors));
   TEST_ASSERT_NOT_NULL(strstr(errors[0].c_str(), "line 8"));
-  TEST_ASSERT_EQUAL(3, t.languages().size());
+  TEST_ASSERT_EQUAL(5, t.languages().size());
 }
 
 // The comparison used by the catalog check: finds missing keys, leftovers, differing
@@ -473,6 +511,8 @@ int main(int, char**) {
   RUN_TEST(test_parser_reports_every_problem_with_its_line);
   RUN_TEST(test_parser_requires_the_header_and_a_known_plural_rule);
   RUN_TEST(test_parser_checks_the_number_of_plural_forms);
+  RUN_TEST(test_the_one_few_other_rule_has_three_forms);
+  RUN_TEST(test_a_catalog_under_one_few_other_needs_three_forms);
   RUN_TEST(test_lookup_in_the_selected_language_and_fallback_to_english);
   RUN_TEST(test_unknown_keys_show_as_themselves_and_are_remembered);
   RUN_TEST(test_placeholders_are_filled_in_any_position);

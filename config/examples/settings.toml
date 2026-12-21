@@ -11,13 +11,13 @@ map_url = "https://maps.google.com/?q={lat},{lon}"  # restart
 apn = ""  # restart
 
 [battery]
-capacity_mah = 1500  # restart
+capacity_mah = 1400  # restart
 
 [interface]
 language = "en"  # restart
 
 [sms]
-language = "en"  # restart
+language = ""  # restart
 extra_trigger_words = []  # restart
 
 [features]
@@ -30,6 +30,7 @@ quiet_call_vibration = false  # restart
 modem_sleep = true  # restart
 
 [remote_queries]
+enabled = true  # restart
 notice = "history"  # immediate
 
 [time]
@@ -54,6 +55,10 @@ wifi = true  # restart
 motion = true  # restart
 tests = true  # restart
 status = true  # restart
+
+[recorder]
+enabled = false  # restart
+longest_minutes = 120  # restart
 
 [[quiet_hours]]
 days = "mon-fri"

@@ -14,6 +14,7 @@
 #include <vector>
 
 #include <app/AppCore.h>
+#include <config/ConfigLoader.h>
 #include <app/WifiController.h>
 #include <fakes/FakeClock.h>
 #include <fakes/FakeEventLog.h>
@@ -38,6 +39,7 @@ struct MemStore : ConfigStore {
   std::map<std::string, std::string> files;
   int writes = 0;
   bool failWrites = false;
+  int refuseSizes = 0;   // the next fileSize() calls answer "no such file" (the card's refused open)
 
   bool read(const std::string& path, std::string& out, size_t maxBytes) override {
     auto it = files.find(path);
@@ -60,6 +62,10 @@ struct MemStore : ConfigStore {
     return true;
   }
   int64_t fileSize(const std::string& path) override {
+    if (refuseSizes > 0) {
+      --refuseSizes;
+      return -1;
+    }
     auto it = files.find(path);
     return it == files.end() ? -1 : (int64_t)it->second.size();
   }
@@ -318,6 +324,31 @@ void test_settings_roundtrip_json_to_toml() {
   TEST_ASSERT_TRUE(f.has("\"name\":\"Alex\""));
   TEST_ASSERT_TRUE(f.has("\"font_scale\":2"));
   TEST_ASSERT_TRUE(f.has("\"label\":\"Parent\""));
+}
+
+// Issue 113: the page saves a tab into what GET answers, so "{}" for a file the card only refused would have the
+// save replace the whole file with that one tab.
+void test_a_settings_file_the_card_refuses_is_read_again_and_never_answered_as_empty() {
+  Fixture f;
+  f.store.files["/config/settings.toml"] = "[child]\nname = \"Alex\"\n";
+  f.store.refuseSizes = config::ConfigLoader::kReadTries - 1;
+  TEST_ASSERT_EQUAL(200, f.get("/api/settings"));
+  TEST_ASSERT_TRUE(f.has("\"name\":\"Alex\""));
+  f.store.refuseSizes = config::ConfigLoader::kReadTries;
+  TEST_ASSERT_EQUAL(503, f.get("/api/settings"));
+  TEST_ASSERT_FALSE(f.has("{}"));
+  f.store.files.erase("/config/settings.toml");                  // truly not there: an empty form to fill
+  TEST_ASSERT_EQUAL(200, f.get("/api/settings"));
+  TEST_ASSERT_EQUAL_STRING("{}", f.body.c_str());
+}
+
+void test_a_settings_file_saved_on_the_page_tells_the_core_not_to_write_over_it() {
+  Fixture f;
+  TEST_ASSERT_FALSE(f.app.settingsWereReplacedOnCard());
+  TEST_ASSERT_EQUAL(200, f.put("/api/contacts", "{}"));
+  TEST_ASSERT_FALSE(f.app.settingsWereReplacedOnCard());        // another file: nothing to protect
+  TEST_ASSERT_EQUAL(200, f.put("/api/settings", "{\"child\":{\"name\":\"Alex\"}}"));
+  TEST_ASSERT_TRUE(f.app.settingsWereReplacedOnCard());
 }
 
 void test_settings_with_a_typo_key_are_accepted_but_reported() {
@@ -908,6 +939,8 @@ int main() {
   RUN_TEST(test_secrets_are_visible_to_the_logged_in_parent_and_to_nobody_else);
   RUN_TEST(test_state_does_not_leak_values);
   RUN_TEST(test_settings_roundtrip_json_to_toml);
+  RUN_TEST(test_a_settings_file_the_card_refuses_is_read_again_and_never_answered_as_empty);
+  RUN_TEST(test_a_settings_file_saved_on_the_page_tells_the_core_not_to_write_over_it);
   RUN_TEST(test_settings_with_a_typo_key_are_accepted_but_reported);
   RUN_TEST(test_contacts_roundtrip);
   RUN_TEST(test_a_missing_file_reads_as_an_empty_object);

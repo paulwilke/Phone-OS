@@ -285,11 +285,13 @@ async function runPage({ storedAuth, storedLang, browserLang, catalogs, deviceLa
     const pick = (cat, keep) => Object.fromEntries(Object.entries(cat).filter(([k]) => keep(k)));
     const isLabel = (k) => k.startsWith('config.') && k.endsWith('.label');
     const lb = path.match(/^\/api\/lang\/(.+)\/labels$/);
-    const h = path.match(/^\/api\/lang\/(.+)\/help$/);
+    // the help texts come per tab (D-56): /help?tab=<id>; without the tab the device answers 400
+    const h = path.match(/^\/api\/lang\/([^/?]+)\/help(\?tab=.+)?$/);
     const l = !lb && !h && path.match(/^\/api\/lang\/(.+)$/);
     if (lb && labelsFail) return reply(500, { error: 'Response too large' });
     if (lb) return catalogs[lb[1]] ? reply(200, pick(catalogs[lb[1]], isLabel)) : reply(404, { error: 'Unknown language' });
     if (h && helpFails) return reply(500, { error: 'Response too large' });
+    if (h && !h[2]) return reply(400, { error: 'tab= missing or too long' });
     if (h) return catalogs[h[1]] ? reply(200, helps[h[1]] || {}) : reply(404, { error: 'Unknown language' });
     if (l) return catalogs[l[1]] ? reply(200, pick(catalogs[l[1]], (k) => !k.startsWith('config.'))) : reply(404, { error: 'Unknown language' });
     if (path === '/api/settings' && opts.method !== 'PUT') return reply(200, settings);
@@ -435,7 +437,11 @@ const overlayWords = (pg) => pg.dataT.filter((e) => e.attrs['data-t'].startsWith
   assert(hints.length === 4 && hints.includes(de['config.contact.number.help'].replace(/^"|"$/g, '')),
     'every field of a contact has its German help text under it: ' + hints.join(' | '));
   assert(!hints.some((x) => /^config\./.test(x)), 'no raw help key under a field');
-  assert(pg.calls.some((c) => c.path === '/api/lang/de/help' && c.authed), 'the help texts are asked for after the login, with the password');
+  assert(pg.calls.some((c) => c.path === '/api/lang/de/help?tab=contacts' && c.authed), 'the help texts of a tab are asked for when the tab is shown, with the password');
+  assert(!pg.calls.some((c) => /\/help$/.test(c.path)), 'the help is never asked for without a tab');
+  assert(!pg.calls.some((c) => c.path.includes('?tab=advanced')), 'the help of a tab that was not opened is not asked for');
+  await hintsOf(pg);
+  assert(pg.calls.filter((c) => c.path === '/api/lang/de/help?tab=contacts').length === 1, 'the help of a tab is asked for once and kept in the page');
 
   // the secrets tab: its first group has no section and so no heading; it used to be headed by the key "config..label"
   pg.dataT.find((e) => e.attrs['data-tab'] === 'secrets').listeners.click();
@@ -449,13 +455,15 @@ const overlayWords = (pg) => pg.dataT.filter((e) => e.attrs['data-t'].startsWith
   hints = await hintsOf(pg);
   assert(hints.length === 0, 'a help text that did not arrive is left out, not shown as its key: ' + hints.join(' | '));
 
-  // a language chosen in the menu brings its help texts too
+  // a language chosen in the menu brings its help texts too, asked for again for the tab that is open
   pg = await runPage({ storedAuth: auth, storedLang: 'en', catalogs: catalogsH, helps });
+  await hintsOf(pg);
   pg.els['lang-select'].value = 'de';
   await pg.els['lang-select'].listeners.change.call(pg.els['lang-select']);
   await pg.settle();
-  hints = await hintsOf(pg);
-  assert(hints.length === 4 && hints.includes(de['config.contact.number.help'].replace(/^"|"$/g, '')), 'after a change in the menu the hints are in the new language');
+  hints = (await hintsOf(pg)).slice(-4);   // the fake elements keep the children of the form that was shown before
+  assert(pg.calls.some((c) => c.path === '/api/lang/de/help?tab=contacts'), 'a new language asks for the help of the tab again');
+  assert(hints.length === 4 && hints.includes(de['config.contact.number.help'].replace(/^"|"$/g, '')), 'after a change in the menu the hints are in the new language: ' + hints.join(' | '));
 }
 
 // (i) a list field is written as an array: an empty one is [], never "" (the device reported
@@ -596,7 +604,10 @@ const overlayWords = (pg) => pg.dataT.filter((e) => e.attrs['data-t'].startsWith
       const f = url.searchParams.get('path');
       if (opts.method === 'DELETE' && f === '/config/secrets.toml') return reply(403, { error: 'The secrets file cannot be deleted' });
       if (opts.method === 'DELETE' || opts.method === 'PUT') return reply(200, { ok: true });
-      return reply(200, {}, texts[f] ?? '');
+      if (!url.searchParams.has('from')) return reply(200, {}, texts[f] ?? '');
+      const whole = Buffer.from(texts[f] ?? '');
+      return { ...reply(200, {}, whole.toString()), headers: { get: (n) => (n === 'X-File-Size' ? String(whole.length) : null) },
+        arrayBuffer: async () => whole.buffer.slice(whole.byteOffset, whole.byteOffset + whole.length) };
     }
     return null;
   };
@@ -652,7 +663,7 @@ const overlayWords = (pg) => pg.dataT.filter((e) => e.attrs['data-t'].startsWith
   assert(pg.els['file-editor-text'].value === texts['/config/contacts.toml'], 'the editor holds the file text');
   btn(contacts, 'btn-dl').listeners.click();
   await pg.settle();
-  assert(pg.calls.filter((c) => c.path === '/api/file?path=%2Fconfig%2Fcontacts.toml').length === 2, 'download asks for the full path too');
+  assert(pg.calls.some((c) => c.path === '/api/file?path=%2Fconfig%2Fcontacts.toml&from=0'), 'download asks for the full path too, from the start');
   const leftover = r.find((x) => x.name === '._contacts.toml');
   btn(leftover, 'btn-del').listeners.click();
   await pg.settle();
@@ -699,6 +710,44 @@ const overlayWords = (pg) => pg.dataT.filter((e) => e.attrs['data-t'].startsWith
   // a directory the device does not have: its error text, not an empty list
   const pg404 = await open({ onFetch: (p, o, rep) => (p.startsWith('/api/files') ? rep(404, { error: 'Directory not found' }) : null) });
   assert(pg404.els['files-error'].textContent.includes('Directory not found'), 'a failed listing shows the device\'s error text');
+}
+
+// (k2) a download is the whole file byte for byte, however long and whatever is in it (D-77: a recording is binary
+// and megabytes long): the page asks for the pieces with from= until X-File-Size, as the device answers at most
+// one buffer at a time. The first download read one answer as text: the start of a file, with its bytes changed.
+{
+  const auth = 'Basic ' + Buffer.from(':' + PASSWORD).toString('base64');
+  const piece = 12287;
+  const wav = Buffer.alloc(30000);
+  for (let i = 0; i < wav.length; i++) wav[i] = (i * 7 + 128) & 0xff;   // every byte value, none of it text
+  const asked = [];
+  const onFetch = (path, opts, reply) => {
+    const url = new URL(path, 'http://device');
+    if (url.pathname === '/api/files') return reply(200, { path: '/', entries: [{ name: '20261217-210000.wav', size: wav.length, dir: false }] });
+    if (url.pathname !== '/api/file') return null;
+    const from = Number(url.searchParams.get('from'));
+    asked.push(from);
+    const part = wav.subarray(from, from + piece);
+    const headers = { 'X-File-From': String(from), 'X-File-Size': String(wav.length) };
+    return { ...reply(200, {}, part.toString('latin1')), headers: { get: (n) => headers[n] ?? null },
+      arrayBuffer: async () => part.buffer.slice(part.byteOffset, part.byteOffset + part.length) };
+  };
+  const pg = await runPage({ storedAuth: auth, storedLang: 'en', catalogs: { en, de }, rich: true, onFetch });
+  pg.dataT.find((e) => e.attrs['data-tab'] === 'files').listeners.click();
+  await pg.settle();
+  let saved = null;
+  let name = null;
+  pg.context.Blob = function (parts) { saved = Buffer.concat(parts.map((p) => Buffer.from(p))); };
+  const make = pg.context.document.createElement;
+  pg.context.document.createElement = (tag) => (tag === 'a' ? { click() { name = this.download; } } : make(tag));
+  const walk = (el, out = []) => { for (const c of el.children || []) { out.push(c); walk(c, out); } return out; };
+  const button = walk(pg.els['files-tbody']).find((c) => c.tag === 'button' && c.className.includes('btn-dl'));
+  button.listeners.click();
+  for (let i = 0; i < 10 && saved === null; i++) await pg.settle();
+  assert(JSON.stringify(asked) === '[0,12287,24574]', 'the pieces are asked for one after the other: ' + JSON.stringify(asked));
+  assert(saved !== null && saved.equals(wav), 'the file arrives whole and byte for byte: ' + (saved ? saved.length : 'nothing'));
+  assert(name === '20261217-210000.wav', 'it is saved under its name: ' + name);
+  assert(pg.els['files-error'].hidden !== false, 'no error is shown');
 }
 
 // (l) the options of an enum select are catalog words, the saved value is the raw one (the first page
@@ -784,9 +833,9 @@ const overlayWords = (pg) => pg.dataT.filter((e) => e.attrs['data-t'].startsWith
     child: { name: 'Kim' }, display: { map_url: 'https://maps.example/?q={lat},{lon}' }, modem: { apn: 'internet' },
     battery: { capacity_mah: 1500 }, interface: { language: 'de' }, sms: { language: 'en', extra_trigger_words: ['Ping'] },
     features: { free_text: true, radio: false, parent_tools: true, message_vibration: true, call_vibration: true, quiet_call_vibration: false, modem_sleep: true },
-    remote_queries: { notice: 'notify' }, time: { timezone: 'Europe/Berlin' }, log: { level: 'events' }, wifi: { auto_off_minutes: 20 },
+    remote_queries: { enabled: true, notice: 'notify' }, time: { timezone: 'Europe/Berlin' }, log: { level: 'events' }, wifi: { auto_off_minutes: 20 },
     radio: { name: 'pp', peer: '' }, quiet_hours: [{ days: 'mon-fri', from: '08:00', to: '13:00', enabled: true }],
-    tiles: [{ label: 'Mum', action: 'call', target: '+491701111111' }],
+    tiles: [{ label: 'Mum', action: 'call', target: '+491701111111' }], recorder: { enabled: true, longest_minutes: 60 },
   });
   const open = async (settings) => {
     const state = { file: settings, puts: [] };
@@ -1118,6 +1167,18 @@ const overlayWords = (pg) => pg.dataT.filter((e) => e.attrs['data-t'].startsWith
   for (let i = 0; i < 3; ++i) await old.settle();
   assert(old.calls.filter((c) => c.path.includes('&from=')).length === 1 && old.els['log-content'].textContent === before,
     'a device that does not name the offset it answered from is asked once and the end stays shown');
+}
+
+// ---------- the SMS language may stay empty ----------
+console.log('\nTest: a language select whose default is empty offers "same as the interface" first');
+{
+  const page = readFileSync(htmlPath, 'utf8');
+  assert(page.includes("var sameAsInterface = key['default'] === '';") && page.includes("t('config.sms.language.same.label')"),
+    'the form adds an empty first option for a catalog code whose default is empty');
+  assert(/"name":"language","type":"catalog_code"[^}]*"default":"","[^}]*"field":"smsLanguage"/.test(page), 'the SMS language defaults to empty in the schema');
+  for (const l of ['en', 'de', 'fr']) {
+    assert(/config\.sms\.language\.same\.label\s*= "[^"]+"/.test(readFileSync(resolve(ROOT, 'lang', 'web', l + '.toml'), 'utf8')), l + ' has the words for it');
+  }
 }
 
 // ---------- summary ----------

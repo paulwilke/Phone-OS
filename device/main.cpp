@@ -10,6 +10,8 @@
 #include <Arduino.h>
 #include <Wire.h>
 #include <esp_system.h>
+#include <esp_task_wdt.h>
+#include <esp_system.h>
 
 #include <memory>
 
@@ -27,12 +29,18 @@
 #include <board/EinkDisplay.h>
 #include <board/GDEQ031T10Profile.h>
 #include <board/EpdWire.h>
+#include <board/ResetCause.h>
+#include <apps/Apps.h>
+#include <board/Es8311.h>
+#include <config/AppSwitch.h>
+#include <ui/ScreenIds.h>
 #include <board/KeyboardDecoder.h>
 #include <board/LoopStats.h>
 #include <board/LowVoltageGuard.h>
 #include <board/ModemTransport.h>
 #include <board/PinMap.h>
 #include <board/PowerUp.h>
+#include <board/RadioChip.h>
 #include <board/SdCard.h>
 #include <board/SdConfigStore.h>
 #include <board/EnergyLog.h>
@@ -51,6 +59,7 @@
 #include "Esp32I2cBus.h"
 #include "Esp32Millis.h"
 #include "Esp32SdVolume.h"
+#include "Esp32Sound.h"
 #include "Esp32SpiPort.h"
 #include "Esp32TcpListener.h"
 #include "Esp32UartPort.h"
@@ -98,11 +107,22 @@ board::BoardMotion motion(expander, motionHub, delays);
 Esp32UartPort modemUart(Serial1, 115200, board::pin::kModemUartRx, board::pin::kModemUartTx, 4096);  // D-41
 Esp32UartPort gnssUart(Serial2, 38400, board::pin::kGnssUartRx, board::pin::kGnssUartTx);
 board::ModemTransport modemTransport(modemUart, expander, gpio, delays, millisSource, eventLog);
+#if PHONE_OS_APP_RECORDER
+// The voice recorder's sound (D-77); the speaker's owner is the modem's transport, whose wish always wins.
+board::Es8311 codec(i2cBus);
+Esp32Sound sound(codec, modemTransport.speaker());
+#endif
+// The crash lock of an app (D-77): which app's page was open, kept through a restart that is not a power cut.
+constexpr uint32_t kRecorderOpen = 0x52454331;   // "REC1"
+RTC_NOINIT_ATTR uint32_t appOpen;
 board::TimeSync timeSync(deviceClock, eventLog);
 
 // The panel, driven with the GDEQ031T10 profile (docs/hardware/device-display.md). A build without a profile says so at
 // start and does not drive the panel.
 Esp32SpiPort displaySpi;
+// The radio chip, on the same bus with its own chip select: kept powered and asleep (D-79).
+Esp32SpiPort radioSpi;
+board::RadioChip radioChip(radioSpi, gpio, delays);
 board::EpdWire displayWire(displaySpi, gpio, delays);
 board::EinkDisplay display(displayWire, &board::gdeq031t10Profile(), millisSource, eventLog);
 
@@ -122,8 +142,9 @@ std::unique_ptr<board::BoardGnss> gnss;
 std::unique_ptr<boot::Runtime> runtime;
 int batteryMah = board::kDefaultBatteryMah;
 bool powerOffLogged = false;
-bool lowVoltageOff = false;           // the switch-off was asked by the guard, not by a person
+board::SwitchOff lowVoltageOff = board::SwitchOff::None;   // the switch-off was asked by the guard, not by a person
 board::LowVoltageGuard lowVoltageGuard;
+bool inStandby = false;               // the last pass's PowerDecision::standby, for the guard's reserve line
 board::LoopStats loopStats;
 uint32_t lastVoltageCheckMs = 0;
 const char* const kBoardName = "T-Deck Pro MAX";   // on the status page and the splash picture
@@ -212,6 +233,22 @@ void powerOff() {
   }
 }
 
+// The chip's reset reason in the words of board::ResetCause (D-76).
+board::ResetCause resetCause() {
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON: return board::ResetCause::PowerOn;
+    case ESP_RST_SW: return board::ResetCause::Software;
+    case ESP_RST_PANIC: return board::ResetCause::Crash;
+    case ESP_RST_INT_WDT:
+    case ESP_RST_TASK_WDT:
+    case ESP_RST_WDT: return board::ResetCause::Watchdog;
+    case ESP_RST_BROWNOUT: return board::ResetCause::Brownout;
+    case ESP_RST_DEEPSLEEP: return board::ResetCause::Sleep;
+    case ESP_RST_EXT: return board::ResetCause::External;
+    default: return board::ResetCause::Unknown;
+  }
+}
+
 }  // namespace
 
 void setup() {
@@ -223,19 +260,34 @@ void setup() {
   Serial.setTxTimeoutMs(0);  // never wait for a computer to read the console
   Wire.begin(board::pin::kI2cSda, board::pin::kI2cScl);
   Wire.setClock(100000);
-  const bool up = board::powerUp(expander, gpio, delays);
-  serialLog.log(std::string("Board: expander ") + (expander.ready() ? "answers" : "silent: modem, radio, receiver and motor stay off") +
-                (up ? ", started" : ", started with errors"));
+  const board::PowerUpReport up = board::powerUp(expander, gpio, delays);
 
   // The card first: what the other parts say about themselves is then written to it.
   boardSpi();  // starts the one SPI bus before anything on it is asked
   sdCard.begin(eventLog);
+  const board::ResetCause cause = resetCause();
+  eventLog.log(board::resetCauseLine(cause));
+  // On the card too, not only on the console: a silent expander was seen in the log only as a modem that
+  // could not be switched on (issue 103).
+  eventLog.log(std::string("Board: expander ") +
+               (!up.expander ? "silent at two tries: modem, radio, receiver and motor stay off"
+                : up.expanderTries > 1 ? "answers at the second try"
+                                       : "answers") +
+               (up.ok() ? ", started" : ", started with errors"));
   // The idle level of the three wake lines, with the pull-ups of board::powerUp in place: a line that idles low
   // is armed to wake on high (device/Sleep.h, D-34), and this line says which it is, on the cable too.
   eventLog.log(std::string("Wake lines: keyboard ") + (gpio.read(board::pin::kKeyboardInterrupt) ? "high" : "low") +
                ", touch " + (gpio.read(board::pin::kTouchInterrupt) ? "high" : "low") +
                ", ring " + (gpio.read(board::pin::kModemRing) ? "high" : "low"));
   configStore.recover();
+  // An app whose page was open when the firmware crashed or hung is switched off until the parents switch it on.
+  if (board::startedAfterFailure(cause) && appOpen == kRecorderOpen) {
+    std::string settings;
+    if (configStore.read("/config/settings.toml", settings, 32768) && config::switchOffApp(settings, "recorder") &&
+        configStore.write("/config/settings.toml", settings))
+      eventLog.log("Recorder: switched off, its page was open when the firmware failed; the parents switch it on again");
+  }
+  appOpen = 0;
   const config::ConfigLoader::Result loaded = config::ConfigLoader(configStore).load();
   batteryMah = loaded.profile.batteryCapacityMah;
 
@@ -243,7 +295,7 @@ void setup() {
   modemConfig.apn = loaded.profile.modemApn;
   modemConfig.simPin = loaded.simPin;
   modem.reset(new A7682EDriver(modemTransport, modemConfig));
-  power.reset(new board::BoardPower(expander, gpio, charger, gauge, *modem));
+  power.reset(new board::BoardPower(expander, gpio, charger, gauge, *modem, radioChip));
   power->setClock(millisSource);   // one reading of the battery chips a second serves every question (D-31)
   gnss.reset(new board::BoardGnss(*power, gnssUart, deviceClock));
 
@@ -264,12 +316,23 @@ void setup() {
   firmwareVersion = shipped::version();
   runtime.reset(new boot::Runtime(
       boot::Capabilities{deviceClock, *power, *modem, *gnss, haptic, eventLog, configStore, wifi, tcpServer, flashAssets, display,
-                         [] { return (uint32_t)esp_random(); }, firmwareVersion.c_str(), nullptr, &motion, kBoardName, &messageLog},
+                         [] { return (uint32_t)esp_random(); }, firmwareVersion.c_str(), nullptr, &motion, kBoardName, &messageLog,
+#if PHONE_OS_APP_RECORDER
+                         &sound
+#else
+                         nullptr
+#endif
+                         },
       translator, millis()));
   // The named zone of settings.toml is in force when the time sync writes its line about a new time.
   timeSync.setZoneRule([](uint32_t epoch, int fallback) { return runtime ? runtime->core().zoneOffsetMinutes(epoch, fallback) : fallback; });
   power->setEnabled(PowerDomain::Cellular, true);
   eventLog.log("Boot: the runtime runs, firmware " + firmwareVersion);
+  // The loop is watched from here on (D-76): the SDK already runs the task watchdog for the idle task of core 0;
+  // this raises its time to the longest pass known and adds the loop, which then restarts the device when it hangs.
+  // On ESP-IDF 4.4 a second init only changes the time and the panic. The start above is not watched: it runs once.
+  esp_task_wdt_init(board::kLoopWatchdogSeconds, true);
+  if (esp_task_wdt_add(nullptr) != ESP_OK) eventLog.log("Boot: the loop could not be put under the watchdog");
 }
 
 // Times a part of the loop pass for the statistics line (decisions D-20, D-25).
@@ -282,6 +345,8 @@ struct SectionTimer {
 
 void loop() {
   using Section = board::LoopStats::Section;
+  esp_task_wdt_reset();  // one pass, one feed: a pass that never ends restarts the device (D-76)
+  appOpen = runtime && runtime->stack().visibleId() == ui::screen::kRecorder ? kRecorderOpen : 0;
   const uint32_t now = millis();
   const uint32_t passStartUs = micros();
   {
@@ -304,15 +369,20 @@ void loop() {
 
   {
     SectionTimer timer(Section::Housekeeping);
-    // The cell is protected by the firmware (D-5): a minute below the limit on the battery switches off.
+    // The cell is protected by the firmware (D-5): a minute below the empty line on the battery switches off, and a
+    // minute in standby below the reserve line too, so that the device can be switched on once more (D-71).
     if (now - lastVoltageCheckMs >= 5000) {
       lastVoltageCheckMs = now;
       const int mv = power->batteryMillivolts();
       const bool onBattery = !power->externalPower();
-      if (!onBattery) lowVoltageOff = false;   // a switch-off the cable refused is asked again after the next discharge
-      if (lowVoltageGuard.update(now, mv, onBattery) && !lowVoltageOff) {
-        lowVoltageOff = true;
-        eventLog.log("Battery: " + std::to_string(mv) + " mV for a minute, switching off to protect the cell");
+      if (!onBattery) lowVoltageOff = board::SwitchOff::None;   // a switch-off the cable refused is asked again after the next discharge
+      const board::SwitchOff why = lowVoltageGuard.update(now, mv, onBattery, inStandby);
+      if (why != board::SwitchOff::None && lowVoltageOff == board::SwitchOff::None) {
+        lowVoltageOff = why;
+        eventLog.log("Battery: " + std::to_string(mv) +
+                     (why == board::SwitchOff::Reserve
+                          ? " mV for a minute in standby, switching off and keeping the reserve"
+                          : " mV for a minute, switching off to protect the cell"));
         runtime->core().requestPowerOff();
       }
     }
@@ -322,6 +392,7 @@ void loop() {
   {
     SectionTimer timer(Section::Step);
     decision = runtime->step(now);
+    inStandby = decision.standby;
   }
 
   {

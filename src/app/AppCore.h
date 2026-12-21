@@ -216,6 +216,10 @@ public:
   // clearSettingsWrite(). The host calls ConfigWriter::writeSettings() then clears it.
   bool settingsNeedWrite() const { return settingsNeedWrite_; }
   void clearSettingsWrite() { settingsNeedWrite_ = false; }
+  // The parents' page wrote settings.toml: it applies at the restart, and until then the host must not write
+  // it from this profile, which would undo what they saved.
+  void settingsReplacedOnCard() { settingsReplaced_ = true; }
+  bool settingsWereReplacedOnCard() const { return settingsReplaced_; }
 
   // --- self test ---
   void playTestPattern(HapticPattern pattern) { haptic_.play(pattern); }
@@ -250,6 +254,7 @@ private:
   i18n::Translator& translator_;
   Profile profile_;
   bool settingsNeedWrite_ = false;
+  bool settingsReplaced_ = false;
   std::string firmware_;
   Logger logger_;
   DropLog drops_;

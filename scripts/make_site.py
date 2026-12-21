@@ -49,7 +49,7 @@ NATIVE = re.compile(r'(<a\b[^>]*?\sdata-native="([^"]+)"[^>]*>)(</a>)')
 # A number, written the way of the page's language ("2500+" -> "2,500+" in English, "2.500+" in German, "2 500+" in
 # French with a narrow no-break space); the script writes the same with toLocaleString.
 NUMBER = re.compile(r'(<([a-z]+)\b[^>]*?\sdata-number="(\d+)([^"]*)"[^>]*>)(</\2>)')
-GROUPING = {"de": ".", "fr": "\u202f"}
+GROUPING = {"de": ".", "fr": "\u202f", "cs": "\u00a0", "sk": "\u00a0"}
 # The keys the script asks for by name (the screen names, the keys of the device, the status line).
 SCRIPT_KEY = re.compile(r'"(site\.[a-z0-9.-]+)"')
 

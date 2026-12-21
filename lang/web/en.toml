@@ -38,13 +38,14 @@ config.interface.language.help = "Language code of the interface (e.g. en, de, f
 
 config.sms.label = "SMS"
 config.sms.language.label = "SMS language"
-config.sms.language.help = "Language for SMS messages the device sends (e.g. en, de, fr)."
+config.sms.language.help = "Language of the SMS the device sends. Empty: the language of the interface."
+config.sms.language.same.label = "Same as the interface language"
 config.sms.extra_trigger_words.label = "Extra trigger words"
 config.sms.extra_trigger_words.help = "Additional words that trigger a remote location query, besides the built-in trigger words of all installed languages. Separate several with commas."
 
 config.features.label = "Features"
 config.features.free_text.label = "Free text"
-config.features.free_text.help = "Allow the child to write free-text messages and choose any recipient."
+config.features.free_text.help = "Allow the child to write free-text messages and choose any recipient. This also allows short codes and premium-rate numbers (they cost money)."
 config.features.radio.label = "Radio"
 config.features.radio.help = "Allow the long-range radio (it still starts only on request)."
 config.features.parent_tools.label = "Parent tools"
@@ -59,6 +60,8 @@ config.features.modem_sleep.label = "Modem sleep"
 config.features.modem_sleep.help = "Allow the modem to sleep when idle to save battery."
 
 config.remote_queries.label = "Remote queries"
+config.remote_queries.enabled.label = "Answer position queries"
+config.remote_queries.enabled.help = "Whether the device answers a parent's position query. Off: every query is refused, no reply is sent, the refusal is logged. An answer always stays in the history."
 config.remote_queries.notice.label = "Query notice"
 config.remote_queries.notice.help = "How visible a remote location query is on the device: silent (log only), history (also in the message history), or notify (history and a notice)."
 config.remote_queries.notice.silent.label = "Silent (log only)"
@@ -99,6 +102,12 @@ config.radio.peer.help = "Name of the device to send radio messages to when no r
 
 # Home screen: which tiles of the second page the child sees
 config.home.label = "Home screen: second page"
+config.recorder.label = "Voice recorder"
+config.recorder.help = "The recordings stay on the card and are never sent over the mobile network."
+config.recorder.enabled.label = "Voice recorder"
+config.recorder.enabled.help = "Shows the voice recorder on the home screen. Not during school time. Recording other people without their consent may be against the law."
+config.recorder.longest_minutes.label = "Longest recording (minutes)"
+config.recorder.longest_minutes.help = "A recording until stopped ends after this many minutes. An hour of recording costs about an hour of battery."
 config.home.network.label = "Tile \"Network\""
 config.home.gps.label = "Tile \"GPS\""
 config.home.clock.label = "Tile \"Clock\""
