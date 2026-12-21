@@ -44,6 +44,11 @@ public:
   // Receives, sends from the queue, counts the ACK windows. Cheap when nothing is happening.
   void loop();
 
+  // A packet waits to be sent at a later time (an ACK goes 200 ms after the message it answers). Nothing on the
+  // radio's lines announces that time, so the caller must not put the processor to sleep while this holds
+  // (device/Sleep.h).
+  bool hasWork() const;
+
   // Announces this node once (an advertisement, flooded, so that nodes in range learn it as a contact).
   bool advertise();
 

@@ -484,8 +484,10 @@ void loop() {
   // The pass is timed without the sleep or the pause that ends it (decisions D-20, D-25; docs/hardware/device-console.md).
   const uint32_t workUs = micros() - passStartUs;
   uint32_t sleptMs = 0;
-  // A packet the radio holds (its DIO1 is high) is read at the next pass, not after a sleep (device/Sleep.h).
-  if (decision.cpuMaySleep && !haptic.busy() && decision.cpuSleepMs > 0 && !(meshRadio && radioLineHigh())) {
+  // A packet the radio holds (its DIO1 is high) is read at the next pass, not after a sleep, and a packet MeshCore
+  // waits to send (an ACK) leaves at its time, not at the next wake of the timer (device/Sleep.h).
+  if (decision.cpuMaySleep && !haptic.busy() && decision.cpuSleepMs > 0 &&
+      !(meshRadio && (radioLineHigh() || meshRadio->hasWork()))) {
     const uint32_t before = millis();
     const SleepReport report = lightSleep(decision.cpuSleepMs, meshRadio != nullptr);
     // A sleep that nothing ended did not happen: the processor went down and came up at once (a wake line already

@@ -19,6 +19,15 @@
 // handler once when they are let go (held, a level interrupt would fire again and again before the edge is
 // back). This is how MeshCore's own ESP32Board::sleep() does it on the same platform; not verified on this
 // device (open point 9).
+//
+// DIO1 tells only of a packet on the air. A packet MeshCore holds in its queue for a later time raises nothing: the
+// ACK of a received message goes 200 ms after it (TXT_ACK_DELAY), and the airtime budget or a busy channel can
+// hold a packet back. A sleep would then end only at the timer, up to two seconds later, while the sender waits for
+// the ACK about 2.7 s for one hop at this setting (500 + (6 x airtime + 250) ms by MeshCore's own formula, a short
+// packet being about 320 ms on air): the ACK would come late and the message count as not confirmed. So the loop
+// does not call this while MeshCore has a packet queued (MeshCoreRadio::hasWork()), the condition MeshCore's own
+// firmware puts before its sleep (`hasPendingWork()` in its examples). The received message, whose ACK is queued
+// with it, is then taken at the next pass, not after a sleep.
 
 #include <Arduino.h>
 #include <driver/gpio.h>

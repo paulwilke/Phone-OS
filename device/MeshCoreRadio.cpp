@@ -79,6 +79,10 @@ public:
   mesh::LocalIdentity& identityNow() { return self_id; }
   mesh::RTCClock* clock() { return getRTCClock(); }
   unsigned long now() { return _ms->getMillis(); }
+  // A packet waits in MeshCore's queue for its time: an ACK, which goes TXT_ACK_DELAY (200 ms) after the message it
+  // answers, a message or an advertisement of ours, or a packet the airtime budget or a busy channel holds back.
+  // MeshCore's own firmware does not sleep then (`hasPendingWork()` of its examples tests the same count).
+  bool sending() const { return _mgr->getOutboundTotal() > 0; }
 
   std::deque<RadioMessage> inbox;
   std::deque<Pending> pending;
@@ -275,6 +279,8 @@ void MeshCoreRadio::loop() {
   m.node.clock()->tick();
   m.node.expire();
 }
+
+bool MeshCoreRadio::hasWork() const { return impl_->up && impl_->node.sending(); }
 
 bool MeshCoreRadio::advertise() {
   Impl& m = *impl_;
