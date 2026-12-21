@@ -39,6 +39,8 @@ struct ScreenContext {
   bool motionSensor = false;
   // The build has the voice recorder and the device a sound path (D-77); the parents still switch the tile on.
   bool recorder = false;
+  // The build has the book reader (D-82); the parents still switch the tile on.
+  bool reader = false;
 };
 
 class AppScreen : public Screen {

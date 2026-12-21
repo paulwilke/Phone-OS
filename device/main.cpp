@@ -114,6 +114,7 @@ Esp32Sound sound(codec, modemTransport.speaker());
 #endif
 // The crash lock of an app (D-77): which app's page was open, kept through a restart that is not a power cut.
 constexpr uint32_t kRecorderOpen = 0x52454331;   // "REC1"
+constexpr uint32_t kReaderOpen = 0x52454144;     // "READ" (D-82)
 RTC_NOINIT_ATTR uint32_t appOpen;
 board::TimeSync timeSync(deviceClock, eventLog);
 
@@ -287,6 +288,14 @@ void setup() {
         configStore.write("/config/settings.toml", settings))
       eventLog.log("Recorder: switched off, its page was open when the firmware failed; the parents switch it on again");
   }
+  // The reader opens a book from the card, a file nobody here checked: one that makes it fail must not do so at
+  // every start of the page.
+  if (board::startedAfterFailure(cause) && appOpen == kReaderOpen) {
+    std::string settings;
+    if (configStore.read("/config/settings.toml", settings, 32768) && config::switchOffApp(settings, "reader") &&
+        configStore.write("/config/settings.toml", settings))
+      eventLog.log("Reader: switched off, its page was open when the firmware failed; the parents switch it on again");
+  }
   appOpen = 0;
   const config::ConfigLoader::Result loaded = config::ConfigLoader(configStore).load();
   batteryMah = loaded.profile.batteryCapacityMah;
@@ -346,7 +355,10 @@ struct SectionTimer {
 void loop() {
   using Section = board::LoopStats::Section;
   esp_task_wdt_reset();  // one pass, one feed: a pass that never ends restarts the device (D-76)
-  appOpen = runtime && runtime->stack().visibleId() == ui::screen::kRecorder ? kRecorderOpen : 0;
+  {
+    const uint8_t visible = runtime ? runtime->stack().visibleId() : 0;
+    appOpen = !runtime ? 0 : visible == ui::screen::kRecorder ? kRecorderOpen : visible == ui::screen::kReader ? kReaderOpen : 0;
+  }
   const uint32_t now = millis();
   const uint32_t passStartUs = micros();
   {

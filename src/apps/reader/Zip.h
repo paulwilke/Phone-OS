@@ -1,0 +1,63 @@
+#pragma once
+
+// The ZIP container of an EPUB (D-82): its directory, and one entry at a time, stored or deflated.
+//
+// The archive is read through a ByteSource at offsets, so a book is never read whole: the directory once, then the
+// entries a chapter needs. ZIP64, encryption and methods other than "stored" and "deflate" are refused; EPUBs use
+// none of them.
+
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace apps {
+namespace reader {
+
+// Bytes of a file at an offset: a book in the reader's folder on the card, or a string in a test.
+class ByteSource {
+public:
+  virtual ~ByteSource() = default;
+  virtual int64_t size() = 0;   // -1: unreadable
+  // Exactly `n` bytes at `offset` into `out` (replaced); false when they are not there.
+  virtual bool read(uint64_t offset, size_t n, std::string& out) = 0;
+};
+
+class Zip {
+public:
+  // The largest directory read (a book has a few hundred entries of under 100 bytes each).
+  static constexpr size_t kMaxDirectory = 512 * 1024;
+
+  enum class Error : uint8_t {
+    None,
+    Unreadable,    // the source gave no bytes
+    NotZip,        // no end of a ZIP directory, or a directory that does not hold together
+    Unsupported,   // encrypted, ZIP64, or a method other than stored or deflate
+    TooLarge,      // the entry is larger than the limit
+    Broken,        // the entry's data does not unpack
+  };
+
+  struct Entry {
+    std::string name;
+    uint16_t method = 0;
+    bool encrypted = false;
+    uint32_t packed = 0;
+    uint32_t size = 0;
+    uint32_t local = 0;   // offset of the local header
+  };
+
+  // Reads the directory. The source must outlive the Zip.
+  Error open(ByteSource& source);
+  const std::vector<Entry>& entries() const { return entries_; }
+  // The entry with exactly this name, or nullptr.
+  const Entry* find(std::string_view name) const;
+  // The entry's bytes, unpacked, into `out` (replaced); at most `limit` bytes.
+  Error read(const Entry& entry, std::string& out, size_t limit);
+
+private:
+  ByteSource* source_ = nullptr;
+  std::vector<Entry> entries_;
+};
+
+}  // namespace reader
+}  // namespace apps

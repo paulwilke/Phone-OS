@@ -306,6 +306,11 @@ void applyRecorder(const toml::Value& sec, Profile& p, std::vector<Diagnostic>& 
   }
 }
 
+// The book reader (D-82): off unless the parents switch it on.
+void applyReader(const toml::Value& sec, Profile& p, std::vector<Diagnostic>& d) {
+  if (const toml::Value* v = sec.find("enabled")) checkBool(*v, "settings", "reader.enabled", d, p.reader.enabled);
+}
+
 void applyRadio(const toml::Value& sec, Profile& p, std::vector<Diagnostic>& d) {
   if (const toml::Value* v = sec.find("name")) checkStr(*v, "settings", "radio.name", 0, 32, d, p.radioName);
   if (const toml::Value* v = sec.find("peer")) checkStr(*v, "settings", "radio.peer", 0, 32, d, p.radioPeer);
@@ -387,7 +392,7 @@ void applyTileEntry(const toml::Value& entry, std::vector<std::string>& callTarg
 
 static const char* kSettingsTopLevel[] = {
   "child", "display", "modem", "battery", "interface", "sms", "features", "remote_queries",
-  "time", "log", "wifi", "radio", "mesh", "home", "quiet_hours", "tiles", "recorder", nullptr
+  "time", "log", "wifi", "radio", "mesh", "home", "quiet_hours", "tiles", "recorder", "reader", nullptr
 };
 
 void loadSettings(const toml::Value& root, Profile& p, std::vector<Diagnostic>& d) {
@@ -444,6 +449,10 @@ void loadSettings(const toml::Value& root, Profile& p, std::vector<Diagnostic>& 
   if (const toml::Value* s = root.find("recorder")) {
     checkLeafKeys(d, *s, "settings", "recorder");
     applyRecorder(*s, p, d);
+  }
+  if (const toml::Value* s = root.find("reader")) {
+    checkLeafKeys(d, *s, "settings", "reader");
+    applyReader(*s, p, d);
   }
 
   // [radio] with [mesh] as alias for cards from the previous firmware

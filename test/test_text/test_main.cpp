@@ -20,7 +20,11 @@ void tearDown() {}
 
 namespace {
 
-const FontSize kSizes[] = {FontSize::Small, FontSize::Text, FontSize::Tile, FontSize::Large};
+const FontSize kSizes[] = {FontSize::Small, FontSize::Text,      FontSize::Tile,
+                           FontSize::Large, FontSize::BookSmall, FontSize::BookLarge};
+
+// The book reader's sizes (D-82) hold the letters and punctuation of the charset, not its symbols.
+bool lettersOnly(FontSize s) { return s == FontSize::BookSmall || s == FontSize::BookLarge; }
 
 const char* sizeName(FontSize s) {
   switch (s) {
@@ -28,6 +32,8 @@ const char* sizeName(FontSize s) {
     case FontSize::Text: return "text";
     case FontSize::Tile: return "tile";
     case FontSize::Large: return "large";
+    case FontSize::BookSmall: return "book-small";
+    case FontSize::BookLarge: return "book-large";
   }
   return "?";
 }
@@ -160,13 +166,16 @@ void test_decode_always_makes_progress_on_every_byte_pair() {
 // ---- the character set ----------------------------------------------------------------------
 
 void test_every_font_has_exactly_the_characters_of_the_charset() {
-  const std::set<uint32_t> wanted = charsetFromFile();
-  TEST_ASSERT_EQUAL(229, wanted.size());   // 228 and the power symbol
+  std::set<uint32_t> symbols;
+  const std::set<uint32_t> wanted = charsetFromFile(&symbols);
+  TEST_ASSERT_EQUAL(240, wanted.size());   // 228, the power symbol and the eleven marks of books (D-82)
+  TEST_ASSERT_EQUAL(11, symbols.size());
   for (FontSize s : kSizes) {
     const Font& f = font(s);
     for (uint32_t c = 0; c < 0x20000; ++c) {
       const bool has = f.find(c) != nullptr;
-      if (has != (wanted.count(c) == 1)) {
+      const bool want = wanted.count(c) == 1 && !(lettersOnly(s) && symbols.count(c) == 1);
+      if (has != want) {
         char message[80];
         snprintf(message, sizeof message, "%s: U+%04X is %s", sizeName(s), c, has ? "extra" : "missing");
         TEST_FAIL_MESSAGE(message);
@@ -178,7 +187,7 @@ void test_every_font_has_exactly_the_characters_of_the_charset() {
 void test_characters_outside_the_charset_get_the_replacement_glyph() {
   for (FontSize s : kSizes) {
     const Font& f = font(s);
-    for (uint32_t c : {0x00u, 0x0Au, 0x1Fu, 0x7Fu, 0x80u, 0x9Fu, 0x100u, 0x2026u, 0xFFFDu, 0x1F600u}) {
+    for (uint32_t c : {0x00u, 0x0Au, 0x1Fu, 0x7Fu, 0x80u, 0x9Fu, 0x100u, 0x2012u, 0x2027u, 0xFFFDu, 0x1F600u}) {
       TEST_ASSERT_TRUE_MESSAGE(f.find(c) == nullptr, at(s, "has a glyph it must not have").c_str());
       TEST_ASSERT_TRUE(&f.glyph(c) == &f.glyphs[0]);
     }
@@ -209,7 +218,8 @@ void test_the_ink_of_every_glyph_stays_inside_its_cell() {
 void test_line_heights_and_proportions() {
   struct Expect { FontSize s; int line, ascent, cap; };
   for (const Expect& e : {Expect{FontSize::Small, 17, 14, 11}, Expect{FontSize::Text, 22, 18, 14},
-                          Expect{FontSize::Tile, 29, 24, 19}, Expect{FontSize::Large, 38, 31, 25}}) {
+                          Expect{FontSize::Tile, 29, 24, 19}, Expect{FontSize::Large, 38, 31, 25},
+                          Expect{FontSize::BookSmall, 20, 16, 12}, Expect{FontSize::BookLarge, 29, 24, 19}}) {
     const Font& f = font(e.s);
     TEST_ASSERT_EQUAL_MESSAGE(e.line, f.lineHeight(), sizeName(e.s));
     TEST_ASSERT_EQUAL_MESSAGE(e.ascent, f.ascent, sizeName(e.s));

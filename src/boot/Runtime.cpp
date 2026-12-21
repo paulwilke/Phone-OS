@@ -63,7 +63,7 @@ Runtime::Runtime(const Capabilities& capabilities, i18n::Translator& translator,
             capabilities.log, translator, loaded_.profile),
       stack_(ui::screen::kHome),
       home_(ui::ScreenContext{core_, translator, stack_, session_, capabilities.motion != nullptr,
-                              PHONE_OS_APP_RECORDER && capabilities.sound != nullptr}),
+                              PHONE_OS_APP_RECORDER && capabilities.sound != nullptr, PHONE_OS_APP_READER != 0}),
       lock_(ui::ScreenContext{core_, translator, stack_, session_}),
       clock_(ui::ScreenContext{core_, translator, stack_, session_}),
       phone_(ui::ScreenContext{core_, translator, stack_, session_}),
@@ -85,12 +85,20 @@ Runtime::Runtime(const Capabilities& capabilities, i18n::Translator& translator,
       motion_(ui::ScreenContext{core_, translator, stack_, session_}, motionSource_),
       selfTest_(ui::ScreenContext{core_, translator, stack_, session_}),
       web_(capabilities.tcp, capabilities.store, capabilities.assets, core_, translator),
-#if PHONE_OS_APP_RECORDER
+#if PHONE_OS_ANY_APP
       appServices_(core_),
+#endif
+#if PHONE_OS_APP_RECORDER
       recorderFolder_(capabilities.store, "/memos"),
       recorder_(capabilities.sound ? *capabilities.sound : static_cast<Sound&>(noSound_), recorderFolder_, appServices_),
       recorderView_(recorder_, translator),
       recorderPage_(ui::ScreenContext{core_, translator, stack_, session_}, recorderView_),
+#endif
+#if PHONE_OS_APP_READER
+      readerFolder_(capabilities.store, "/books", apps::Folder::Names::Unicode),
+      reader_(readerFolder_, appServices_),
+      readerView_(reader_, translator),
+      readerPage_(ui::ScreenContext{core_, translator, stack_, session_}, readerView_),
 #endif
       lastFrameMs_(nowMs) {
   core_.setFirmware(capabilities.firmware);
@@ -129,6 +137,9 @@ Runtime::Runtime(const Capabilities& capabilities, i18n::Translator& translator,
   // A recording a restart cut short gets its length now; only when the parents have the recorder on.
   if (loaded_.profile.recorder.enabled && capabilities.sound) recorder_.repair();
 #endif
+#if PHONE_OS_APP_READER
+  stack_.add(ui::screen::kReader, readerPage_);
+#endif
   stack_.setLockScreen(ui::screen::kLock);
   stack_.setAutoLockSeconds(kAutoLockSeconds);
   // The three keys under the screen act the same on every screen, like the home key of a phone.
@@ -144,10 +155,15 @@ PowerDecision Runtime::step(uint32_t nowMs) {
   // The panel keeps its picture without current, so "the display is on" means somebody may be looking:
   // not while the device is locked, which is how it goes into the pocket.
   PowerDecision decision = core_.poll(!stack_.locked(), untilFrame);
+#if PHONE_OS_ANY_APP
+  appServices_.setNow(nowMs);
+#endif
+#if PHONE_OS_APP_READER
+  reader_.poll(nowMs);   // school time, the titles of new books, the minute's save (D-82)
+#endif
 #if PHONE_OS_APP_RECORDER
   // The recorder moves its samples every pass. While it records or plays the processor stays awake for the
   // sound task; the modem may still sleep, which is why this is not "pending work" (D-77).
-  appServices_.setNow(nowMs);
   recorder_.poll(nowMs);
   if (recorder_.needsCpu()) {
     decision.cpuMaySleep = false;

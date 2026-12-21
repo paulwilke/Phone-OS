@@ -62,6 +62,12 @@
 #if PHONE_OS_APP_RECORDER
 #include "../apps/recorder/Recorder.h"
 #include "../apps/recorder/RecorderView.h"
+#endif
+#if PHONE_OS_APP_READER
+#include "../apps/reader/Reader.h"
+#include "../apps/reader/ReaderView.h"
+#endif
+#if PHONE_OS_ANY_APP
 #include "../ui/screens/AppHostScreen.h"
 #endif
 #include "../web/WebAssets.h"
@@ -130,6 +136,9 @@ public:
 #if PHONE_OS_APP_RECORDER
   apps::Recorder& recorder() { return recorder_; }
 #endif
+#if PHONE_OS_APP_READER
+  apps::reader::Reader& reader() { return reader_; }
+#endif
   ui::ScreenStack& stack() { return stack_; }
   WebService& web() { return web_; }
   i18n::Translator& translator() { return translator_; }
@@ -171,14 +180,23 @@ private:
   ui::MotionScreen motion_;
   ui::SelfTestScreen selfTest_;
   WebService web_;
+#if PHONE_OS_ANY_APP
+  AppServices appServices_;
+#endif
 #if PHONE_OS_APP_RECORDER
   // The voice recorder (D-77): its folder on the card, its logic, its page in the device's frame.
-  AppServices appServices_;
   NoSound noSound_;
   apps::Folder recorderFolder_;
   apps::Recorder recorder_;
   apps::RecorderView recorderView_;
   ui::AppHostScreen recorderPage_;
+#endif
+#if PHONE_OS_APP_READER
+  // The book reader (D-82): /books on the card, with the names a computer gives a copied book.
+  apps::Folder readerFolder_;
+  apps::reader::Reader reader_;
+  apps::reader::ReaderView readerView_;
+  ui::AppHostScreen readerPage_;
 #endif
 
   uint32_t lastFrameMs_ = 0;

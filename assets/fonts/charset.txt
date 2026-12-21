@@ -49,6 +49,20 @@ char 0153   # œ
 char 0178   # Ÿ
 char 20AC   # €
 
+# The punctuation of books (the book reader, D-82): dashes, the German, Czech and Slovak quotation
+# marks, the apostrophe, the ellipsis.
+char 2013   # – en dash
+char 2014   # — em dash
+char 2018   # ‘
+char 2019   # ’ also the apostrophe of typeset text
+char 201A   # ‚
+char 201C   # “
+char 201D   # ”
+char 201E   # „
+char 2026   # …
+char 2039   # ‹
+char 203A   # ›
+
 # The symbols of the controls and tiles, as they are written in the catalogs.
 symbol 21B5 enter       # ↵
 symbol 232B backspace   # ⌫

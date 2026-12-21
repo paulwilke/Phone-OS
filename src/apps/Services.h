@@ -42,14 +42,20 @@ public:
 
 // The app's own folder on the card. Names are plain file names (letters, digits, . _ -), never paths: the app
 // cannot reach another folder through it.
+//
+// The book reader's folder also takes the names a computer gives a copied book (D-82): any UTF-8 name with
+// spaces and letters such as umlauts, still never a path: no slash or backslash, no control character, nothing
+// that starts with a dot (so neither "." nor ".."), at most 255 bytes.
 class Folder {
 public:
   struct Entry {
     std::string name;
     int64_t size = 0;
   };
+  enum class Names : uint8_t { Plain, Unicode };
 
-  Folder(ConfigStore& store, std::string dir) : store_(store), dir_(std::move(dir)) {}
+  Folder(ConfigStore& store, std::string dir, Names names = Names::Plain)
+      : store_(store), dir_(std::move(dir)), names_(names) {}
 
   static bool validName(std::string_view name) {
     if (name.empty() || name.size() > 40 || name[0] == '.') return false;
@@ -60,25 +66,43 @@ public:
     return true;
   }
 
+  static bool validUnicodeName(std::string_view name) {
+    if (name.empty() || name.size() > 255 || name[0] == '.') return false;
+    for (size_t i = 0; i < name.size();) {
+      const uint8_t c = (uint8_t)name[i];
+      if (c < 0x20 || c == 0x7F || c == '/' || c == '\\') return false;
+      size_t len = c < 0x80 ? 1 : (c & 0xE0) == 0xC0 ? 2 : (c & 0xF0) == 0xE0 ? 3 : (c & 0xF8) == 0xF0 ? 4 : 0;
+      if (len == 0 || i + len > name.size() || (len == 2 && c < 0xC2)) return false;
+      for (size_t k = 1; k < len; ++k)
+        if (((uint8_t)name[i + k] & 0xC0) != 0x80) return false;
+      i += len;
+    }
+    return true;
+  }
+
+  bool valid(std::string_view name) const { return names_ == Names::Unicode ? validUnicodeName(name) : validName(name); }
+
   // The files of the folder (no directories); empty when the folder does not exist yet.
   std::vector<Entry> list() {
     std::vector<FileEntry> all;
     std::vector<Entry> out;
     if (!store_.list(dir_, all)) return out;
     for (const FileEntry& e : all)
-      if (!e.isDir && validName(e.name)) out.push_back({e.name, (int64_t)e.size});
+      if (!e.isDir && valid(e.name)) out.push_back({e.name, (int64_t)e.size});
     return out;
   }
-  int64_t size(const std::string& name) { return validName(name) ? store_.fileSize(path(name)) : -1; }
+  int64_t size(const std::string& name) { return valid(name) ? store_.fileSize(path(name)) : -1; }
   bool read(const std::string& name, uint64_t offset, std::string& out, size_t max) {
     out.clear();
-    return validName(name) && store_.readAt(path(name), offset, out, max);
+    return valid(name) && store_.readAt(path(name), offset, out, max);
   }
-  bool append(const std::string& name, std::string_view data) { return validName(name) && store_.append(path(name), data); }
+  // The whole file, replaced through the card's safe write.
+  bool write(const std::string& name, std::string_view data) { return valid(name) && store_.write(path(name), data); }
+  bool append(const std::string& name, std::string_view data) { return valid(name) && store_.append(path(name), data); }
   bool writeAt(const std::string& name, uint64_t offset, std::string_view data) {
-    return validName(name) && store_.writeAt(path(name), offset, data);
+    return valid(name) && store_.writeAt(path(name), offset, data);
   }
-  bool remove(const std::string& name) { return validName(name) && store_.remove(path(name)); }
+  bool remove(const std::string& name) { return valid(name) && store_.remove(path(name)); }
   int64_t freeBytes() { return store_.freeBytes(); }
   const std::string& dir() const { return dir_; }
 
@@ -87,6 +111,7 @@ private:
 
   ConfigStore& store_;
   std::string dir_;
+  Names names_;
 };
 
 }  // namespace apps

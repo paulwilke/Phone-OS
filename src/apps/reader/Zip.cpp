@@ -1,0 +1,97 @@
+#include "apps/reader/Zip.h"
+
+#include "apps/reader/Inflate.h"
+
+namespace apps {
+namespace reader {
+
+namespace {
+
+constexpr uint32_t kEndSignature = 0x06054b50;
+constexpr uint32_t kEntrySignature = 0x02014b50;
+constexpr uint32_t kLocalSignature = 0x04034b50;
+constexpr size_t kEndSize = 22;
+constexpr size_t kMaxComment = 0xFFFF;
+
+uint16_t u16(const std::string& s, size_t at) { return (uint16_t)((uint8_t)s[at] | (uint8_t)s[at + 1] << 8); }
+uint32_t u32(const std::string& s, size_t at) { return (uint32_t)u16(s, at) | (uint32_t)u16(s, at + 2) << 16; }
+
+}  // namespace
+
+Zip::Error Zip::open(ByteSource& source) {
+  source_ = &source;
+  entries_.clear();
+  const int64_t size = source.size();
+  if (size < 0) return Error::Unreadable;
+  if ((uint64_t)size < kEndSize) return Error::NotZip;
+  // The end record is the last thing in the file, followed only by a comment of at most 64 KB.
+  const uint64_t tailSize = (uint64_t)size < kEndSize + kMaxComment ? (uint64_t)size : kEndSize + kMaxComment;
+  std::string tail;
+  if (!source.read((uint64_t)size - tailSize, (size_t)tailSize, tail)) return Error::Unreadable;
+  size_t end = std::string::npos;
+  for (size_t i = tail.size() - kEndSize + 1; i-- > 0;) {
+    if (u32(tail, i) == kEndSignature) {
+      end = i;
+      break;
+    }
+  }
+  if (end == std::string::npos) return Error::NotZip;
+  const uint16_t count = u16(tail, end + 10);
+  const uint32_t dirSize = u32(tail, end + 12);
+  const uint32_t dirOffset = u32(tail, end + 16);
+  if (count == 0xFFFF || dirSize == 0xFFFFFFFF || dirOffset == 0xFFFFFFFF) return Error::Unsupported;   // ZIP64
+  if ((uint64_t)dirOffset + dirSize > (uint64_t)size || dirSize > kMaxDirectory) return Error::NotZip;
+  std::string dir;
+  if (!source.read(dirOffset, dirSize, dir)) return Error::Unreadable;
+  size_t at = 0;
+  for (uint16_t i = 0; i < count; ++i) {
+    if (dir.size() - at < 46 || u32(dir, at) != kEntrySignature) return Error::NotZip;
+    Entry e;
+    e.encrypted = (u16(dir, at + 8) & 1) != 0;
+    e.method = u16(dir, at + 10);
+    e.packed = u32(dir, at + 20);
+    e.size = u32(dir, at + 24);
+    const size_t nameLen = u16(dir, at + 28), extraLen = u16(dir, at + 30), commentLen = u16(dir, at + 32);
+    e.local = u32(dir, at + 42);
+    if (dir.size() - at - 46 < nameLen + extraLen + commentLen) return Error::NotZip;
+    e.name = dir.substr(at + 46, nameLen);
+    at += 46 + nameLen + extraLen + commentLen;
+    entries_.push_back(std::move(e));
+  }
+  return Error::None;
+}
+
+const Zip::Entry* Zip::find(std::string_view name) const {
+  for (const Entry& e : entries_)
+    if (e.name == name) return &e;
+  return nullptr;
+}
+
+Zip::Error Zip::read(const Entry& entry, std::string& out, size_t limit) {
+  out.clear();
+  if (!source_) return Error::Unreadable;
+  if (entry.encrypted || (entry.method != 0 && entry.method != 8)) return Error::Unsupported;
+  if (entry.size > limit) return Error::TooLarge;
+  std::string head;
+  if (!source_->read(entry.local, 30, head)) return Error::Unreadable;
+  if (u32(head, 0) != kLocalSignature) return Error::NotZip;
+  // The local header has its own name and extra lengths, which may differ from the directory's.
+  const uint64_t data = (uint64_t)entry.local + 30 + u16(head, 26) + u16(head, 28);
+  std::string packed;
+  if (!source_->read(data, entry.packed, packed)) return Error::Unreadable;
+  if (entry.method == 0) {
+    if (packed.size() != entry.size) return Error::Broken;
+    out = std::move(packed);
+    return Error::None;
+  }
+  out.reserve(entry.size);
+  switch (inflate(packed, out, limit)) {
+    case InflateResult::Ok: return out.size() == entry.size ? Error::None : Error::Broken;
+    case InflateResult::TooLarge: return Error::TooLarge;
+    case InflateResult::Broken: break;
+  }
+  return Error::Broken;
+}
+
+}  // namespace reader
+}  // namespace apps

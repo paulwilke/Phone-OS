@@ -1,0 +1,291 @@
+#include "apps/reader/Reader.h"
+
+#include "apps/reader/Hyphenator.h"
+#include "ui/Fonts.h"
+
+namespace apps {
+namespace reader {
+
+namespace {
+
+const char* errorName(BookError e) {
+  switch (e) {
+    case BookError::None: return "no error";
+    case BookError::Unreadable: return "the card gave no bytes";
+    case BookError::NotEpub: return "not a readable EPUB";
+    case BookError::Protected: return "copy protected";
+    case BookError::Empty: return "no text";
+    case BookError::TooLarge: return "a chapter is too large";
+  }
+  return "?";
+}
+
+ui::FontSize bodyFont(int size) {
+  return size <= 0 ? ui::FontSize::BookSmall : size == 1 ? ui::FontSize::Text : ui::FontSize::BookLarge;
+}
+
+}  // namespace
+
+void Reader::enter() {
+  visible_ = true;
+  shelf_.scan();
+  schoolTime_ = services_.conditions().schoolTime;
+  if (!reopen_.empty() && !schoolTime_) open(reopen_);
+  reopen_.clear();
+}
+
+void Reader::leave() {
+  visible_ = false;
+  if (book_) {
+    reopen_ = name_;
+    close();
+  }
+  shelf_.save();
+}
+
+void Reader::poll(uint32_t nowMs) {
+  nowMs_ = nowMs;
+  if (!visible_) return;
+  schoolTime_ = services_.conditions().schoolTime;
+  if (schoolTime_ && book_) {
+    close();
+    services_.log("Reader: school time began, the book was closed");
+  }
+  if (!book_) findTitle();
+  if (shelf_.dirty() && nowMs - savedMs_ >= kSaveEveryMs) {
+    shelf_.save();
+    savedMs_ = nowMs;
+  }
+}
+
+// One book a pass is looked into for its title, so that a shelf of many new books never holds up the loop.
+void Reader::findTitle() {
+  for (ShelfBook& b : shelf_.books()) {
+    if (b.titleKnown) continue;
+    if (b.epub) {
+      EpubBook book(folder_, b.name);
+      if (book.open() == BookError::None) b.title = book.title();
+    } else {
+      TextBook book(folder_, b.name);
+      if (book.open() == BookError::None) b.title = book.firstLine();
+    }
+    b.titleKnown = true;
+    shelf_.markDirty();
+    return;
+  }
+}
+
+bool Reader::open(const std::string& name) {
+  close();
+  error_ = BookError::None;
+  if (schoolTime_) return false;
+  ShelfBook* entry = shelf_.find(name);
+  if (!entry) return false;
+  std::unique_ptr<Book> book;
+  std::string title;
+  if (entry->epub) {
+    auto epub = std::make_unique<EpubBook>(folder_, name);
+    error_ = epub->open();
+    title = epub->title();
+    book = std::move(epub);
+  } else {
+    auto text = std::make_unique<TextBook>(folder_, name);
+    error_ = text->open();
+    title = text->firstLine();
+    book = std::move(text);
+  }
+  if (error_ != BookError::None) {
+    services_.log(std::string("Reader: a book could not be opened: ") + errorName(error_));
+    return false;
+  }
+  if (!title.empty()) entry->title = title;
+  entry->titleKnown = true;
+  book_ = std::move(book);
+  name_ = name;
+  title_ = entry->title.empty() ? Shelf::displayName(name) : entry->title;
+  language_ = book_->language().empty() ? interfaceLanguage_ : book_->language();
+  // Where it was left; a chapter that no longer exists or has no text starts the book again.
+  const size_t chapter = entry->chapter < book_->chapterCount() ? entry->chapter : 0;
+  wantOffset_ = chapter == entry->chapter ? entry->offset : 0;
+  wantLast_ = false;
+  shelf_.touch(*entry);   // sorts the shelf: `entry` points elsewhere from here on
+  if (!load(chapter)) {
+    wantOffset_ = 0;
+    bool found = false;
+    for (size_t c = 0; c < book_->chapterCount() && !found; ++c) found = load(c);
+    if (!found) {
+      if (error_ == BookError::None) error_ = BookError::Empty;
+      services_.log(std::string("Reader: a book could not be opened: ") + errorName(error_));
+      book_.reset();
+      return false;
+    }
+  }
+  error_ = BookError::None;
+  return true;
+}
+
+void Reader::close() {
+  if (!book_) return;
+  remember();
+  book_.reset();
+  flow_.clear();
+  flow_.shrink_to_fit();
+  laidOut_ = false;
+  shelf_.save();
+  savedMs_ = nowMs_;
+}
+
+// Reads a chapter; false (and the chapter before stays) when it cannot be read or has no text.
+bool Reader::load(size_t chapter) {
+  std::string flow;
+  const BookError e = book_->chapter(chapter, flow);
+  if (e != BookError::None) {
+    error_ = e;
+    services_.log(std::string("Reader: a chapter could not be read: ") + errorName(e));
+    return false;
+  }
+  if (flow.empty()) return false;
+  flow_ = std::move(flow);
+  chapter_ = chapter;
+  laidOut_ = false;
+  page_ = 0;
+  return true;
+}
+
+Layout::Hyphenate Reader::hyphenator() const {
+  const HyphenLanguage language = hyphenLanguage(language_);
+  if (language == HyphenLanguage::None) return Layout::Hyphenate();
+  return [language](std::u32string_view letters) { return hyphenate(language, letters); };
+}
+
+void Reader::ensureLayout() {
+  if (laidOut_ || !book_ || width_ <= 0 || height_ <= 0) return;
+  Layout::Style style;
+  style.body = &ui::font(bodyFont(shelf_.textSize()));
+  style.heading = &ui::font(ui::FontSize::Tile);
+  style.width = width_;
+  style.height = height_;
+  layout_.build(flow_, style, hyphenator());
+  laidOut_ = true;
+  page_ = wantLast_ ? layout_.pageCount() - 1 : layout_.pageOf(wantOffset_);
+  wantLast_ = false;
+  remember();
+}
+
+void Reader::setArea(int width, int height) {
+  if (width == width_ && height == height_) return;
+  if (laidOut_) wantOffset_ = layout_.pageStart(page_);
+  width_ = width;
+  height_ = height;
+  laidOut_ = false;
+}
+
+void Reader::setTextSize(int size) {
+  if (laidOut_) wantOffset_ = layout_.pageStart(page_);
+  shelf_.setTextSize(size);
+  laidOut_ = false;
+}
+
+bool Reader::next() {
+  if (!book_) return false;
+  ensureLayout();
+  if (page_ + 1 < layout_.pageCount()) {
+    ++page_;
+    remember();
+    return true;
+  }
+  for (size_t c = chapter_ + 1; c < book_->chapterCount(); ++c) {
+    wantOffset_ = 0;
+    if (load(c)) {
+      ensureLayout();
+      return true;
+    }
+    if (error_ != BookError::None) return false;
+  }
+  return false;
+}
+
+bool Reader::previous() {
+  if (!book_) return false;
+  ensureLayout();
+  if (page_ > 0) {
+    --page_;
+    remember();
+    return true;
+  }
+  for (size_t c = chapter_; c-- > 0;) {
+    if (load(c)) {
+      wantLast_ = true;
+      ensureLayout();
+      return true;
+    }
+    if (error_ != BookError::None) return false;
+  }
+  return false;
+}
+
+bool Reader::atEnd() {
+  if (!book_) return false;
+  ensureLayout();
+  if (page_ + 1 < layout_.pageCount()) return false;
+  // Chapters after this one may all be empty (an index page without text is rare, but the end is the end).
+  return chapter_ + 1 >= book_->chapterCount();
+}
+
+bool Reader::goToChapter(size_t chapter) {
+  if (!book_ || chapter >= book_->chapterCount()) return false;
+  wantOffset_ = 0;
+  if (!load(chapter)) return false;
+  ensureLayout();
+  return true;
+}
+
+std::string Reader::chapterTitle() const { return book_ ? book_->chapterTitle(chapter_) : std::string(); }
+
+std::vector<std::string> Reader::contents() const {
+  std::vector<std::string> out;
+  if (!book_) return out;
+  for (size_t c = 0; c < book_->chapterCount(); ++c) out.push_back(book_->chapterTitle(c));
+  return out;
+}
+
+uint16_t Reader::perMille() {
+  if (!book_) return 0;
+  ensureLayout();
+  if (atEnd()) return 1000;
+  uint64_t total = 0, before = 0;
+  for (size_t c = 0; c < book_->chapterCount(); ++c) {
+    total += book_->weight(c);
+    if (c < chapter_) before += book_->weight(c);
+  }
+  if (total == 0) return 0;
+  const uint64_t within = flow_.empty() ? 0 : book_->weight(chapter_) * layout_.pageStart(page_) / flow_.size();
+  const uint64_t value = (before + within) * 1000 / total;
+  return (uint16_t)(value > 999 ? 999 : value);
+}
+
+const Layout& Reader::layout() {
+  ensureLayout();
+  return layout_;
+}
+
+size_t Reader::page() {
+  ensureLayout();
+  return page_;
+}
+
+void Reader::remember() {
+  if (!book_ || !laidOut_) return;
+  ShelfBook* entry = shelf_.find(name_);
+  if (!entry) return;
+  const uint32_t offset = layout_.pageStart(page_);
+  const uint16_t perMilleNow = perMille();
+  if (entry->chapter == chapter_ && entry->offset == offset && entry->perMille == perMilleNow) return;
+  entry->chapter = (uint32_t)chapter_;
+  entry->offset = offset;
+  entry->perMille = perMilleNow;
+  shelf_.markDirty();
+}
+
+}  // namespace reader
+}  // namespace apps

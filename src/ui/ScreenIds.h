@@ -32,6 +32,7 @@ enum : ScreenId {
   kSelfTest,
   kPower,
   kRecorder,
+  kReader,
   kCount  // not a screen: the number of names
 };
 

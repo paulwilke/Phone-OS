@@ -1,0 +1,210 @@
+#include "apps/reader/Shelf.h"
+
+#include <algorithm>
+#include <cstdlib>
+
+#include "apps/reader/Book.h"
+#include "apps/reader/Xml.h"
+#include "ui/Text.h"
+
+namespace apps {
+namespace reader {
+
+namespace {
+
+constexpr size_t kMaxStateFile = 96 * 1024;
+
+std::vector<std::string> split(const std::string& line, char sep) {
+  std::vector<std::string> out;
+  size_t start = 0;
+  for (;;) {
+    const size_t at = line.find(sep, start);
+    out.push_back(line.substr(start, at == std::string::npos ? std::string::npos : at - start));
+    if (at == std::string::npos) return out;
+    start = at + 1;
+  }
+}
+
+bool number(const std::string& s, uint64_t& out) {
+  if (s.empty() || s.size() > 19) return false;
+  out = 0;
+  for (char c : s) {
+    if (c < '0' || c > '9') return false;
+    out = out * 10 + (uint64_t)(c - '0');
+  }
+  return true;
+}
+
+// A title as the state file can hold it: no tab, no line end, not too long.
+std::string clean(const std::string& title) {
+  std::string out;
+  for (char c : title) out += (c == '\t' || c == '\n' || c == '\r' || c == '\v') ? ' ' : c;
+  if (out.size() > 200) {
+    size_t cut = 200;
+    while (cut > 0 && ((uint8_t)out[cut] & 0xC0) == 0x80) --cut;   // not inside a character
+    out.resize(cut);
+  }
+  return out;
+}
+
+// Lower case for sorting: ASCII and the Latin-1 capitals; enough to put "apfel" next to "Apfel".
+std::string sortKey(const std::string& s) {
+  std::string out;
+  for (size_t pos = 0; pos < s.size();) {
+    uint32_t cp = ui::text::decode(s, pos);
+    if ((cp >= 'A' && cp <= 'Z') || (cp >= 0xC0 && cp <= 0xDE && cp != 0xD7)) cp += 32;
+    xml::appendUtf8(out, cp);
+  }
+  return out;
+}
+
+// A letter and a combining mark as one character, for the letters the fonts have.
+uint32_t compose(uint32_t base, uint32_t mark) {
+  struct Pair {
+    uint32_t base, mark, composed;
+  };
+  static constexpr Pair kPairs[] = {
+      {'a', 0x308, 0xE4},  {'o', 0x308, 0xF6},  {'u', 0x308, 0xFC},  {'A', 0x308, 0xC4},  {'O', 0x308, 0xD6},
+      {'U', 0x308, 0xDC},  {'e', 0x308, 0xEB},  {'i', 0x308, 0xEF},  {'a', 0x301, 0xE1},  {'e', 0x301, 0xE9},
+      {'i', 0x301, 0xED},  {'o', 0x301, 0xF3},  {'u', 0x301, 0xFA},  {'y', 0x301, 0xFD},  {'A', 0x301, 0xC1},
+      {'E', 0x301, 0xC9},  {'I', 0x301, 0xCD},  {'O', 0x301, 0xD3},  {'U', 0x301, 0xDA},  {'Y', 0x301, 0xDD},
+      {'l', 0x301, 0x13A}, {'L', 0x301, 0x139}, {'r', 0x301, 0x155}, {'R', 0x301, 0x154}, {'a', 0x300, 0xE0},
+      {'e', 0x300, 0xE8},  {'c', 0x327, 0xE7},  {'o', 0x302, 0xF4},  {'e', 0x302, 0xEA},  {'a', 0x302, 0xE2},
+      {'c', 0x30C, 0x10D}, {'C', 0x30C, 0x10C}, {'d', 0x30C, 0x10F}, {'D', 0x30C, 0x10E}, {'e', 0x30C, 0x11B},
+      {'E', 0x30C, 0x11A}, {'n', 0x30C, 0x148}, {'N', 0x30C, 0x147}, {'r', 0x30C, 0x159}, {'R', 0x30C, 0x158},
+      {'s', 0x30C, 0x161}, {'S', 0x30C, 0x160}, {'t', 0x30C, 0x165}, {'T', 0x30C, 0x164}, {'z', 0x30C, 0x17E},
+      {'Z', 0x30C, 0x17D}, {'l', 0x30C, 0x13E}, {'L', 0x30C, 0x13D}, {'u', 0x30A, 0x16F}, {'a', 0x30A, 0xE5},
+      {'A', 0x30A, 0xC5},  {'n', 0x303, 0xF1},  {'N', 0x303, 0xD1},
+  };
+  for (const Pair& p : kPairs)
+    if (p.base == base && p.mark == mark) return p.composed;
+  return 0;
+}
+
+}  // namespace
+
+std::string Shelf::displayName(const std::string& fileName) {
+  std::string stem = fileName;
+  const size_t dot = stem.rfind('.');
+  if (dot != std::string::npos && dot > 0) stem.resize(dot);
+  std::u32string cps;
+  for (size_t pos = 0; pos < stem.size();) {
+    const uint32_t cp = ui::text::decode(stem, pos);
+    if (!cps.empty() && cp >= 0x300 && cp < 0x370) {
+      const uint32_t joined = compose(cps.back(), cp);
+      if (joined) cps.back() = joined;
+      continue;   // a mark without its composed letter is left out rather than drawn as a box
+    }
+    cps.push_back(cp == '_' ? ' ' : cp);
+  }
+  std::string out;
+  for (uint32_t cp : cps) xml::appendUtf8(out, cp);
+  return out;
+}
+
+ShelfBook* Shelf::find(const std::string& name) {
+  for (ShelfBook& b : books_)
+    if (b.name == name) return &b;
+  return nullptr;
+}
+
+void Shelf::setTextSize(int size) {
+  if (size < 0) size = 0;
+  if (size >= kSizes) size = kSizes - 1;
+  if (size != size_) dirty_ = true;
+  size_ = size;
+}
+
+void Shelf::touch(ShelfBook& book) {
+  book.lastRead = ++counter_;
+  dirty_ = true;
+  sort();
+}
+
+void Shelf::load(std::vector<ShelfBook>& saved) {
+  std::string text;
+  if (!folder_.read(kStateFile, 0, text, kMaxStateFile)) return;
+  size_t start = 0;
+  while (start < text.size()) {
+    size_t end = text.find('\n', start);
+    if (end == std::string::npos) end = text.size();
+    const std::string line = text.substr(start, end - start);
+    start = end + 1;
+    if (line.compare(0, 5, "size ") == 0) {
+      uint64_t n;
+      if (number(line.substr(5), n) && n < (uint64_t)kSizes) size_ = (int)n;
+      continue;
+    }
+    const std::vector<std::string> f = split(line, '\t');
+    if (f.size() != 8 || f[0] != "book") continue;
+    ShelfBook b;
+    uint64_t bytes, chapter, offset, perMille, lastRead;
+    if (!number(f[2], bytes) || !number(f[3], chapter) || !number(f[4], offset) || !number(f[5], perMille) ||
+        !number(f[6], lastRead) || chapter > 0xFFFFFFu || offset > 0xFFFFFFFFu || perMille > 1000 ||
+        lastRead > 0xFFFFFFFFu)
+      continue;
+    b.name = f[1];
+    b.bytes = (int64_t)bytes;
+    b.chapter = (uint32_t)chapter;
+    b.offset = (uint32_t)offset;
+    b.perMille = (uint16_t)perMille;
+    b.lastRead = (uint32_t)lastRead;
+    b.title = f[7];
+    b.titleKnown = true;
+    counter_ = std::max(counter_, b.lastRead);
+    saved.push_back(std::move(b));
+  }
+}
+
+void Shelf::scan() {
+  std::vector<ShelfBook> saved;
+  size_ = kDefaultSize;
+  load(saved);
+  books_.clear();
+  for (const Folder::Entry& e : folder_.list()) {
+    const bool epub = isEpubName(e.name);
+    if (!epub && !isTextName(e.name)) continue;
+    if (books_.size() >= kMaxBooks) break;
+    ShelfBook b;
+    b.name = e.name;
+    b.bytes = e.size;
+    b.epub = epub;
+    for (const ShelfBook& s : saved) {
+      if (s.name != e.name || s.bytes != e.size) continue;
+      b.title = s.title;
+      b.titleKnown = s.titleKnown;
+      b.chapter = s.chapter;
+      b.offset = s.offset;
+      b.perMille = s.perMille;
+      b.lastRead = s.lastRead;
+    }
+    books_.push_back(std::move(b));
+  }
+  sort();
+}
+
+void Shelf::sort() {
+  std::stable_sort(books_.begin(), books_.end(), [](const ShelfBook& a, const ShelfBook& b) {
+    if (a.lastRead != b.lastRead) return a.lastRead > b.lastRead;
+    const std::string ka = sortKey(a.title.empty() ? displayName(a.name) : a.title);
+    const std::string kb = sortKey(b.title.empty() ? displayName(b.name) : b.title);
+    return ka != kb ? ka < kb : a.name < b.name;
+  });
+}
+
+bool Shelf::save() {
+  if (!dirty_) return true;
+  std::string text = "reader 1\nsize " + std::to_string(size_) + "\n";
+  for (const ShelfBook& b : books_) {
+    if (!b.titleKnown && b.lastRead == 0) continue;
+    text += "book\t" + b.name + "\t" + std::to_string(b.bytes) + "\t" + std::to_string(b.chapter) + "\t" +
+            std::to_string(b.offset) + "\t" + std::to_string(b.perMille) + "\t" + std::to_string(b.lastRead) + "\t" +
+            clean(b.title) + "\n";
+  }
+  if (!folder_.write(kStateFile, text)) return false;
+  dirty_ = false;
+  return true;
+}
+
+}  // namespace reader
+}  // namespace apps
