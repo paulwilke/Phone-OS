@@ -6,7 +6,7 @@ demo fails and says so; a language that lacks a word of the page fails and the k
 markers fails and the marker is named; a result in which a file the page needs is missing fails; the simulator for the
 browser (out/wasm/ of scripts/build_wasm.sh) lands in live/, and a run without it fails and names the script, unless
 --no-live says it is left out. The real page and the real catalogs, assembled over a fake demo and a fake simulator, give
-three pages that each hold the part "Try it live" with its words written in. The demo's graph is one
+one page per language of tools/lang (en, de, fr, cs, sk) that each hold the part "Try it live" with its words written in. The demo's graph is one
 over every language, so each language starts on a state of its own (a picture `demo/<code>/n<start>.png`): the page
 shows its language's, the preview too, and a graph without a start for a language fails.
 
@@ -222,15 +222,27 @@ with tempfile.TemporaryDirectory() as root:
     check(p.returncode == 0 and not os.path.exists(os.path.join(root, "out", "live")),
           "--no-live leaves the simulator out and the run succeeds")
 
-# The real page and the real catalogs, over a fake demo and a fake simulator.
+# The real page and the real catalogs, over a fake demo and a fake simulator. Every language of tools/lang has a page,
+# so the fake demo starts in each of them; a language added later is checked without a change here.
+REAL_CODES = sorted(name[len("site."):-len(".toml")] for name in os.listdir(os.path.join(ROOT, "tools", "lang"))
+                    if name.startswith("site.") and name.endswith(".toml"))
 with tempfile.TemporaryDirectory() as root:
     make_tree(root)
+    real_starts = {code: i for i, code in enumerate(REAL_CODES)}
+    write(os.path.join(root, "demo", "graph.json"), json.dumps({"starts": real_starts}))
+    for code, start in real_starts.items():
+        write(os.path.join(root, "demo", code, f"n{start}.png"), "png")
     args = [sys.executable, SCRIPT, "--site", os.path.join(ROOT, "site"), "--demo", os.path.join(root, "demo"),
             "--version", os.path.join(root, "VERSION"), "--lang", os.path.join(ROOT, "tools", "lang"),
             "--out", os.path.join(root, "real"), "--live", os.path.join(root, "wasm"), "--url", URL]
     p = subprocess.run(args, capture_output=True, text=True)
     check(p.returncode == 0, "the real page and catalogs assemble: " + p.stderr.strip())
-    for code, name in (("en", "index.html"), ("de", "de/index.html"), ("fr", "fr/index.html")):
+    check(len(REAL_CODES) >= 5, f"the real catalogs are found ({', '.join(REAL_CODES)})")
+    for code in REAL_CODES:
+        name = "index.html" if code == "en" else f"{code}/index.html"
+        if not os.path.isfile(os.path.join(root, "real", name)):
+            check(False, f"the {code} page is in the real result")
+            continue
         with open(os.path.join(root, "real", name), encoding="utf-8") as f:
             page = f.read()
         part = re.search(r'<section id="live">(.*?)</section>', page, re.S)
