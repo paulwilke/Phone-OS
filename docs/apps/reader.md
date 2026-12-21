@@ -10,7 +10,7 @@ Model and credit: InkDeck by hasmeni (MIT, <https://github.com/hasmeni/inkdeck>)
 |---|---|---|
 | `[reader] enabled` | `false` | the tile **Books** on the child's page |
 
-The books are `.txt` and `.epub` files directly in `/books/` on the card, put there with a computer. A file may have the name it had there: blanks and letters of any language ("Grimms M&auml;rchen.epub"), up to 120 bytes, still never a path. This is the one folder with such names: the card's path check (`safepath`, `src/app/SafePath.cpp`) allows them for files directly in `/books/` and keeps the narrow rule (letters, digits, `. _ -`) everywhere else. The shelf shows a book by its title: an EPUB's `dc:title`, a text file's first line when it is short (at most 60 bytes), else the file's name without its ending, `_` as a blank. A name a Mac wrote with separate accents is shown composed. At most 300 books are listed.
+The books are `.txt` and `.epub` files directly in `/books/` on the card, put there with a computer or sent from the parents' page (tab **Books**, D-84, [../web/web-interface.md](../web/web-interface.md)). A file may have the name it had there: blanks and letters of any language ("Grimms M&auml;rchen.epub"), up to 120 bytes, still never a path. This is the one folder with such names: the card's path check (`safepath`, `src/app/SafePath.cpp`) allows them for files directly in `/books/` and keeps the narrow rule (letters, digits, `. _ -`) everywhere else. The shelf shows a book by its title: an EPUB's `dc:title`, a text file's first line when it is short (at most 60 bytes), else the file's name without its ending, `_` as a blank. A name a Mac wrote with separate accents is shown composed. At most 300 books are listed.
 
 `/books/reader.pos` is the reader's own file: the text size, and for each book the place (chapter and byte offset), how far it was read, when it was read last, and its title. A book whose size changed is another book and starts at the beginning. A damaged file is ignored.
 
@@ -36,7 +36,7 @@ The books are `.txt` and `.epub` files directly in `/books/` on the card, put th
 
 **The phone's rules.** School time closes the book that is read and refuses to open one; the shelf says "Not during school time." An open book keeps the device unlocked for up to ten minutes after the last key or tap, because a page is read for longer than the device's two minutes; then it locks as always, and unlocking shows the home screen. A call takes the screen as everywhere.
 
-**What it does not do.** No pictures, tables as text only, no fonts or styles of the book, no footnote links, no search, no bookmarks other than the place. Books come onto the card with a computer; an upload over the parents' page is its own change.
+**What it does not do.** No pictures, tables as text only, no fonts or styles of the book, no footnote links, no search, no bookmarks other than the place. Books come onto the card with a computer or over the parents' page (D-84): as they are, the same file either way.
 
 ## Code
 

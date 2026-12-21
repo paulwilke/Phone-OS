@@ -439,7 +439,7 @@ recorder.outcome.not-deleted = "Záznam se nepodařilo smazat. Zkus to znovu."
 
 # The book reader (D-83)
 reader.title = "Knihy"
-reader.empty = "Zatím žádné knihy. Nakopíruj soubory .txt nebo .epub do složky books na kartě."
+reader.empty = "Zatím žádné knihy. Rodiče je přidají na rodičovské stránce nebo zkopírují soubory .txt a .epub do složky books na kartě."
 reader.school-time = "Ne během školy."
 reader.percent = "{percent} %"
 reader.the-end = "Konec"

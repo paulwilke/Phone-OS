@@ -601,6 +601,26 @@ Not part of the core: an app built into the firmware behind `apps::Services` ([a
 | RDR-13 | School time closes the book and refuses one | `test_school_time_closes_the_book_and_refuses_one` | — | done |
 | RDR-14 | A book that cannot be read says why and leaves the shelf as it was | `test_books_that_cannot_be_read_say_why_and_leave_the_shelf` | — | done |
 
+
+## Books from the parents' page (D-84)
+
+The parents' page sends a book to the reader's folder in pieces ([web/web-interface.md](web/web-interface.md), rule 8). Tests in `test/test_web_books/`.
+
+| Id | Behaviour | Test | Previous | Status |
+|---|---|---|---|---|
+| BUP-01 | A book arrives in pieces and is on the shelf only when complete, under its own name | `test_a_book_arrives_in_pieces_and_gets_its_name` | — | done |
+| BUP-02 | A name with umlauts and blanks is taken | `test_a_name_with_umlauts_and_blanks_is_taken` | — | done |
+| BUP-03 | A name that is a path or not a book is refused and nothing is written | `test_names_that_are_paths_or_not_books_are_refused` | — | done |
+| BUP-04 | The free space is checked before anything is written | `test_the_space_is_checked_before_anything_is_written` | — | done |
+| BUP-05 | Sizes out of range are refused | `test_sizes_out_of_range_are_refused` | — | done |
+| BUP-06 | A lost answer is resumed from what arrived, nothing doubled | `test_a_lost_answer_is_resumed_from_what_arrived` | — | done |
+| BUP-07 | A damaged book is not kept and the old one stays | `test_a_damaged_book_is_not_kept` | — | done |
+| BUP-08 | A new upload drops the unfinished one | `test_a_new_upload_drops_the_unfinished_one` | — | done |
+| BUP-09 | A failing card leaves the books as they were | `test_a_failing_card_leaves_the_books_as_they_were` | — | done |
+| BUP-10 | A book is deleted only in the books folder | `test_a_book_is_deleted_only_in_the_books_folder` | — | done |
+| BUP-11 | The list shows only books, sorted, and says when it is not all | `test_the_list_shows_only_books_sorted` | — | done |
+| BUP-12 | The book routes need the password and the header | `test_the_book_routes_need_the_password_and_the_header` | — | done |
+
 ## Not ported
 
 | Previous | Why |

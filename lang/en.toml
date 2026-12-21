@@ -439,7 +439,7 @@ recorder.outcome.not-deleted = "The recording could not be deleted. Please try a
 
 # The book reader (D-83)
 reader.title = "Books"
-reader.empty = "No books yet. Copy .txt or .epub files into the folder books on the card."
+reader.empty = "No books yet. Parents add them on the parents' page or copy .txt and .epub files into the folder books on the card."
 reader.school-time = "Not during school time."
 reader.percent = "{percent}%"
 reader.the-end = "The end"
