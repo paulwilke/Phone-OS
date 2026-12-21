@@ -159,7 +159,7 @@ PowerDecision Runtime::step(uint32_t nowMs) {
   appServices_.setNow(nowMs);
 #endif
 #if PHONE_OS_APP_READER
-  reader_.poll(nowMs);   // school time, the titles of new books, the minute's save (D-82)
+  reader_.poll(nowMs);   // school time, the titles of new books, the minute's save (D-83)
 #endif
 #if PHONE_OS_APP_RECORDER
   // The recorder moves its samples every pass. While it records or plays the processor stays awake for the

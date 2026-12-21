@@ -306,7 +306,7 @@ void applyRecorder(const toml::Value& sec, Profile& p, std::vector<Diagnostic>& 
   }
 }
 
-// The book reader (D-82): off unless the parents switch it on.
+// The book reader (D-83): off unless the parents switch it on.
 void applyReader(const toml::Value& sec, Profile& p, std::vector<Diagnostic>& d) {
   if (const toml::Value* v = sec.find("enabled")) checkBool(*v, "settings", "reader.enabled", d, p.reader.enabled);
 }

@@ -40,7 +40,7 @@ struct RecorderSettings {
   int longestMinutes = 120;
 };
 
-// The book reader ([reader] in settings.toml, D-82): off unless the parents switch it on.
+// The book reader ([reader] in settings.toml, D-83): off unless the parents switch it on.
 struct ReaderSettings {
   bool enabled = false;
 };

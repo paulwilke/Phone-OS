@@ -1,4 +1,4 @@
-# The book reader of the demo (D-82): the demo's device with the reader switched on; every value invented. The
+# The book reader of the demo (D-83): the demo's device with the reader switched on; every value invented. The
 # books in books/ are public domain (sources in SOURCES.md).
 [child]
 name = "Alex"

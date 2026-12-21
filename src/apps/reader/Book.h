@@ -1,6 +1,6 @@
 #pragma once
 
-// An open book (D-82): its chapters as flows, read one at a time from the reader's folder.
+// An open book (D-83): its chapters as flows, read one at a time from the reader's folder.
 //
 //   EPUB   the chapters of the spine (Epub.h).
 //   text   a .txt file cut into parts of about kTextPart bytes at line ends, so that a long novel in one file still

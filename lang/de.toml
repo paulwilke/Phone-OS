@@ -437,7 +437,7 @@ recorder.outcome.longest = "Die längste erlaubte Aufnahme ist erreicht. Sie ist
 recorder.outcome.bad-file = "Diese Datei lässt sich nicht abspielen."
 recorder.outcome.not-deleted = "Die Aufnahme konnte nicht gelöscht werden. Bitte noch einmal versuchen."
 
-# The book reader (D-82)
+# The book reader (D-83)
 reader.title = "Bücher"
 reader.empty = "Noch keine Bücher. Kopiere .txt- oder .epub-Dateien in den Ordner books auf der Karte."
 reader.school-time = "Nicht während der Schulzeit."

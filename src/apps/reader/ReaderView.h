@@ -1,6 +1,6 @@
 #pragma once
 
-// The book reader's page (D-82).
+// The book reader's page (D-83).
 //
 //   the shelf      the books, the one read last on top, each with how far it is read; Select or a tap opens one
 //                  where it was left
@@ -38,7 +38,7 @@ public:
   ui::SoftKeys keys() override;
   bool input(const ui::Input& input, const ui::Rect& area) override;
   // A page is read for longer than the device waits before it locks: an open book keeps it unlocked for up to
-  // ten minutes after the last key or tap, then it locks as everywhere else (D-82).
+  // ten minutes after the last key or tap, then it locks as everywhere else (D-83).
   static constexpr uint32_t kAwakeWhileReadingMs = 10 * 60 * 1000;
   bool keepsAwake() const override;
   std::vector<ui::Rect> targets(const ui::Rect& area) override;

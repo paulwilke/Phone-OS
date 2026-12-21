@@ -1,6 +1,6 @@
 #pragma once
 
-// A forgiving scanner for the XML of an EPUB (D-82): the container, the package, the table of contents and the
+// A forgiving scanner for the XML of an EPUB (D-83): the container, the package, the table of contents and the
 // XHTML of the chapters. It does not build a tree and does not validate; it walks tags and text in order, which is
 // all a reader needs and what keeps a malformed book readable.
 //

@@ -433,7 +433,7 @@ recorder.outcome.longest = "Nejdelší povolený záznam je dosažen. Je uložen
 recorder.outcome.bad-file = "Tento soubor nelze přehrát."
 recorder.outcome.not-deleted = "Záznam se nepodařilo smazat. Zkus to znovu."
 
-# The book reader (D-82)
+# The book reader (D-83)
 reader.title = "Knihy"
 reader.empty = "Zatím žádné knihy. Nakopíruj soubory .txt nebo .epub do složky books na kartě."
 reader.school-time = "Ne během školy."

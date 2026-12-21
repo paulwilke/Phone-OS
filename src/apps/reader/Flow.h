@@ -1,6 +1,6 @@
 #pragma once
 
-// The reader's running text (D-82): what a chapter of an EPUB or a part of a text file becomes before it is laid
+// The reader's running text (D-83): what a chapter of an EPUB or a part of a text file becomes before it is laid
 // out in lines and pages.
 //
 // A flow is UTF-8 text in paragraphs:

@@ -9,7 +9,7 @@
 #define PHONE_OS_APP_RECORDER 1
 #endif
 
-// The book reader (D-82): `-D PHONE_OS_APP_READER=0` leaves it out, its hyphenation tables with it.
+// The book reader (D-83): `-D PHONE_OS_APP_READER=0` leaves it out, its hyphenation tables with it.
 #ifndef PHONE_OS_APP_READER
 #define PHONE_OS_APP_READER 1
 #endif

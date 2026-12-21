@@ -23,7 +23,7 @@ namespace {
 const FontSize kSizes[] = {FontSize::Small, FontSize::Text,      FontSize::Tile,
                            FontSize::Large, FontSize::BookSmall, FontSize::BookLarge};
 
-// The book reader's sizes (D-82) hold the letters and punctuation of the charset, not its symbols.
+// The book reader's sizes (D-83) hold the letters and punctuation of the charset, not its symbols.
 bool lettersOnly(FontSize s) { return s == FontSize::BookSmall || s == FontSize::BookLarge; }
 
 const char* sizeName(FontSize s) {
@@ -168,7 +168,7 @@ void test_decode_always_makes_progress_on_every_byte_pair() {
 void test_every_font_has_exactly_the_characters_of_the_charset() {
   std::set<uint32_t> symbols;
   const std::set<uint32_t> wanted = charsetFromFile(&symbols);
-  TEST_ASSERT_EQUAL(240, wanted.size());   // 228, the power symbol and the eleven marks of books (D-82)
+  TEST_ASSERT_EQUAL(240, wanted.size());   // 228, the power symbol and the eleven marks of books (D-83)
   TEST_ASSERT_EQUAL(11, symbols.size());
   for (FontSize s : kSizes) {
     const Font& f = font(s);

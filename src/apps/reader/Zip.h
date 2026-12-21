@@ -1,6 +1,6 @@
 #pragma once
 
-// The ZIP container of an EPUB (D-82): its directory, and one entry at a time, stored or deflated.
+// The ZIP container of an EPUB (D-83): its directory, and one entry at a time, stored or deflated.
 //
 // The archive is read through a ByteSource at offsets, so a book is never read whole: the directory once, then the
 // entries a chapter needs. ZIP64, encryption and methods other than "stored" and "deflate" are refused; EPUBs use

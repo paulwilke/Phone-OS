@@ -1,6 +1,6 @@
 #pragma once
 
-// Setting a flow (Flow.h) in lines and pages for the panel (D-82): what makes the reader read well.
+// Setting a flow (Flow.h) in lines and pages for the panel (D-83): what makes the reader read well.
 //
 //   * Lines are justified: the room left in a line is shared out over its spaces, pixel by pixel. The last line of
 //     a paragraph and a line whose spaces would grow to more than three times their width stays flush left,

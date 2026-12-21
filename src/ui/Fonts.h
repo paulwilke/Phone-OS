@@ -12,7 +12,7 @@ enum class FontSize {
   Text,   // lists, messages
   Tile,   // bold: tiles of the home screen
   Large,  // bold: clock, caller's name
-  // The book reader (D-82): running text in a smaller and a larger regular face than Text. Letters and
+  // The book reader (D-83): running text in a smaller and a larger regular face than Text. Letters and
   // punctuation only, no interface symbols.
   BookSmall,
   BookLarge,

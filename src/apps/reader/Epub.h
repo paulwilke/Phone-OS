@@ -1,6 +1,6 @@
 #pragma once
 
-// An EPUB book (D-82): its title, language and chapters, and one chapter at a time as a flow (Flow.h).
+// An EPUB book (D-83): its title, language and chapters, and one chapter at a time as a flow (Flow.h).
 //
 // The way through the book follows Draftling's reader, which Inkdeck uses (https://github.com/clackups/draftling,
 // MIT): META-INF/container.xml names the package, the package's spine gives the chapters in reading order, the

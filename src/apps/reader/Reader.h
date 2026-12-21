@@ -1,6 +1,6 @@
 #pragma once
 
-// The book reader's logic (D-82): the shelf, the open book, its pages and the place in it. No words and no drawing
+// The book reader's logic (D-83): the shelf, the open book, its pages and the place in it. No words and no drawing
 // of its own (ReaderView), no device (apps::Folder, apps::Services).
 //
 // The owner's rules (2026-12-21): the books are .txt and .epub files in /books on the card, put there with a

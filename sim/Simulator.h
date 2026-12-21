@@ -1200,7 +1200,7 @@ inline bool Simulator::check(const std::vector<std::string>& w, const std::strin
     actual = "none";
 #endif
   } else if (what == "book") {
-    // The open book's title, or none (D-82).
+    // The open book's title, or none (D-83).
 #if PHONE_OS_APP_READER
     actual = rig_->runtime->reader().isOpen() ? rig_->runtime->reader().title() : "none";
 #else

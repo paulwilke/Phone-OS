@@ -433,7 +433,7 @@ recorder.outcome.longest = "The longest recording allowed is reached. It is save
 recorder.outcome.bad-file = "This file cannot be played."
 recorder.outcome.not-deleted = "The recording could not be deleted. Please try again."
 
-# The book reader (D-82)
+# The book reader (D-83)
 reader.title = "Books"
 reader.empty = "No books yet. Copy .txt or .epub files into the folder books on the card."
 reader.school-time = "Not during school time."

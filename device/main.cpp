@@ -114,7 +114,7 @@ Esp32Sound sound(codec, modemTransport.speaker());
 #endif
 // The crash lock of an app (D-77): which app's page was open, kept through a restart that is not a power cut.
 constexpr uint32_t kRecorderOpen = 0x52454331;   // "REC1"
-constexpr uint32_t kReaderOpen = 0x52454144;     // "READ" (D-82)
+constexpr uint32_t kReaderOpen = 0x52454144;     // "READ" (D-83)
 RTC_NOINIT_ATTR uint32_t appOpen;
 board::TimeSync timeSync(deviceClock, eventLog);
 

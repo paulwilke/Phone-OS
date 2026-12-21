@@ -43,7 +43,7 @@ public:
 // The app's own folder on the card. Names are plain file names (letters, digits, . _ -), never paths: the app
 // cannot reach another folder through it.
 //
-// The book reader's folder also takes the names a computer gives a copied book (D-82): any UTF-8 name with
+// The book reader's folder also takes the names a computer gives a copied book (D-83): any UTF-8 name with
 // spaces and letters such as umlauts, still never a path: no slash or backslash, no control character, nothing
 // that starts with a dot (so neither "." nor ".."), at most 255 bytes.
 class Folder {

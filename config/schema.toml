@@ -769,7 +769,7 @@ required = false
 
 # ---------------------------------------------------------------------------
 # Keys — settings.toml / [reader]
-# The book reader (D-82): off until the parents switch it on.
+# The book reader (D-83): off until the parents switch it on.
 # ---------------------------------------------------------------------------
 
 [[key]]

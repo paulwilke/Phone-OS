@@ -27,7 +27,7 @@ std::vector<std::vector<HomeScreen::Kind>> HomeScreen::pages() const {
   child.push_back(Kind::Light);   // the child's: it lights the way in the dark (owner, 2026-10-08)
   // An app of the child's, when the build has it and the parents switched it on (D-77).
   if (profile.recorder.enabled && context().recorder) child.push_back(Kind::Recorder);
-  if (profile.reader.enabled && context().reader) child.push_back(Kind::Reader);   // D-82
+  if (profile.reader.enabled && context().reader) child.push_back(Kind::Reader);   // D-83
   child.push_back(Kind::Power);   // switching off with a question (owner, 2026-10-12, D-12)
 
   // The device's page; the parents may switch each tile off ([home] in settings.toml).

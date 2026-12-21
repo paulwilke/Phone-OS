@@ -49,7 +49,7 @@ char 0153   # œ
 char 0178   # Ÿ
 char 20AC   # €
 
-# The punctuation of books (the book reader, D-82): dashes, the German, Czech and Slovak quotation
+# The punctuation of books (the book reader, D-83): dashes, the German, Czech and Slovak quotation
 # marks, the apostrophe, the ellipsis.
 char 2013   # – en dash
 char 2014   # — em dash

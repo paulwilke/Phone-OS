@@ -39,7 +39,7 @@ FONTS = [
     ("book-small", "FontBookSmall", "helvR12.bdf"),
     ("book-large", "FontBookLarge", "helvR18.bdf"),
 ]
-# The book reader's two extra sizes (D-82) set running text only: they hold the letters and punctuation of
+# The book reader's two extra sizes (D-83) set running text only: they hold the letters and punctuation of
 # charset.txt but no interface symbol, so symbols.txt has no section for them.
 LETTERS_ONLY = {"book-small", "book-large"}
 # Blank columns after a symbol: the letters carry their spacing in their advance.

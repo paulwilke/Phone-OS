@@ -1,5 +1,5 @@
 # data: sim/data-reader
-# The book reader (D-82): the parents switched it on and copied three books and a broken file to the card. The
+# The book reader (D-83): the parents switched it on and copied three books and a broken file to the card. The
 # shelf, a text file and an EPUB, the place kept when the page is left, the text size, the contents, a book that
 # cannot be read, reading that keeps the device unlocked, and school time that ends reading.
 advance 5s

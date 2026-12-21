@@ -192,7 +192,7 @@ private:
   ui::AppHostScreen recorderPage_;
 #endif
 #if PHONE_OS_APP_READER
-  // The book reader (D-82): /books on the card, with the names a computer gives a copied book.
+  // The book reader (D-83): /books on the card, with the names a computer gives a copied book.
   apps::Folder readerFolder_;
   apps::reader::Reader reader_;
   apps::reader::ReaderView readerView_;

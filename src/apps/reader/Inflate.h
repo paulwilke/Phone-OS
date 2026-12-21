@@ -1,6 +1,6 @@
 #pragma once
 
-// Unpacking a raw DEFLATE stream (RFC 1951), the way a ZIP file, and so an EPUB, stores its entries (D-82).
+// Unpacking a raw DEFLATE stream (RFC 1951), the way a ZIP file, and so an EPUB, stores its entries (D-83).
 //
 // Our own, small and slow-but-sure decoder (canonical Huffman codes read bit by bit), so that the same code runs on
 // the host and on the device and every byte of an EPUB is unpacked by code that the host tests cover. A chapter of

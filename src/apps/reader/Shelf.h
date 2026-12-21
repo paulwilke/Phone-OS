@@ -1,6 +1,6 @@
 #pragma once
 
-// The reader's bookshelf (D-82): the books in its folder, their titles, where each was left, and the text size.
+// The reader's bookshelf (D-83): the books in its folder, their titles, where each was left, and the text size.
 //
 // What the reader remembers is one small file in the same folder, kStateFile, written through the card's safe
 // write: a line per book with its name, its size, the chapter and the byte offset of the page it was left at, how
