@@ -25,15 +25,14 @@ inline void addTo(i18n::Translator& translator, std::string_view text, bool web)
 // `log` (optional) gets one line when the page's catalogs are read, with the memory before and after: the
 // first request of the page after login parses them, and the device log should show whether that squeezes
 // the heap.
+// Every language the build carries (kLanguages, D-73); until 4.2.12 this list was written by hand and missed
+// Czech and Slovak (issue 99).
 inline void load(i18n::Translator& translator, std::function<void(const std::string&)> log = nullptr) {
-  addTo(translator, kLangEn, false);
-  addTo(translator, kLangDe, false);
-  addTo(translator, kLangFr, false);
+  for (const Language& language : kLanguages) addTo(translator, language.device, false);
   translator.setWebShippedSource([log](i18n::Translator& t) {
     const std::string before = log ? heapSummary() : std::string();
-    addTo(t, kWebEn, true);
-    addTo(t, kWebDe, true);
-    addTo(t, kWebFr, true);
+    for (const Language& language : kLanguages)
+      if (!language.web.empty()) addTo(t, language.web, true);
     if (log) log("Web catalogs loaded (before: " + before + "; after: " + heapSummary() + ")");
   });
 }

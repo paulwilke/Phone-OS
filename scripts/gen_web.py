@@ -21,6 +21,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # All catalog keys used by the web page (web.* from lang/web/en.toml).
 # This list is the authoritative reference for check_i18n.py --usage.
+# The first choice of a language select that may stay empty (the SMS language): the interface language is used then.
+SAME_AS_INTERFACE = "config.sms.language.same.label"
+
 WEB_KEYS = [
     "web.title",
     "web.tab.status",
@@ -445,8 +448,16 @@ function buildField(key, value, namePrefix, noHint) {{
     var cur = document.createElement('option'); cur.value = value || '';
     cur.textContent = value || '';
     input.appendChild(cur);
+    // A key whose default is empty may stay unset: the first choice says what an empty value means.
+    var sameAsInterface = key['default'] === '';
     api('GET', '/api/languages').then(function(r) {{ return r.json(); }}).then(function(langs) {{
       input.innerHTML = '';
+      if (sameAsInterface) {{
+        var none = document.createElement('option'); none.value = '';
+        none.textContent = t('{SAME_AS_INTERFACE}');
+        if (!value) none.selected = true;
+        input.appendChild(none);
+      }}
       langs.forEach(function(l) {{
         var opt = document.createElement('option');
         opt.value = l.code; opt.textContent = l.native;
@@ -607,7 +618,18 @@ function loadConfigForm(fileId, group, force) {{
   var fileDef = SCHEMA.files[fileId];
   if (!fileDef) return;
   var sections = fileDef.sections.filter(function(sec) {{ return !group || sec.group === group; }});
-  api('GET', '/api/' + fileId).then(function(r) {{ return r.json(); }}).then(function(data) {{
+  // A file the card refused (503), or one too large or broken for a form (413, 422), gets no form: a form of
+  // defaults, saved, would replace the parents' file (issue 113).
+  api('GET', '/api/' + fileId).then(function(r) {{
+    if (r.ok) return r.json();
+    return r.json().catch(function() {{ return {{}}; }}).then(function(d) {{
+      var err = document.createElement('p'); err.className = 'status-err';
+      err.textContent = t('web.form.error') + (d.error ? ': ' + d.error : '');
+      formEl.appendChild(err);
+      return null;
+    }});
+  }}).then(function(data) {{
+    if (!data) return;
     var statusEl = document.createElement('span');
     function changed() {{
       formEl.setAttribute('data-unsaved', '1');
@@ -675,6 +697,23 @@ function filesOk(r) {{
 }}
 function filesFailed(e) {{ filesError(e && e.message ? e.message : t('web.form.error')); }}
 
+// A file of any size and kind, byte for byte (D-77: a recording is binary and megabytes long): the device answers
+// at most one buffer at a time, so the pieces are asked for with from= until X-File-Size is reached. An empty
+// piece ends it too, so that a file that shrank meanwhile does not loop.
+function downloadWhole(path) {{
+  var parts = [], received = 0;
+  function next() {{
+    return api('GET', '/api/file?path=' + encodeURIComponent(path) + '&from=' + received).then(filesOk)
+      .then(function(r) {{
+        var size = parseInt(r.headers.get('X-File-Size') || '0', 10);
+        return r.arrayBuffer().then(function(piece) {{
+          if (piece.byteLength) {{ parts.push(piece); received += piece.byteLength; }}
+          return piece.byteLength && received < size ? next() : parts;
+        }});
+      }});
+  }}
+  return next();
+}}
 function fileRow(dir, e) {{
   var tr = document.createElement('tr');
   var td1 = document.createElement('td');
@@ -703,12 +742,11 @@ function fileRow(dir, e) {{
     dlBtn.textContent = t('web.files.download');
     dlBtn.addEventListener('click', function() {{
       filesError('');
-      api('GET', '/api/file?path=' + encodeURIComponent(path)).then(filesOk)
-        .then(function(r) {{ return r.text(); }}).then(function(text) {{
-          var a = document.createElement('a');
-          a.href = URL.createObjectURL(new Blob([text]));
-          a.download = e.name; a.click();
-        }}).catch(filesFailed);
+      downloadWhole(path).then(function(parts) {{
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob(parts));
+        a.download = e.name; a.click();
+      }}).catch(filesFailed);
     }});
     var editBtn = document.createElement('button'); editBtn.className = 'action-btn btn-edit';
     editBtn.textContent = t('web.files.edit');

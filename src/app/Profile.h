@@ -33,6 +33,13 @@ struct HomeTiles {
   bool status = true;
 };
 
+// The voice recorder ([recorder] in settings.toml, D-77): off unless the parents switch it on, and how long a
+// recording until stopped may run (a recording forgotten overnight would empty the emergency phone).
+struct RecorderSettings {
+  bool enabled = false;
+  int longestMinutes = 120;
+};
+
 struct Profile {
   // --- people and time ---
   phone::ContactBook contacts;
@@ -52,6 +59,7 @@ struct Profile {
   bool radioAllowed = false;   // the long-range radio may be used (it still starts only on request)
   bool parentTools = false;    // settings and Wi-Fi are shown on the device
   HomeTiles home;
+  RecorderSettings recorder;
 
   // --- vibration ---
   bool messageVibration = true;
@@ -70,9 +78,9 @@ struct Profile {
   std::string modemApn;
   // The size of the battery in mAh. The fuel gauge ships with a factory size that is not ours, and the device
   // writes this value into it at start when they differ (docs/hardware/hardware-lessons.md).
-  int batteryCapacityMah = 1500;
+  int batteryCapacityMah = 1400;   // the T-Deck MAX cell (D-72, issue 96)
   std::string interfaceLanguage = "en";                // language code for the device UI; the child may change it in the options
-  std::string smsLanguage = "en";                      // the language of every SMS the device sends
+  std::string smsLanguage;                             // the language of every SMS the device sends; empty = the interface language
   // Further words that trigger the remote query, besides the trigger word of every language of
   // the catalogs.
   std::vector<std::string> extraTriggers;
@@ -83,6 +91,9 @@ struct Profile {
   // --- radio ---
   std::string radioName = "phone-os";  // this device's name in the radio network
   std::string radioPeer;                // default peer to send radio messages to
+
+  // The language the SMS go out in: the SMS language, or the interface language while that is not set.
+  const std::string& smsLanguageInEffect() const { return smsLanguage.empty() ? interfaceLanguage : smsLanguage; }
 
   // May the child call this number? It must be in the contact book (any spelling of the
   // number) or be the target of a call action.

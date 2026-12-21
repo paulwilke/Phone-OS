@@ -2,6 +2,53 @@
 
 Each release names what changed for the people who use the device, what was removed and what is not verified. "Host-tested" means a test under `pio test -e native` or a Python or Node test; "compiled" means only built; "verified on the device" means seen on the real hardware, as the "Verified" line of the decision in [docs/decisions.md](docs/decisions.md) records it with a date. An entry says what was known at its release; what was seen on the device later is in those lines. The notes of a release are in `docs/release-<major>.<minor>.md`.
 
+## 4.3.4
+
+The cause of the card's refusals, found on the device on 2026-12-20 (D-79). Host-tested and compiled; the cause measured on the device with throwaway builds, this firmware not verified on the device yet (open point 51).
+
+- **The SD card no longer refuses reads, writes and deletes now and then while the phone runs.** About one read of 4 KB in 150 was refused: a recording that stopped, a delete that did not happen, a playback that ended early. The radio chip, unused in this firmware, was switched off at every start while it stayed on the card's bus, and without power it disturbed the card's answers. Its supply now stays on and the chip sleeps (about 160 nA). Measured with the radio powered: none of 4940 reads refused, against 68 of 9218 with it off. The start says "Radio: asleep, its supply stays on". Not explained by this: the parents' settings once not read at a start (issue 113). The radio was still powered at that moment (it was switched off only after the settings were read); the retries of 4.3.3 guard that read.
+
+## 4.3.3
+
+Issue 113, found on the device on 2026-12-20. Host-tested and compiled; not verified on the device yet.
+
+- **A card that refuses a read at the start no longer costs the parents' settings.** The card refused to open `settings.toml` at the start, so the phone ran on its defaults: English, no Status tile, school time off. The owner then chose German, and the phone saved its settings, which replaced the parents' file with the defaults. Now each configuration file is tried three times, and the phone writes `settings.toml` only when it read and parsed it at the start. A change made meanwhile applies until the restart, and the log says so once. On a card without `settings.toml`, the child's changes are kept only until the restart, until the parents' page makes the file.
+- **The parents' page no longer saves defaults over a file the card refused.** The page saves a tab into what the device sends of the whole file. For a refused file it got an empty one, so one tab would have replaced the whole `settings.toml` or `contacts.toml`. Now the device tries three times and otherwise says the card did not answer, and the page then shows no form.
+- **A save on the parents' page is no longer undone by the phone.** Until the restart, a change on the phone (language, message vibration) wrote the settings it had read at the start, over what the parents had just saved. Now the phone leaves the file alone after the page has written it.
+
+## 4.3.2
+
+What the owner heard when trying the recorder with 4.3.1 on 2026-12-20, acted on (D-78). Host-tested and compiled; not verified on the device yet.
+
+- **A playback has a volume control, the one of a call.** While a recording plays, seven boxes with **Quieter** and **Louder** under them, and the keys Up and Down, change the volume, as in a call. It starts loud (+12 dB on the codec) and keeps a change until the device restarts. At the codec's 0 dB a recording was well heard only held to the ear.
+- **Recordings are 6 dB louder.** The microphone ran about 20 dB under full scale for speech a hand away (measured on the device); at +6 dB only the loudest moments clip.
+- **A playback no longer stops at a card that hesitates.** About one read in thirty was refused on the device; a single refusal ended the playback where it was, so most recordings of a minute were not played to their end. A refused read is now tried again; only a card silent for 2 s ends a playback.
+
+## 4.3.1
+
+Host-tested and compiled; not verified on the device.
+
+- **The recorder says when a recording could not be deleted** (issue 109). When the card refused a delete, the page went back to the list without a word, and the recording was still there. Now the list says "The recording could not be deleted. Please try again." and a second try deletes it. Seen on the device on 2026-12-18, once in eleven deletes, during a brief card hiccup.
+
+## 4.3.0
+
+The first app built into the firmware. Host-tested, run in the simulator and compiled; the sound path was probed on the device, the recorder itself is not verified on the device yet.
+
+- **A voice recorder, off until the parents switch it on** (D-77, issue 98). `[recorder] enabled = true` (parents' page, Basics) gives the child a tile **Recorder**: **Record a minute**, each press or tap one more; **Record nonstop** until **Stop**, at most `[recorder] longest_minutes` (120). Not during school time; a call, the lock, leaving the page and a weak battery end a recording and keep it. At most 100 recordings, never deleted by itself; the child deletes after a question. The recordings are WAV files in `/memos/` on the card, fetched with the parents' password on the page or with `scripts/memos.py`, never sent over the mobile network. A start after a crash while the recorder was open switches it off again. A build leaves it out with `-D PHONE_OS_APP_RECORDER=0`.
+- **Download on the Files tab reads the whole file, byte for byte** (D-77). It read only the first 12 KB of a file, as text.
+- **A recording that ends by itself no longer locks the device at once.** The time until the device locks itself starts again when a recording ends, so that the child can read how it ended.
+
+## 4.2.12
+
+What the empty battery of 2026-12-12 showed, acted on. Host-tested and compiled; not verified on the device yet.
+
+- **The device keeps a reserve for one more start** (D-71, issue 97). Switched off at 3300 mV after a day in standby, the device could not be used again: switched on for one SMS, the start sagged the voltage and it switched itself off again a minute later. Now a device that nobody uses switches off at about 3450 mV with the picture "Battery low: a reserve is kept for one call or SMS"; switched on again, it runs while it is used, down to 3300 mV as before, and goes off at the reserve again a minute after it is locked and left alone. In standby the device is off about one and a half to two hours earlier at the end of a discharge. Host-tested and compiled; not verified on the device.
+- **Czech and Slovak are on the device, and a build can choose its languages** (D-73, issue 99). The device loaded only English, German and French although 4.2.11 shipped Czech and Slovak; it now loads every catalog of `lang/`. A build leaves languages out with `-D PHONE_OS_LANG_<CODE>=0` (English always stays). Host-tested and compiled; not verified on the device (open point 48).
+- **A hung loop restarts the device, and every start says why** (D-76). The loop had no watchdog: a pass that never ended left the phone silent until someone pressed the reset. It is now watched with 30 s. The first line of a start on the card names the cause: the supply, a restart by the firmware, a crash, the watchdog, a brownout. Verified on the device with a pass made to hang on purpose.
+- **A ready-made message asks to be picked up** (D-74). "Come pick me up" (German "Brauche dich, hol mich ab") is the first of the ready-made messages, one key away; the others follow. Host-tested; not verified on the device.
+- **A switch that keeps failing no longer floods the log, and a silent expander is tried twice at start** (D-75, issue 103). After the flash of 4.2.12 the expander did not answer at start; the receiver could not be switched on and "Positioning cannot be switched on" was written about 50 times a second, which pushed the days before off the card. Such a run is now logged at its first failure and once more when it ends, with the number of tries. At start a silent expander is asked a second time after 100 ms, and the line "Board: expander answers", "answers at the second try" or "silent at two tries" is written to `system.log` too, not only to the console. Host-tested and compiled; not verified on the device (open point 50).
+- **The default battery size is 1400 mAh** (D-72, issue 96). The cell in the T-Deck MAX has 1400 mAh, not the 1500 of the maker's page; our gauge learned 1325 to 1397 mAh. A device without `[battery] capacity_mah` writes 1400 into the gauge once at its next start and charges at 896 mA instead of 960. A `settings.toml` that names 1500 keeps it: change it to 1400 on the parents' page (Advanced). Host-tested and compiled; not verified on the device.
+
 ## 4.2.11
 
 What was added to `main` after the 4.2.10 of 2026-10-24 was flashed: the first release with the parents' per-tab help, the setting that refuses remote position queries, the security page and the hardened parsers. Host-tested and compiled; none of it is verified on the device yet.
@@ -10,6 +57,9 @@ What was added to `main` after the 4.2.10 of 2026-10-24 was flashed: the first r
 - **A page "What Phone OS does not protect against"** ([docs/security.md](docs/security.md)) and two decisions: the reply to a remote position query always stays visible in the history and the message log, and a device can refuse queries (D-54); the data on the card stays in plain text and the limit is written down (D-55). The new setting `[remote_queries] enabled` (default `true`; D-54) lets a device refuse every position query, and the help of `free_text` now says that free text allows short codes and premium-rate numbers. Host-tested and compiled; not verified on the device.
 - **The JSON, modem-answer and NMEA parsers are hardened against oversized and malformed input** (PR 79). A fuzz test of the parents' page JSON and tests for the modem's SMS answers and the GPS sentences were added, and the host tests also run under AddressSanitizer and UndefinedBehaviorSanitizer in CI. Host-tested and compiled; not verified on the device.
 - **A concept for automated tests of the screens** (D-57). The screens are to be checked for regressions on every change by scenarios that drive the simulator, with golden pictures reviewed like code; the concept, the requirements for a framework built in its own repository and the configuration `ui-tests/ui-tests.toml` are in the repository, and the owner's eight choices (ASCII pictures, English plus the tight layouts in German and French, Python, standard input and output) are decided. Documentation only; nothing on the device changes, and nothing runs the configuration until the framework exists (open point 47).
+- **A start without a network searches again every five minutes** (D-58). Switched on in a Faraday bag and taken out after a few minutes, the device did not find the network in more than half an hour (2026-10-31). While a start finds no network, the modem is now told to search again every five minutes, and the log says "Cellular: searching again"; with a network nothing changes. Host-tested and compiled; not verified on the device (open point 39).
+- **Czech and Slovak** (D-60). The device, the parents' page, the demo and the project's web page speak Czech and Slovak; the language picker offers Čeština and Slovenčina. The fonts draw the letters č ď ě ľ ĺ ň ŕ ř š ť ů ž, counts use the three plural forms of both languages, and SMS texts are written without diacritics so that they stay one SMS. Translated by an agent, not yet read by a native speaker. Host-tested; not verified on the device (open point 48).
+- **Texts go out in the language of the device unless the parents chose another** (D-69). Until now the SMS language was English unless it was set, so the ready-made messages and the SOS of a German or French child reached the parents in English. An empty `[sms] language` now means the language of the interface; the parents' form offers "Same as the interface language". Host-tested; not verified on the device.
 
 ## 4.2.10
 

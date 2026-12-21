@@ -22,10 +22,32 @@ ConfigLoader::Result r = loader.load();
 // r.simPin         — secret; not stored in Profile
 // r.webPassword    — secret; not stored in Profile
 // r.diagnostics    — problems found while loading
+// r.settingsMayBeSaved — whether settings.toml may be written from r.profile
 ```
 
 A missing file means defaults and one `MissingFile` diagnostic for that file. A file that
 is present but broken still gives defaults for that file; the other files load normally.
+
+### A card that refuses a read
+
+The card of the device refuses about one access in thirty and answers the next
+([hardware-lessons.md](../hardware/hardware-lessons.md)). So each file is tried
+`ConfigLoader::kReadTries` (3) times. A file that is still not given is `MissingFile` only
+when the card lists `/config` without it (or lists `/` without `/config`). If the card
+lists it, or cannot list at all, it is `UnreadableFile`.
+
+The listing only words the diagnostic. On the device, a listing that the card cuts short
+still succeeds: `Esp32SdVolume` stops at the first refused entry. So `settingsMayBeSaved` is
+true only when `settings.toml` was read and parsed. In every other case the runtime never
+writes it, because a file written from the defaults would replace the parents' settings.
+This happened on the device on 2026-12-20: one refused open at the start, then a change of
+language, wiped them (issue 113). A change the child makes meanwhile applies until the
+restart. On a card without `settings.toml`, the child's changes are therefore not saved
+until the parents' page has made the file and the phone has restarted.
+
+`ConfigLoader::readFile` is the same read with retries. The web page uses it as well, so
+that a refused file is never shown as an empty one
+([web-interface.md](../web/web-interface.md)).
 
 ### Size limit
 
@@ -59,13 +81,14 @@ status page words them from the catalogs in PR 3.
 | Code | args | Meaning |
 |---|---|---|
 | `MissingFile` | file | File not on card; defaults apply. |
+| `UnreadableFile` | file | The card lists the file (or cannot list), but did not give it in three tries; defaults apply for this run. |
 | `OversizedFile` | file | File larger than 4 KB; defaults apply for that file. |
 | `SyntaxError` | file, line, error-code | TOML parse error; the line number and error code name identify the problem. |
 | `UnknownKey` | file, key-path | A key not in the schema (likely a typo). |
 | `WrongType` | file, key-path, expected | A value of the wrong TOML type. |
 | `OutOfRange` | file, key-path | An integer or string length outside the allowed range. |
 | `BadEnum` | file, key-path, value | A string not in the allowed set. |
-| `BadCatalogCode` | file, key-path, code | The interface or SMS language is a code no catalog has (`ConfigLoader::checkLanguages`, called by the host once shipped and user catalogs are together; the interface then stays in English). |
+| `BadCatalogCode` | file, key-path, code | The interface language or a set SMS language (empty is allowed: the interface language is used) is a code no catalog has (`ConfigLoader::checkLanguages`, called by the host once shipped and user catalogs are together; the interface then stays in English). |
 | `ContactNoNumber` | entry-index | A `[[contact]]` entry without a `number` field. Skipped. |
 | `UnknownRole` | role | A contact role other than `parent` or `family`. Treated as `family`. |
 | `BadQuietHours` | result-name | A `[[quiet_hours]]` entry refused by `QuietHours::add`. |
@@ -130,4 +153,4 @@ Four to eight digits, or empty (the SIM has no PIN). The PIN goes into `AT+CPIN=
 
 ## `[battery] capacity_mah`
 
-The size of the battery in mAh, 100 to 10000, default 1500. The device writes it into the fuel gauge at start when the gauge holds another one ([device-power.md](../hardware/device-power.md)); a value outside the range is refused with `out-of-range` and the profile keeps the default, so a typo can never put a nonsense size into the chip.
+The size of the battery in mAh, 100 to 10000, default 1400 (D-72). The device writes it into the fuel gauge at start when the gauge holds another one ([device-power.md](../hardware/device-power.md)); a value outside the range is refused with `out-of-range` and the profile keeps the default, so a typo can never put a nonsense size into the chip.

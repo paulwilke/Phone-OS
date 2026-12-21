@@ -95,6 +95,35 @@ bool SdConfigStore::write(const std::string& path, std::string_view data) {
   return true;
 }
 
+bool SdConfigStore::append(const std::string& path, std::string_view data) {
+  if (!card_.ready() || !safepath::valid(path.c_str()) || path.back() == '/' || isScratch(path)) return false;
+  SdVolume& v = card_.volume();
+  if (v.isDirectory(path)) return false;
+  const int64_t free = v.freeBytes();
+  if (free >= 0 && free < (int64_t)data.size() + kSdWriteReserveBytes) return false;  // the reserve stays for the configuration
+  if (!ensureParent(path)) {
+    card_.operationFailed();
+    return false;
+  }
+  const bool ok = v.appendFile(path, reinterpret_cast<const uint8_t*>(data.data()), data.size());
+  if (ok) card_.operationSucceeded();
+  else card_.operationFailed();
+  return ok;
+}
+
+bool SdConfigStore::writeAt(const std::string& path, uint64_t offset, std::string_view data) {
+  if (!card_.ready() || !safepath::valid(path.c_str()) || isScratch(path)) return false;
+  SdVolume& v = card_.volume();
+  const int64_t size = v.fileSize(path);
+  if (size < 0 || (uint64_t)size < offset + data.size()) return false;
+  const bool ok = v.writeAt(path, offset, reinterpret_cast<const uint8_t*>(data.data()), data.size());
+  if (ok) card_.operationSucceeded();
+  else card_.operationFailed();
+  return ok;
+}
+
+int64_t SdConfigStore::freeBytes() { return card_.ready() ? card_.volume().freeBytes() : -1; }
+
 bool SdConfigStore::remove(const std::string& path) {
   if (!card_.ready() || !safepath::valid(path.c_str())) return false;
   SdVolume& v = card_.volume();

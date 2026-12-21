@@ -22,7 +22,7 @@ std::vector<ui::ConfigProblem> problemsOf(const std::vector<config::Diagnostic>&
     const auto file = [&] { const std::string name = arg(0); return !name.empty() && name[0] != '/' ? name + ".toml" : name; };
     switch (d.code) {
       case Code::MeshAlias: continue;
-      case Code::MissingFile: case Code::OversizedFile: case Code::SyntaxError: case Code::UserCatalogError:
+      case Code::MissingFile: case Code::UnreadableFile: case Code::OversizedFile: case Code::SyntaxError: case Code::UserCatalogError:
         problem.kind = ui::ConfigProblem::Kind::File;
         problem.file = file();
         break;
@@ -62,7 +62,8 @@ Runtime::Runtime(const Capabilities& capabilities, i18n::Translator& translator,
       core_(capabilities.clock, capabilities.power, capabilities.modem, capabilities.gnss, capabilities.haptic,
             capabilities.log, translator, loaded_.profile),
       stack_(ui::screen::kHome),
-      home_(ui::ScreenContext{core_, translator, stack_, session_, capabilities.motion != nullptr}),
+      home_(ui::ScreenContext{core_, translator, stack_, session_, capabilities.motion != nullptr,
+                              PHONE_OS_APP_RECORDER && capabilities.sound != nullptr}),
       lock_(ui::ScreenContext{core_, translator, stack_, session_}),
       clock_(ui::ScreenContext{core_, translator, stack_, session_}),
       phone_(ui::ScreenContext{core_, translator, stack_, session_}),
@@ -84,6 +85,13 @@ Runtime::Runtime(const Capabilities& capabilities, i18n::Translator& translator,
       motion_(ui::ScreenContext{core_, translator, stack_, session_}, motionSource_),
       selfTest_(ui::ScreenContext{core_, translator, stack_, session_}),
       web_(capabilities.tcp, capabilities.store, capabilities.assets, core_, translator),
+#if PHONE_OS_APP_RECORDER
+      appServices_(core_),
+      recorderFolder_(capabilities.store, "/memos"),
+      recorder_(capabilities.sound ? *capabilities.sound : static_cast<Sound&>(noSound_), recorderFolder_, appServices_),
+      recorderView_(recorder_, translator),
+      recorderPage_(ui::ScreenContext{core_, translator, stack_, session_}, recorderView_),
+#endif
       lastFrameMs_(nowMs) {
   core_.setFirmware(capabilities.firmware);
   if (capabilities.radio) core_.setRadio(capabilities.radio);
@@ -115,6 +123,12 @@ Runtime::Runtime(const Capabilities& capabilities, i18n::Translator& translator,
   stack_.add(ui::screen::kRadio, radioPage_);
   stack_.add(ui::screen::kMotion, motion_);
   stack_.add(ui::screen::kSelfTest, selfTest_);
+#if PHONE_OS_APP_RECORDER
+  stack_.add(ui::screen::kRecorder, recorderPage_);
+  recorder_.setLongestMinutes((uint32_t)loaded_.profile.recorder.longestMinutes);
+  // A recording a restart cut short gets its length now; only when the parents have the recorder on.
+  if (loaded_.profile.recorder.enabled && capabilities.sound) recorder_.repair();
+#endif
   stack_.setLockScreen(ui::screen::kLock);
   stack_.setAutoLockSeconds(kAutoLockSeconds);
   // The three keys under the screen act the same on every screen, like the home key of a phone.
@@ -129,7 +143,17 @@ PowerDecision Runtime::step(uint32_t nowMs) {
   const uint32_t untilFrame = due ? 0 : kFrameIntervalMs - (nowMs - lastFrameMs_);
   // The panel keeps its picture without current, so "the display is on" means somebody may be looking:
   // not while the device is locked, which is how it goes into the pocket.
-  const PowerDecision decision = core_.poll(!stack_.locked(), untilFrame);
+  PowerDecision decision = core_.poll(!stack_.locked(), untilFrame);
+#if PHONE_OS_APP_RECORDER
+  // The recorder moves its samples every pass. While it records or plays the processor stays awake for the
+  // sound task; the modem may still sleep, which is why this is not "pending work" (D-77).
+  appServices_.setNow(nowMs);
+  recorder_.poll(nowMs);
+  if (recorder_.needsCpu()) {
+    decision.cpuMaySleep = false;
+    stack_.stillInUse(nowMs / 1000);
+  }
+#endif
   web_.poll(nowMs / 1000);
   persistSettings();
   followCalls(nowMs);
@@ -152,6 +176,15 @@ Runtime::~Runtime() {
 void Runtime::persistSettings() {
   if (!core_.settingsNeedWrite()) return;
   core_.clearSettingsWrite();
+  // A settings.toml that was not read at the start may hold the parents' settings, and one their page wrote since
+  // holds their newest: the change applies until the restart, and the file stays as it is (issue 113).
+  if (!loaded_.settingsMayBeSaved || core_.settingsWereReplacedOnCard()) {
+    if (!settingsKeptLogged_)
+      core_.log(loaded_.settingsMayBeSaved ? "config: settings.toml was written by the parents' page, a change is kept until the restart and not saved"
+                                           : "config: settings.toml was not read at the start, a change is kept until the restart and not saved");
+    settingsKeptLogged_ = true;
+    return;
+  }
   if (!config::ConfigWriter(caps_.store).writeSettings(core_.profile())) core_.log("config: settings.toml could not be written");
 }
 

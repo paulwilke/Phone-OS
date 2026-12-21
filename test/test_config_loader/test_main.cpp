@@ -184,7 +184,7 @@ void test_empty_card_gives_defaults_and_missing_file_diagnostics() {
   auto r = loadWith(store);
 
   TEST_ASSERT_TRUE(r.profile.childName.empty());
-  TEST_ASSERT_EQUAL_STRING("en", r.profile.smsLanguage.c_str());
+  TEST_ASSERT_EQUAL_STRING("", r.profile.smsLanguage.c_str());
   TEST_ASSERT_EQUAL_STRING("en", r.profile.interfaceLanguage.c_str());
   TEST_ASSERT_TRUE(r.profile.messageVibration);
   TEST_ASSERT_TRUE(r.profile.callVibration);
@@ -203,6 +203,71 @@ void test_empty_card_gives_defaults_and_missing_file_diagnostics() {
   for (const Diagnostic& d : r.diagnostics)
     if (d.code == Diagnostic::Code::MissingFile) ++missingCount;
   TEST_ASSERT_EQUAL(3, (int)missingCount);
+  TEST_ASSERT_FALSE(r.settingsMayBeSaved);  // the card cannot say for sure that a file is absent (issue 113)
+}
+
+// ---------------------------------------------------------------------------
+// A card that refuses an access now and then (issue 113)
+// ---------------------------------------------------------------------------
+
+namespace {
+const char* kShortSettings = "[child]\nname = \"Alex\"\n[interface]\nlanguage = \"de\"\n";
+
+int countOf(const ConfigLoader::Result& r, Diagnostic::Code code, const char* file) {
+  int n = 0;
+  for (const Diagnostic& d : r.diagnostics) n += d.code == code && !d.args.empty() && d.args[0] == file;
+  return n;
+}
+}  // namespace
+
+void test_a_settings_file_the_card_refuses_twice_is_read_at_the_third_try() {
+  FakeConfigStore store;
+  store.put("/config/settings.toml", kShortSettings);
+  store.refuseNextSizes(ConfigLoader::kReadTries - 1);
+  auto r = loadWith(store);
+  TEST_ASSERT_EQUAL_STRING("Alex", r.profile.childName.c_str());
+  TEST_ASSERT_EQUAL_STRING("de", r.profile.interfaceLanguage.c_str());
+  TEST_ASSERT_EQUAL(0, countOf(r, Diagnostic::Code::MissingFile, "settings") + countOf(r, Diagnostic::Code::UnreadableFile, "settings"));
+  TEST_ASSERT_TRUE(r.settingsMayBeSaved);
+}
+
+void test_a_settings_file_the_card_lists_but_never_gives_is_unreadable_and_not_to_be_saved() {
+  FakeConfigStore store;
+  store.put("/config/settings.toml", kShortSettings);
+  store.refuseNextSizes(ConfigLoader::kReadTries);
+  auto r = loadWith(store);
+  TEST_ASSERT_TRUE(r.profile.childName.empty());                     // the defaults, for this run
+  TEST_ASSERT_EQUAL(1, countOf(r, Diagnostic::Code::UnreadableFile, "settings"));
+  TEST_ASSERT_EQUAL(0, countOf(r, Diagnostic::Code::MissingFile, "settings"));
+  TEST_ASSERT_FALSE(r.settingsMayBeSaved);
+}
+
+void test_a_card_that_cannot_list_either_keeps_the_settings_file_as_it_is() {
+  FakeConfigStore store;
+  store.put("/config/settings.toml", kShortSettings);
+  store.refuseNextSizes(ConfigLoader::kReadTries);
+  store.failLists(true);
+  auto r = loadWith(store);
+  TEST_ASSERT_EQUAL(1, countOf(r, Diagnostic::Code::UnreadableFile, "settings"));
+  TEST_ASSERT_FALSE(r.settingsMayBeSaved);
+}
+
+void test_a_settings_file_that_is_not_in_its_folder_is_missing_and_still_not_made_from_defaults() {
+  // A listing the card cuts short still succeeds on the device, so "not listed" is only the wording.
+  FakeConfigStore store;
+  store.put("/config/contacts.toml", "");
+  auto r = loadWith(store);
+  TEST_ASSERT_EQUAL(1, countOf(r, Diagnostic::Code::MissingFile, "settings"));
+  TEST_ASSERT_EQUAL(0, countOf(r, Diagnostic::Code::UnreadableFile, "settings"));
+  TEST_ASSERT_FALSE(r.settingsMayBeSaved);
+}
+
+void test_a_settings_file_with_a_syntax_error_is_not_to_be_saved_over() {
+  FakeConfigStore store;
+  store.put("/config/settings.toml", "[child\nname = \"Alex\"\n");
+  auto r = loadWith(store);
+  TEST_ASSERT_EQUAL(1, countOf(r, Diagnostic::Code::SyntaxError, "settings"));
+  TEST_ASSERT_FALSE(r.settingsMayBeSaved);                          // the parents' text, typo and all, stays
 }
 
 // ---------------------------------------------------------------------------
@@ -668,6 +733,23 @@ void test_unknown_timezone_is_reported() {
 // File size limit
 // ---------------------------------------------------------------------------
 
+void test_a_settings_file_without_an_sms_language_follows_the_interface_language() {
+  FakeConfigStore store;
+  store.put("/config/settings.toml", "[interface]\nlanguage = \"de\"\n");
+  auto r = loadWith(store);
+  TEST_ASSERT_EQUAL_STRING("", r.profile.smsLanguage.c_str());
+  TEST_ASSERT_EQUAL_STRING("de", r.profile.smsLanguageInEffect().c_str());
+  TEST_ASSERT_FALSE(hasDiag(r.diagnostics, Diagnostic::Code::BadCatalogCode));
+}
+
+void test_an_empty_sms_language_is_not_reported_as_a_bad_catalog_code() {
+  i18n::Translator translator = languages::loaded();
+  Profile profile;
+  std::vector<Diagnostic> diags;
+  TEST_ASSERT_TRUE(ConfigLoader::checkLanguages(profile, translator, diags));
+  TEST_ASSERT_EQUAL(0, static_cast<int>(diags.size()));
+}
+
 void test_oversized_file_is_skipped_with_diagnostic() {
   FakeConfigStore store;
   // Build a file just over the limit
@@ -679,7 +761,7 @@ void test_oversized_file_is_skipped_with_diagnostic() {
   TEST_ASSERT_TRUE(hasDiag(r.diagnostics, Diagnostic::Code::OversizedFile));
   TEST_ASSERT_TRUE(hasDiagArg(r.diagnostics, Diagnostic::Code::OversizedFile, "settings"));
   // Defaults survive
-  TEST_ASSERT_EQUAL_STRING("en", r.profile.smsLanguage.c_str());
+  TEST_ASSERT_EQUAL_STRING("", r.profile.smsLanguage.c_str());
 }
 
 // ---------------------------------------------------------------------------
@@ -777,10 +859,10 @@ bool hasBatteryDiagnostic(const ConfigLoader::Result& r, Diagnostic::Code code) 
 
 }  // namespace
 
-void test_the_battery_capacity_defaults_to_1500_and_is_read_from_the_battery_section() {
+void test_the_battery_capacity_defaults_to_1400_and_is_read_from_the_battery_section() {
   FakeConfigStore store;
-  TEST_ASSERT_EQUAL(1500, loadWith(store).profile.batteryCapacityMah);
-  TEST_ASSERT_EQUAL(1400, loadBattery("capacity_mah = 1400").profile.batteryCapacityMah);
+  TEST_ASSERT_EQUAL(1400, loadWith(store).profile.batteryCapacityMah);
+  TEST_ASSERT_EQUAL(1500, loadBattery("capacity_mah = 1500").profile.batteryCapacityMah);
 }
 
 void test_the_default_battery_capacity_is_the_one_the_board_code_assumes() {
@@ -792,7 +874,7 @@ void test_a_battery_capacity_outside_100_to_10000_is_refused_and_the_default_sta
   for (const char* line : bad) {
     const auto r = loadBattery(line);
     TEST_ASSERT_TRUE_MESSAGE(hasBatteryDiagnostic(r, Diagnostic::Code::OutOfRange), line);
-    TEST_ASSERT_EQUAL_MESSAGE(1500, r.profile.batteryCapacityMah, line);
+    TEST_ASSERT_EQUAL_MESSAGE(1400, r.profile.batteryCapacityMah, line);
   }
   TEST_ASSERT_EQUAL(100, loadBattery("capacity_mah = 100").profile.batteryCapacityMah);
   TEST_ASSERT_EQUAL(10000, loadBattery("capacity_mah = 10000").profile.batteryCapacityMah);
@@ -1162,12 +1244,19 @@ int main() {
   UNITY_BEGIN();
 
   RUN_TEST(test_empty_card_gives_defaults_and_missing_file_diagnostics);
+  RUN_TEST(test_a_settings_file_the_card_refuses_twice_is_read_at_the_third_try);
+  RUN_TEST(test_a_settings_file_the_card_lists_but_never_gives_is_unreadable_and_not_to_be_saved);
+  RUN_TEST(test_a_card_that_cannot_list_either_keeps_the_settings_file_as_it_is);
+  RUN_TEST(test_a_settings_file_that_is_not_in_its_folder_is_missing_and_still_not_made_from_defaults);
+  RUN_TEST(test_a_settings_file_with_a_syntax_error_is_not_to_be_saved_over);
+  RUN_TEST(test_a_settings_file_without_an_sms_language_follows_the_interface_language);
+  RUN_TEST(test_an_empty_sms_language_is_not_reported_as_a_bad_catalog_code);
   RUN_TEST(test_the_apn_defaults_to_empty_and_is_read_from_the_modem_section);
   RUN_TEST(test_an_apn_with_a_character_that_does_not_belong_in_one_is_refused);
   RUN_TEST(test_an_apn_of_100_characters_passes_and_one_of_101_does_not);
   RUN_TEST(test_an_apn_that_is_not_a_string_or_a_key_nobody_knows_is_reported);
   RUN_TEST(test_the_apn_survives_the_writer);
-  RUN_TEST(test_the_battery_capacity_defaults_to_1500_and_is_read_from_the_battery_section);
+  RUN_TEST(test_the_battery_capacity_defaults_to_1400_and_is_read_from_the_battery_section);
   RUN_TEST(test_the_default_battery_capacity_is_the_one_the_board_code_assumes);
   RUN_TEST(test_a_battery_capacity_outside_100_to_10000_is_refused_and_the_default_stays);
   RUN_TEST(test_a_battery_capacity_that_is_not_an_integer_or_a_key_nobody_knows_is_reported);

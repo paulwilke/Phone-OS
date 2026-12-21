@@ -37,6 +37,8 @@ struct ScreenContext {
   // The device has a motion sensor. The core does not wrap the sensor (the motion page reads it
   // through an interface of its own), so the home screen learns here whether to offer the tile.
   bool motionSensor = false;
+  // The build has the voice recorder and the device a sound path (D-77); the parents still switch the tile on.
+  bool recorder = false;
 };
 
 class AppScreen : public Screen {
