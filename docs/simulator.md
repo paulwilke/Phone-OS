@@ -42,7 +42,7 @@ The console's own words (`help`, prompts, errors) are **English and are not tran
 | `sms <number> <text>` | a text message arrives |
 | `call <number>` | a call comes in |
 | `remote answer`, `busy`, `noanswer`, `hangup`, `fail <why>` | what the other end of a call does |
-| `radio start` | the child asks for the radio; the simulator starts it, as a device does (and stops it when the radio's emergency ends, D-62) |
+| `radio start` | the child asks for the radio; the simulator starts it, as a device does (and stops it when the radio's emergency ends, D-62; as on the device, its contacts, messages and open confirmations go with it) |
 | `radio up`, `radio down`, `radio peer <name>`, `radio msg <name> <text>`, `radio confirm yes`, `radio confirm no` | the radio network: the chip, a contact, a message (the name is one word), the confirmation of the oldest message |
 | `battery <0-100>`, `plug charging`, `plug full`, `unplug` | the battery and the charger |
 | `signal <0-5>`, `network <name>`, `network none`, `simcard ready`, `missing`, `pin`, `pinwrong`, `puk` | the mobile network and the SIM |

@@ -436,7 +436,9 @@ inline void Simulator::tick() {
   }
   if (r.runtime->core().takeRadioStopRequest()) {
     r.runtime->core().setRadio(nullptr);    // the emergency is over: the host stops the radio and lets go of the chip
-    r.radio.setUp(false);
+    // The device destroys the radio (device/main.cpp), and what it held goes with it: its contacts, the messages
+    // not taken and the reports it still owed. A report kept here would confirm a message of the next start.
+    r.radio = FakeRadioLink();
     out_ << "radio: stopped\n";
   }
   for (; r.hapticShown < r.haptic.played().size(); ++r.hapticShown) {

@@ -244,6 +244,8 @@ Tests in `test/test_messaging/`.
 | MSG-64 | The peer name is compared exactly, case and spaces included, as the radio reports it | `test_the_peer_name_is_compared_exactly_and_the_case_is_the_radios` | — | done |
 | MSG-65 | A cellular-only text (the SOS, a reply to a query) never takes the radio, not even from the queue, and goes out when the network is back | `test_a_cellular_only_text_never_takes_the_radio_and_waits_for_the_network` | — | done |
 | MSG-66 | A queued text that cannot leave (cellular off, may not take the radio) is no work and keeps nothing awake | `test_a_text_that_cannot_leave_is_no_work` | — | done |
+| MSG-67 | Detaching the radio takes the reports it has already, marks every message still awaiting one unconfirmed with the notice and a log line, and the next radio's first report goes to its own message | `test_detaching_the_radio_takes_its_reports_and_marks_the_rest_unconfirmed` | — | done |
+| MSG-68 | Attaching the radio that is attached already changes nothing: its messages keep awaiting their reports | `test_attaching_the_same_radio_again_keeps_its_messages_awaiting_their_reports` | — | done |
 
 ## Dropped lines
 
@@ -427,6 +429,7 @@ Tests in `test/test_emergency_radio/`.
 | RAD-16 | With the timer at 0 the modem is never searched by itself, the control still works | `test_timer_zero_never_searches_by_itself_and_the_control_still_does` | — | done |
 | RAD-17 | The search control does nothing outside the emergency | `test_the_search_control_does_nothing_outside_the_emergency` | — | done |
 | RAD-18 | With the modem off between searches the processor may sleep; during a search it does not | `test_the_device_may_sleep_while_the_modem_is_off_during_the_emergency` | — | done |
+| RAD-19 | A radio message still awaiting its report when the SOS is ended is unconfirmed once the host detaches the radio, and the next radio's report goes to its own message, not to that one | `test_a_message_awaiting_its_report_when_the_sos_ends_is_unconfirmed_and_the_next_radio_reports_its_own` | — | done |
 
 ## One Wi-Fi controller and the parents' page
 

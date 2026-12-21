@@ -324,6 +324,45 @@ void test_a_radio_that_does_not_start_ends_the_emergency() {
   TEST_ASSERT_FALSE(d.core.takeRadioStopRequest());
 }
 
+// The host destroys the radio when the SOS is ended and makes a new one at the next start (device/main.cpp); the
+// reports the old one still owed go with it. Delivery reports are matched by position, so a message left awaiting
+// would take the new radio's first report, and the new radio's message would wait for ever.
+void test_a_message_awaiting_its_report_when_the_sos_ends_is_unconfirmed_and_the_next_radio_reports_its_own() {
+  Device d;
+  d.hostStartsRadio();
+  d.noNetwork();
+  d.run(1);
+  d.sos();
+  const MessageStore& history = d.core.history();
+  auto delivery = [&](uint32_t seq) {
+    for (size_t i = 0; i < history.count(); ++i)
+      if (history.at(i).seq == seq) return history.at(i).delivery;
+    TEST_FAIL_MESSAGE("the message is not in the history");
+    return MsgDelivery::Unknown;
+  };
+  TEST_ASSERT_TRUE(d.core.sendRadio("Node One", "I am at the bridge"));
+  const uint32_t first = history.at(history.count() - 1).seq;
+  TEST_ASSERT_TRUE(d.core.endSos());                   // within the ACK window: the radio has not answered yet
+  TEST_ASSERT_TRUE(d.core.takeRadioStopRequest());
+  d.core.setRadio(nullptr);                            // the host lets go of the radio and destroys it
+  TEST_ASSERT_TRUE(delivery(first) == MsgDelivery::Unconfirmed);
+  TEST_ASSERT_TRUE(d.logged("Message not confirmed by radio"));
+
+  FakeRadioLink next;                                  // a new radio, as the device makes at the next start
+  next.setUp(true);
+  next.addPeer("Node One", true, 0);
+  TEST_ASSERT_TRUE(d.core.requestRadioStart());
+  TEST_ASSERT_TRUE(d.core.takeRadioStartRequest());
+  d.core.setRadio(&next);
+  TEST_ASSERT_TRUE(d.core.sendRadio("Node One", "Are you still there?"));
+  const uint32_t second = history.at(history.count() - 1).seq;
+  TEST_ASSERT_TRUE(next.confirm(true));
+  d.run(1);
+  TEST_ASSERT_TRUE(delivery(second) == MsgDelivery::Confirmed);     // its own report
+  TEST_ASSERT_TRUE(delivery(first) == MsgDelivery::Unconfirmed);    // not confirmed by the other's
+  d.core.setRadio(nullptr);                            // `next` goes before the device
+}
+
 // The chip's supply is never cut (D-79); what follows the radio is whether the chip is awake.
 void test_the_radio_chip_stays_awake_while_the_radio_runs_without_a_contact() {
   Device d;
@@ -355,5 +394,6 @@ int main() {
   RUN_TEST(test_cellular_that_the_child_switched_off_stays_off_until_a_search_and_is_off_after);
   RUN_TEST(test_a_radio_that_does_not_start_ends_the_emergency);
   RUN_TEST(test_the_radio_chip_stays_awake_while_the_radio_runs_without_a_contact);
+  RUN_TEST(test_a_message_awaiting_its_report_when_the_sos_ends_is_unconfirmed_and_the_next_radio_reports_its_own);
   return UNITY_END();
 }

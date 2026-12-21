@@ -228,6 +228,23 @@ void Messaging::flushQueue() {
   else if (sent) notices_.set(NoticeKind::MessageSent);
 }
 
+// Reports are matched by position, so a message left awaiting a report of a radio that is gone would take the
+// first report of the next one, and the next one's own message would never get any (found in the review of the
+// emergency radio: the SOS ended within the ACK window, and a second emergency started a new radio later).
+// Unconfirmed is what the radio itself reports when its window runs out without an answer: not lost, only not
+// known to have arrived. The reports the old radio has already are taken first, so that none is lost to the change.
+void Messaging::setRadio(RadioLink* radio) {
+  if (radio == radio_) return;
+  collectDeliveries();
+  for (uint32_t seq : awaiting_) {
+    store_.markDelivered(seq, false);
+    log_.log("Message not confirmed by radio: the radio was stopped before it answered");
+  }
+  if (!awaiting_.empty()) notices_.set(NoticeKind::RadioUnconfirmed);
+  awaiting_.clear();
+  radio_ = radio;
+}
+
 // The reports come in the order of sending, so the oldest awaited message gets the first one.
 void Messaging::collectDeliveries() {
   if (radio_ == nullptr) return;

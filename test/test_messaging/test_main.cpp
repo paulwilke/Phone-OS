@@ -704,6 +704,45 @@ void test_an_sms_has_no_delivery_state() {
   TEST_ASSERT_TRUE(r.at(0).delivery == MsgDelivery::Unknown);
 }
 
+// The host destroys the radio at the end of the emergency, and the reports it still owed go with it. Reports are
+// matched by position: a message left awaiting would take the first report of the next radio.
+void test_detaching_the_radio_takes_its_reports_and_marks_the_rest_unconfirmed() {
+  Rig r(withRadio());
+  r.radioUp();
+  r.networkLost();
+  r.messaging.sendText(kParentOne, "first");
+  r.messaging.sendText(kParentOne, "second");
+  TEST_ASSERT_TRUE(r.radio.confirm(true));                          // the radio has the first report, not yet taken
+  r.messaging.setRadio(nullptr);
+  TEST_ASSERT_TRUE(r.at(0).delivery == MsgDelivery::Confirmed);     // taken before the radio went
+  TEST_ASSERT_TRUE(r.at(1).delivery == MsgDelivery::Unconfirmed);   // its report went with the radio
+  TEST_ASSERT_TRUE(r.noticeIs(NoticeKind::RadioUnconfirmed));
+  TEST_ASSERT_TRUE(r.log.contains("Message not confirmed by radio: the radio was stopped"));
+
+  FakeRadioLink next;                                               // the next start makes a new radio
+  next.setUp(true);
+  next.addPeer("Node One", true, 0);
+  r.messaging.setRadio(&next);
+  r.messaging.sendText(kParentOne, "third");
+  TEST_ASSERT_TRUE(next.confirm(true));
+  r.messaging.poll();
+  TEST_ASSERT_TRUE(r.at(2).delivery == MsgDelivery::Confirmed);     // its first report is its own message's
+  TEST_ASSERT_TRUE(r.at(1).delivery == MsgDelivery::Unconfirmed);
+}
+
+void test_attaching_the_same_radio_again_keeps_its_messages_awaiting_their_reports() {
+  Rig r(withRadio());
+  r.radioUp();
+  r.networkLost();
+  r.messaging.sendText(kParentOne, "Pick me up");
+  r.messaging.setRadio(&r.radio);
+  TEST_ASSERT_TRUE(r.at(0).delivery == MsgDelivery::Unknown);       // still awaited: the radio owes its report
+  TEST_ASSERT_FALSE(r.noticeIs(NoticeKind::RadioUnconfirmed));
+  TEST_ASSERT_TRUE(r.radio.confirm(true));
+  r.messaging.poll();
+  TEST_ASSERT_TRUE(r.at(0).delivery == MsgDelivery::Confirmed);
+}
+
 // ---- failures ---------------------------------------------------------------------------------------------
 
 void test_a_modem_send_failure_is_recorded_noticed_and_reported() {
@@ -924,6 +963,8 @@ int main() {
   RUN_TEST(test_a_report_nobody_waits_for_is_ignored);
   RUN_TEST(test_the_oldest_awaited_report_is_forgotten);
   RUN_TEST(test_an_sms_has_no_delivery_state);
+  RUN_TEST(test_detaching_the_radio_takes_its_reports_and_marks_the_rest_unconfirmed);
+  RUN_TEST(test_attaching_the_same_radio_again_keeps_its_messages_awaiting_their_reports);
   RUN_TEST(test_a_modem_send_failure_is_recorded_noticed_and_reported);
   RUN_TEST(test_the_failure_of_a_silent_reply_stays_out_of_the_childs_sight);
   RUN_TEST(test_sending_is_logged);

@@ -23,7 +23,8 @@
 //
 // **After sending.** A radio message is later confirmed or not by the radio; the reports come in
 // the order of sending, so the oldest awaited message gets the first report (at most
-// kAwaitingSize are awaited; the oldest is forgotten when a fifth is sent). An SMS gets no report
+// kAwaitingSize are awaited; the oldest is forgotten when a fifth is sent). A radio that is
+// detached owes its reports no more: what it has not reported is unconfirmed. An SMS gets no report
 // and no state is claimed for it. A message the modem accepted and the network then refused is
 // reported once by the modem: it is logged with the modem's reason, written to the history,
 // shown as a notice and vibrated, and the SOS ping is told — except the reply to a parent's query,
@@ -69,8 +70,11 @@ public:
   Messaging(Clock& clock, Modem& modem, Power& power, MessageStore& store, const Profile& profile, SchoolTime& school,
             Notices& notices, Haptic& haptic, Logger& log, DropLog& drops);
 
-  // The radio is optional. The profile decides whether it may be used.
-  void setRadio(RadioLink* radio) { radio_ = radio; }
+  // The radio is optional. The profile decides whether it may be used. A radio that goes (detached, or another
+  // attached in its place) takes the reports it still owes with it: the host destroys it at the end of the
+  // emergency (D-62). The reports it has already are taken first; every message still awaiting one is then marked
+  // unconfirmed, logged and noticed, as a report would be. The old radio must still exist during the call.
+  void setRadio(RadioLink* radio);
   void setHooks(Hooks* hooks) { hooks_ = hooks; }
   // Optional: where the radio's emergency is told. Without it no radio message from a stranger is accepted.
   void setEmergencyRadio(const EmergencyRadio* emergency) { emergency_ = emergency; }
