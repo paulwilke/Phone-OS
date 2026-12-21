@@ -84,6 +84,9 @@ jobs:
       - name: Generated fonts
         run: python3 scripts/make_font.py --check
 
+      - name: Generated hyphenation patterns
+        run: python3 scripts/make_hyphenation.py --check
+
       - name: Generated configuration files
         run: python3 scripts/gen_config.py --check
 

@@ -259,7 +259,8 @@ uint16_t Reader::perMille() {
     if (c < chapter_) before += book_->weight(c);
   }
   if (total == 0) return 0;
-  const uint64_t within = flow_.empty() ? 0 : book_->weight(chapter_) * layout_.pageStart(page_) / flow_.size();
+  // The first page of a chapter is its start, even when its first line does not start at its first byte.
+  const uint64_t within = flow_.empty() || page_ == 0 ? 0 : book_->weight(chapter_) * layout_.pageStart(page_) / flow_.size();
   const uint64_t value = (before + within) * 1000 / total;
   return (uint16_t)(value > 999 ? 999 : value);
 }

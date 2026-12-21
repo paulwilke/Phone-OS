@@ -38,6 +38,7 @@ python3 scripts/check_layers.py # no platform headers in src/, interfaces depend
 python3 test/test_check_layers/test_check.py # the layer rules fire on trees that break them
 python3 scripts/check_behaviour.py --complete # every row of docs/app-behaviour.md is ticked and has its test
 python3 scripts/make_font.py --check # generated fonts match assets/fonts/ (regenerate with --all)
+python3 scripts/make_hyphenation.py --check # generated hyphenation patterns match assets/hyphenation/ (about 10 s)
 python3 scripts/gen_config.py --check # generated configuration files match config/schema.toml
 python3 test/test_schema_gen/test_gen.py # the generator of the configuration files and the page description
 python3 scripts/gen_apn_table.py --check # the stored list of operators and APNs is well formed (regenerate with --source, see docs/modem/apn-table.md)

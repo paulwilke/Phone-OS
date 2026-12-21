@@ -10,6 +10,10 @@ Everything the interface writes goes through `src/ui/Text.h`, which draws UTF-8 
 | `Text` | lists, messages | `helvR14.bdf` | 20 | 22 | 14 |
 | `Tile` | tiles of the home screen | `helvB18.bdf`, bold | 25 | 29 | 19 |
 | `Large` | clock, caller's name | `helvB24.bdf`, bold | 34 | 38 | 25 |
+| `BookSmall` | the book reader's small text (D-83) | `helvR12.bdf` | 17 | 20 | 12 |
+| `BookLarge` | the book reader's large text | `helvR18.bdf` | 25 | 29 | 19 |
+
+The two book fonts have the letters of the character set and no interface symbols (`LETTERS_ONLY` in `scripts/make_font.py`): the reader draws text only. The book reader's medium size is `Text`.
 
 The letters are Adobe's hand-pixelled Helvetica bitmap fonts (100 dpi, from X.org's `font-adobe-100dpi` with Markus Kuhn's ISO 10646 extension, taken from the `tools/font/bdf/` folder of the [u8g2](https://github.com/olikraus/u8g2) project). They are hand-drawn for pixels, which is what a panel without grey levels needs. The interface symbols are our own drawings.
 
@@ -24,7 +28,7 @@ The pixels of the letters are never touched. Only where a glyph sits is correcte
 
 ## The character set
 
-`assets/fonts/charset.txt` is the one definition of what the interface can draw: printable Basic Latin (U+0020–U+007E), Latin-1 (U+00A0–U+00FF), `Œ œ Ÿ €`, and the ten interface symbols. The font generator, `scripts/check_i18n.py` (catalogs may use nothing else) and the host tests all read that file. A character is added to it, drawn in the fonts, and only then used in a catalog.
+`assets/fonts/charset.txt` is the one definition of what the interface can draw: printable Basic Latin (U+0020–U+007E), Latin-1 (U+00A0–U+00FF), `Œ œ Ÿ €`, the punctuation of books (`– — ‘ ’ ‚ “ ” „ … ‹ ›`, D-83), and the interface symbols. The font generator, `scripts/check_i18n.py` (catalogs may use nothing else) and the host tests all read that file. A character is added to it, drawn in the fonts, and only then used in a catalog.
 
 The Helvetica files already contain `Œ œ Ÿ €`; only the symbols are drawn by us, in `assets/fonts/symbols.txt`, one set per font size. Each is a block of `#` and `.` under a `glyph <name> top <rows>` line, where `top` is the number of blank rows between the top of the capitals and the top of the symbol.
 

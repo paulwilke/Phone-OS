@@ -131,38 +131,31 @@ std::string fromXhtml(std::string_view x) {
   int skip = 0;   // inside <head>, <script>, <style>, <svg>: nothing of it is text of the book
   int pre = 0;
   size_t pos = 0;
-  std::string text;
   while (pos < x.size()) {
     if (x[pos] != '<') {
       const size_t start = pos;
       while (pos < x.size() && x[pos] != '<') ++pos;
       if (skip) continue;
-      if (pre) {
-        // Preformatted: the line ends are the author's.
-        for (size_t i = start; i < pos;) {
-          if (x[i] == '\n') {
-            w.lineBreak();
-            ++i;
-          } else if (x[i] == '&') {
-            size_t at = i;
-            const uint32_t cp = xml::entity(x, at);
-            if (cp) {
-              w.character(cp);
-              i = at;
-            } else {
-              w.character('&');
-              ++i;
-            }
+      // Characters and entities go to the writer one by one, spaces too: it joins white space across tags
+      // ("a <b>b</b> c"). In preformatted text the line ends are the author's.
+      for (size_t i = start; i < pos;) {
+        if (pre && x[i] == '\n') {
+          w.lineBreak();
+          ++i;
+        } else if (x[i] == '&') {
+          size_t at = i;
+          const uint32_t cp = xml::entity(x, at);
+          if (cp) {
+            w.character(cp);
+            i = at;
           } else {
-            w.character(ui::text::decode(x, i));
+            w.character('&');
+            ++i;
           }
+        } else {
+          w.character(ui::text::decode(x, i));
         }
-        continue;
       }
-      text.clear();
-      size_t at = start;
-      xml::appendText(x, at, text);
-      w.text(text);
       continue;
     }
     xml::Tag t;

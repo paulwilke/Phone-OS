@@ -19,11 +19,49 @@ bool allowed(char c) {
          c == '_' || c == '-';
 }
 
+// The length of the UTF-8 character that starts with `c`, 0 when it cannot start one.
+size_t utf8Length(unsigned char c) {
+  if (c < 0x80) return 1;
+  if (c >= 0xC2 && c <= 0xDF) return 2;
+  if ((c & 0xF0) == 0xE0) return 3;
+  if (c >= 0xF0 && c <= 0xF4) return 4;
+  return 0;
+}
+
 }  // namespace
+
+bool validBookName(const char* name, size_t length) {
+  if (!name || length == 0 || length > kMaxBookName || name[0] == '.') return false;
+  for (size_t i = 0; i < length;) {
+    const unsigned char c = (unsigned char)name[i];
+    if (c < 0x20 || c == 0x7F || strchr("/\\:*?\"<>|", c)) return false;
+    const size_t len = utf8Length(c);
+    if (len == 0 || i + len > length) return false;
+    for (size_t k = 1; k < len; ++k)
+      if (((unsigned char)name[i + k] & 0xC0) != 0x80) return false;
+    // No overlong forms and no surrogates: one spelling for each name.
+    if (len == 3 && ((c == 0xE0 && (unsigned char)name[i + 1] < 0xA0) || (c == 0xED && (unsigned char)name[i + 1] >= 0xA0)))
+      return false;
+    if (len == 4 && ((c == 0xF0 && (unsigned char)name[i + 1] < 0x90) || (c == 0xF4 && (unsigned char)name[i + 1] >= 0x90)))
+      return false;
+    i += len;
+  }
+  return name[length - 1] != ' ' && name[length - 1] != '.';
+}
 
 Result check(const char* path) {
   if (!path || path[0] != '/') return Result::NotAbsolute;
   const size_t n = strlen(path);
+  // A file directly in the books folder: the name rule of books.
+  const size_t books = strlen(kBooksDir);
+  if (n > books && sameIgnoringCase(path, kBooksDir, books) && !strchr(path + books, '/')) {
+    const char* name = path + books;
+    const size_t length = n - books;
+    const size_t suffix = strlen(kTempSuffix);
+    if (length >= suffix && sameIgnoringCase(name + length - suffix, kTempSuffix, suffix)) return Result::Reserved;
+    if (length > kMaxBookName) return Result::SegmentTooLong;
+    return validBookName(name, length) ? Result::Ok : Result::BadCharacter;
+  }
   if (n > kMaxLength) return Result::TooLong;
   if (n == 1) return Result::Ok;  // the root
 

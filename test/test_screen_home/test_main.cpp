@@ -140,6 +140,28 @@ void test_the_recorder_tile_opens_its_page() {
   TEST_ASSERT_TRUE(rig.nav.opened(screen::kRecorder));
 }
 
+void test_the_reader_tile_needs_the_build_and_the_parents() {
+  // D-83: the tile is there only when the build has the reader and the parents switched it on; it opens its page.
+  Profile on = everything();
+  on.reader.enabled = true;
+  DeviceRig rig(on);
+  TEST_ASSERT_FALSE(has(flat(HomeScreen(rig.context()).pages()), Kind::Reader));   // a build without it
+  ScreenContext built = rig.context();
+  built.reader = true;
+  HomeScreen home(built);
+  TEST_ASSERT_TRUE(has(home.pages()[0], Kind::Reader));
+  TEST_ASSERT_TRUE(home.pages()[0].back() == Kind::Power);
+  for (int i = 0; i < 20 && home.selected() != Kind::Reader; ++i) press(home, Key::Down);
+  TEST_ASSERT_TRUE(home.selected() == Kind::Reader);
+  home.handle(Input::pressed(Key::Select));
+  TEST_ASSERT_TRUE(rig.nav.opened(screen::kReader));
+
+  DeviceRig off(everything());
+  ScreenContext offBuilt = off.context();
+  offBuilt.reader = true;
+  TEST_ASSERT_FALSE(has(flat(HomeScreen(offBuilt).pages()), Kind::Reader));   // the parents did not
+}
+
 void test_phone_text_and_sos_need_somebody_to_reach() {
   DeviceRig nobody(ProfileBuilder().noContacts().build());
   const auto kinds = flat(HomeScreen(nobody.context()).pages());
@@ -677,6 +699,7 @@ int main(int, char**) {
   RUN_TEST(test_the_motion_tile_needs_a_motion_sensor);
   RUN_TEST(test_the_recorder_tile_needs_the_build_and_the_parents);
   RUN_TEST(test_the_recorder_tile_opens_its_page);
+  RUN_TEST(test_the_reader_tile_needs_the_build_and_the_parents);
   RUN_TEST(test_phone_text_and_sos_need_somebody_to_reach);
   RUN_TEST(test_the_parents_switch_tiles_of_the_second_page_off);
   RUN_TEST(test_a_contact_ticked_for_sos_gives_the_sos_tile);

@@ -19,6 +19,15 @@ void test_the_app_is_switched_off_and_the_rest_of_the_file_stays() {
       text.c_str());
 }
 
+void test_each_app_is_switched_off_alone() {
+  // The book reader's crash lock (D-83) switches off the reader and leaves the recorder on, and the other way round.
+  std::string text = "[recorder]\nenabled = true\n[reader]\nenabled = true\n";
+  TEST_ASSERT_TRUE(switchOffApp(text, "reader"));
+  TEST_ASSERT_EQUAL_STRING("[recorder]\nenabled = true\n[reader]\nenabled = false\n", text.c_str());
+  TEST_ASSERT_TRUE(switchOffApp(text, "recorder"));
+  TEST_ASSERT_EQUAL_STRING("[recorder]\nenabled = false\n[reader]\nenabled = false\n", text.c_str());
+}
+
 void test_a_key_of_the_same_name_in_another_section_is_left_alone() {
   std::string text = "[wifi]\nenabled = true\n[recorder]\nlongest_minutes = 60\n";
   TEST_ASSERT_FALSE(switchOffApp(text, "recorder"));
@@ -46,6 +55,7 @@ void test_a_key_that_only_begins_with_enabled_is_not_it() {
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_the_app_is_switched_off_and_the_rest_of_the_file_stays);
+  RUN_TEST(test_each_app_is_switched_off_alone);
   RUN_TEST(test_a_key_of_the_same_name_in_another_section_is_left_alone);
   RUN_TEST(test_an_app_already_off_or_not_in_the_file_changes_nothing);
   RUN_TEST(test_spaces_a_comment_and_a_last_line_without_a_newline_are_read);

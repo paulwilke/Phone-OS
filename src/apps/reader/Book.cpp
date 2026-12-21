@@ -81,7 +81,7 @@ BookError TextBook::open() {
   std::string sample;
   if (!source_.read(0, size_ < kSample ? (size_t)size_ : kSample, sample)) return BookError::Unreadable;
   style_ = flow::textStyleOf(sample);
-  // A short first line is the title ("Erlkönig" over the poem); a long one is already the text.
+  // A short first line is the title (the poem's name over the poem); a long one is already the text.
   const std::string first = flow::fromText(sample.substr(0, sample.find('\n')), style_);
   firstLine_ = first.size() <= kTitleMax && first.find(flow::kLineBreak) == std::string::npos ? first : std::string();
   while (!firstLine_.empty() && firstLine_.back() == '\n') firstLine_.pop_back();

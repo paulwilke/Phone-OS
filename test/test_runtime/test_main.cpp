@@ -134,12 +134,13 @@ void test_it_boots_on_the_fakes_and_shows_the_home_screen_in_the_configured_lang
 //
 // The guard against pages that exist in the tree and nowhere in the device: three screen packages were once
 // merged late and nothing registered them, so the home screen's tiles opened nothing. Two rules, tried on the
-// real wiring with every feature on (the radio, the parents' tools, a sensor, Wi-Fi, the voice recorder).
+// real wiring with every feature on (the radio, the parents' tools, a sensor, Wi-Fi, the voice recorder, the
+// book reader).
 
 const char* kEverything =
     "[child]\nname = \"Alex\"\n[interface]\nlanguage = \"en\"\n[sms]\nlanguage = \"en\"\n"
     "[time]\ntimezone = \"Europe/Berlin\"\n[features]\nradio = true\nparent_tools = true\nfree_text = true\n"
-    "[recorder]\nenabled = true\n"
+    "[recorder]\nenabled = true\n[reader]\nenabled = true\n"
     "[[tiles]]\nlabel = \"Parent One\"\naction = \"call\"\ntarget = \"+491701111111\"\n";
 
 // A second contact who is not on a tile gives the recipient page its "other" row, and free text its "new number".
@@ -223,9 +224,9 @@ void test_the_motion_page_runs_the_sensor_only_while_it_is_open_through_the_runt
   FrameBuffer fb;
   w.boot(fb);
   w.run(2);
-  // The motion tile is the fourteenth: eight of the child's (the light, the recorder and the power tile among
-  // them), then network, GPS, clock, options, Wi-Fi.
-  for (int i = 0; i < 13; ++i) w.runtime->input(ui::Input::pressed(ui::Key::Down), w.ms);
+  // The motion tile is the fifteenth: nine of the child's (the light, the recorder, the books and the power tile
+  // among them), then network, GPS, clock, options, Wi-Fi.
+  for (int i = 0; i < 14; ++i) w.runtime->input(ui::Input::pressed(ui::Key::Down), w.ms);
   w.runtime->input(ui::Input::pressed(ui::Key::Select), w.ms);
   TEST_ASSERT_EQUAL(ui::screen::kMotion, w.runtime->stack().visibleId());
   TEST_ASSERT_FALSE(w.motion.running());                 // the page says it is starting first

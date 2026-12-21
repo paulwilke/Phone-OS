@@ -66,18 +66,26 @@ public:
     return true;
   }
 
+  // The rule of the books folder (D-83), the same as the card's own for files in /books/ (safepath::validBookName):
+  // UTF-8, at most 120 bytes, never a path, nothing FAT refuses or changes.
   static bool validUnicodeName(std::string_view name) {
-    if (name.empty() || name.size() > 255 || name[0] == '.') return false;
+    if (name.empty() || name.size() > 120 || name[0] == '.') return false;
     for (size_t i = 0; i < name.size();) {
       const uint8_t c = (uint8_t)name[i];
-      if (c < 0x20 || c == 0x7F || c == '/' || c == '\\') return false;
-      size_t len = c < 0x80 ? 1 : (c & 0xE0) == 0xC0 ? 2 : (c & 0xF0) == 0xE0 ? 3 : (c & 0xF8) == 0xF0 ? 4 : 0;
-      if (len == 0 || i + len > name.size() || (len == 2 && c < 0xC2)) return false;
+      if (c < 0x20 || c == 0x7F || c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' ||
+          c == '>' || c == '|')
+        return false;
+      const size_t len = c < 0x80 ? 1 : (c >= 0xC2 && c <= 0xDF) ? 2 : (c & 0xF0) == 0xE0 ? 3 : (c >= 0xF0 && c <= 0xF4) ? 4 : 0;
+      if (len == 0 || i + len > name.size()) return false;
       for (size_t k = 1; k < len; ++k)
         if (((uint8_t)name[i + k] & 0xC0) != 0x80) return false;
+      const uint8_t second = len > 1 ? (uint8_t)name[i + 1] : 0;
+      if ((c == 0xE0 && second < 0xA0) || (c == 0xED && second >= 0xA0) || (c == 0xF0 && second < 0x90) ||
+          (c == 0xF4 && second >= 0x90))
+        return false;
       i += len;
     }
-    return true;
+    return name.back() != ' ' && name.back() != '.';
   }
 
   bool valid(std::string_view name) const { return names_ == Names::Unicode ? validUnicodeName(name) : validName(name); }

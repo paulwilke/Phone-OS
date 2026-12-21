@@ -62,6 +62,14 @@ MUTATIONS = [
     ('call-in-the-pocket', [('src/ui/screens/CallScreen.cpp', 'const ModemState call = context().app.callState();', 'const ModemState call = ModemState::Off;')], 'a key under the screen takes the call page away during a call'),
     ('call-in-the-pocket', [('src/ui/ScreenStack.cpp', 'if (relock && hasLock_', 'if (false && relock && hasLock_')], 'a call that rang through the lock leaves the device unlocked'),
     ('sos-during-a-call', [('src/ui/screens/SosScreen.h', 'if (app().callState() != ModemState::RingingIn) app().leaveSos();', 'app().leaveSos();')], 'a call during the SOS countdown cancels the emergency'),
+    ("book-reader", [("src/apps/reader/Reader.cpp", "  if (!reopen_.empty() && !schoolTime_) open(reopen_);", "")],
+     "the reader forgets the open book when its page is left"),
+    ("book-reader", [("src/apps/reader/ReaderView.h", "kAwakeWhileReadingMs = 10 * 60 * 1000;", "kAwakeWhileReadingMs = 0;")],
+     "an open book no longer keeps the device unlocked"),
+    ("book-reader", [("src/apps/reader/Reader.cpp", "  if (schoolTime_ && book_) {", "  if (false && book_) {")],
+     "school time no longer closes the book that is read"),
+    ("book-reader", [("src/app/SafePath.cpp", "if (n > books && sameIgnoringCase(path, kBooksDir, books)", "if (false && n > books")],
+     "a book named with a blank or an umlaut is not on the shelf"),
 ]
 
 

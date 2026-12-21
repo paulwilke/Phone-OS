@@ -264,7 +264,7 @@ int Layout::lineWidth(size_t index) const {
   const Line& line = lines_[index];
   const ui::Font& font = (line.flags & kHeading) ? *style_.heading : *style_.body;
   const int natural = measure(font, lineText(index));
-  if (!(line.flags & kJustify)) return natural;
+  if (!(line.flags & kJustify)) return indent(line) + natural;
   int spaces = 0;
   for (size_t i = line.start; i < line.end; ++i)
     if ((*flow_)[i] == ' ') ++spaces;

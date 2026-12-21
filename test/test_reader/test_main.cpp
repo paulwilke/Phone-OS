@@ -1,0 +1,348 @@
+// The book reader's shelf and reading (D-83): the books folder with its names, the shelf and the state file, text
+// files in parts, opening, turning pages across chapters, the place kept over leaving and a size change, school
+// time, and books that cannot be read.
+// allow-non-english: the books under test are German.
+
+#include <unity.h>
+
+#include <string>
+#include <vector>
+
+#include <ZipBuilder.h>
+#include <apps/reader/Book.h>
+#include <apps/reader/Reader.h>
+#include <apps/reader/Shelf.h>
+#include <fakes/FakeConfigStore.h>
+
+using namespace apps;
+using namespace apps::reader;
+
+void setUp() {}
+void tearDown() {}
+
+namespace {
+
+struct FakeServices : Services {
+  Conditions c;
+  std::vector<std::string> lines;
+  Conditions conditions() override { return c; }
+  LocalTime now() override { return {true, 2026, 12, 21, 15, 0, 0}; }
+  void log(const std::string& line) override { lines.push_back(line); }
+  bool logged(const std::string& part) const {
+    for (const std::string& l : lines)
+      if (l.find(part) != std::string::npos) return true;
+    return false;
+  }
+};
+
+std::string prose(int paragraphs) {
+  std::string t = "Ein Titel\n\n";
+  for (int i = 0; i < paragraphs; ++i)
+    t += "Absatz " + std::to_string(i) +
+         ": Es war einmal ein armer Holzhacker, der wohnte mit seiner Frau und seinen zwei Kindern vor einem grossen "
+         "Walde. Er hatte wenig zu beissen und zu brechen.\n\n";
+  return t;
+}
+
+struct Rig {
+  FakeConfigStore store;
+  FakeServices services;
+  Folder folder{store, "/books", Folder::Names::Unicode};
+  Reader reader{folder, services};
+  uint32_t now = 0;
+  Rig() {
+    store.put("/books/kurz.txt", prose(3));
+    store.put("/books/lang.txt", prose(40));
+    store.put("/books/buch.epub", ziptest::smallEpub(3));
+    store.put("/books/kaputt.epub", "kein ZIP");
+    store.put("/books/bild.jpg", "x");
+    reader.setInterfaceLanguage("de");
+    reader.setArea(228, 200);
+  }
+  void poll(int passes = 1) {
+    for (int i = 0; i < passes; ++i) reader.poll(now += 100);
+  }
+  std::string state() {
+    std::string s;
+    store.read("/books/reader.pos", s, 100000);
+    return s;
+  }
+};
+
+}  // namespace
+
+// ---- names -----------------------------------------------------------------------------------------------
+
+void test_the_books_folder_takes_unicode_names_but_never_a_path() {
+  for (const char* good : {"Grimms M\xc3\xa4rchen.epub", "Max und Moritz.txt", "\xc4\x8c\x65sk\xc3\xa9 poh\xc3\xa1\x64ky.epub", "a"})
+    TEST_ASSERT_TRUE_MESSAGE(Folder::validUnicodeName(good), good);
+  for (const char* bad : {"", ".", "..", "../x.txt", "a/b.txt", "a\\b.txt", ".hidden", "a:b.txt", "a*.txt", "a?.txt",
+                          "a\"b", "a<b", "a>b", "a|b", "x.txt ", "x.", "a\tb", "a\x7f", "\xc3", "\xc0\xaf", "\xff"})
+    TEST_ASSERT_FALSE_MESSAGE(Folder::validUnicodeName(bad), bad);
+  TEST_ASSERT_TRUE(Folder::validUnicodeName(std::string(120, 'a')));
+  TEST_ASSERT_FALSE(Folder::validUnicodeName(std::string(121, 'a')));
+  TEST_ASSERT_FALSE(Folder::validUnicodeName("\xed\xa0\x80.txt"));   // a surrogate
+  // The plain folders keep their narrow rule: the counter-check.
+  TEST_ASSERT_FALSE(Folder::validName("M\xc3\xa4rchen.txt"));
+  TEST_ASSERT_FALSE(Folder::validName("Max und Moritz.txt"));
+}
+
+void test_a_unicode_folder_reads_and_lists_such_names() {
+  FakeConfigStore store;
+  store.put("/books/M\xc3\xa4rchen.txt", "Text");
+  store.put("/books/sub/x.txt", "nicht im Ordner");
+  Folder books(store, "/books", Folder::Names::Unicode);
+  Folder plain(store, "/books");
+  TEST_ASSERT_EQUAL_size_t(1, books.list().size());
+  TEST_ASSERT_EQUAL_size_t(0, plain.list().size());
+  std::string out;
+  TEST_ASSERT_TRUE(books.read("M\xc3\xa4rchen.txt", 0, out, 100));
+  TEST_ASSERT_EQUAL_STRING("Text", out.c_str());
+  TEST_ASSERT_FALSE(books.read("../books/M\xc3\xa4rchen.txt", 0, out, 100));
+  TEST_ASSERT_FALSE(books.read("sub/x.txt", 0, out, 100));
+}
+
+// ---- the shelf -------------------------------------------------------------------------------------------
+
+void test_the_shelf_lists_books_only_and_sorts_by_title() {
+  Rig r;
+  Shelf& shelf = r.reader.shelf();
+  shelf.scan();
+  TEST_ASSERT_EQUAL_size_t(4, shelf.books().size());   // not the picture, not the state file
+  for (const ShelfBook& b : shelf.books()) TEST_ASSERT_TRUE(b.name != "bild.jpg");
+  TEST_ASSERT_EQUAL_STRING("Max und Moritz", Shelf::displayName("Max_und_Moritz.epub").c_str());
+  TEST_ASSERT_EQUAL_STRING("M\xc3\xa4rchen", Shelf::displayName("Ma\xcc\x88rchen.txt").c_str());   // as a Mac writes it
+}
+
+void test_titles_are_found_one_a_pass_and_kept() {
+  Rig r;
+  r.reader.enter();
+  r.poll(10);
+  const ShelfBook* epub = r.reader.shelf().find("buch.epub");
+  const ShelfBook* text = r.reader.shelf().find("kurz.txt");
+  TEST_ASSERT_EQUAL_STRING("Ein kleines Buch", epub->title.c_str());
+  TEST_ASSERT_EQUAL_STRING("Ein Titel", text->title.c_str());
+  TEST_ASSERT_TRUE(r.reader.shelf().find("kaputt.epub")->titleKnown);
+  r.reader.leave();
+  TEST_ASSERT_TRUE(r.state().find("Ein kleines Buch") != std::string::npos);
+  // A new reader on the same card knows them without looking.
+  Reader again(r.folder, r.services);
+  again.enter();
+  TEST_ASSERT_EQUAL_STRING("Ein kleines Buch", again.shelf().find("buch.epub")->title.c_str());
+}
+
+void test_a_replaced_file_forgets_its_place() {
+  Rig r;
+  r.reader.enter();
+  TEST_ASSERT_TRUE(r.reader.open("lang.txt"));
+  r.reader.next();
+  r.reader.next();
+  r.reader.leave();
+  TEST_ASSERT_TRUE(r.reader.shelf().find("lang.txt")->offset > 0);
+  r.store.put("/books/lang.txt", prose(41));   // another book under the same name
+  r.reader.shelf().scan();
+  TEST_ASSERT_EQUAL_UINT32(0, r.reader.shelf().find("lang.txt")->offset);
+  TEST_ASSERT_EQUAL_UINT32(0, r.reader.shelf().find("lang.txt")->lastRead);
+}
+
+void test_a_damaged_state_file_is_ignored() {
+  Rig r;
+  r.store.put("/books/reader.pos", "reader 1\nsize 9\nbook\tlang.txt\tx\t\t\nbook\n\x01\x02\nsize -1\n");
+  r.reader.enter();
+  TEST_ASSERT_EQUAL_INT(Shelf::kDefaultSize, r.reader.textSize());
+  TEST_ASSERT_EQUAL_size_t(4, r.reader.shelf().books().size());
+}
+
+// ---- text files in parts ---------------------------------------------------------------------------------
+
+void test_a_long_text_file_is_read_in_parts_that_lose_nothing() {
+  FakeConfigStore store;
+  const std::string text = prose(400);   // about 60 KB
+  store.put("/books/gross.txt", text);
+  Folder folder(store, "/books", Folder::Names::Unicode);
+  TextBook book(folder, "gross.txt");
+  TEST_ASSERT_EQUAL(BookError::None, book.open());
+  TEST_ASSERT_TRUE(book.chapterCount() >= 2);
+  std::string all;
+  for (size_t c = 0; c < book.chapterCount(); ++c) {
+    std::string flow;
+    TEST_ASSERT_EQUAL(BookError::None, book.chapter(c, flow));
+    TEST_ASSERT_TRUE(flow.size() <= TextBook::kTextPart + 4096);
+    all += flow;
+  }
+  // Every paragraph once and whole: the parts were cut between paragraphs.
+  for (int i = 0; i < 400; ++i) {
+    const std::string start = "Absatz " + std::to_string(i) + ": ";
+    const size_t at = all.find(start);
+    TEST_ASSERT_TRUE_MESSAGE(at != std::string::npos, start.c_str());
+    TEST_ASSERT_TRUE(all.find(start, at + 1) == std::string::npos);
+    TEST_ASSERT_TRUE(all.find("zu brechen.", at) < all.find('\n', at));
+  }
+}
+
+// ---- reading ---------------------------------------------------------------------------------------------
+
+void test_pages_turn_through_the_chapters_of_an_epub() {
+  Rig r;
+  r.reader.enter();
+  TEST_ASSERT_TRUE(r.reader.open("buch.epub"));
+  TEST_ASSERT_EQUAL_STRING("Ein kleines Buch", r.reader.title().c_str());
+  TEST_ASSERT_EQUAL_size_t(3, r.reader.chapterCount());
+  TEST_ASSERT_EQUAL_STRING("Kapitel 1", r.reader.chapterTitle().c_str());
+  TEST_ASSERT_TRUE(r.reader.next());
+  TEST_ASSERT_EQUAL_size_t(1, r.reader.chapter());
+  TEST_ASSERT_TRUE(r.reader.next());
+  TEST_ASSERT_EQUAL_size_t(2, r.reader.chapter());
+  TEST_ASSERT_TRUE(r.reader.atEnd());
+  TEST_ASSERT_EQUAL_UINT16(1000, r.reader.perMille());
+  TEST_ASSERT_FALSE(r.reader.next());
+  TEST_ASSERT_TRUE(r.reader.previous());
+  TEST_ASSERT_EQUAL_size_t(1, r.reader.chapter());
+  TEST_ASSERT_TRUE(r.reader.goToChapter(0));
+  TEST_ASSERT_FALSE(r.reader.previous());
+  TEST_ASSERT_EQUAL_UINT16(0, r.reader.perMille());
+  TEST_ASSERT_FALSE(r.reader.goToChapter(3));
+}
+
+void test_going_back_into_a_chapter_shows_its_last_page() {
+  Rig r;
+  r.store.put("/books/zwei.txt", prose(400));   // parts of many pages each
+  r.reader.enter();
+  TEST_ASSERT_TRUE(r.reader.open("zwei.txt"));
+  size_t turns = 0;
+  while (r.reader.chapter() == 0 && r.reader.next()) ++turns;
+  TEST_ASSERT_EQUAL_size_t(1, r.reader.chapter());
+  TEST_ASSERT_EQUAL_size_t(0, r.reader.page());
+  TEST_ASSERT_TRUE(r.reader.previous());
+  TEST_ASSERT_EQUAL_size_t(0, r.reader.chapter());
+  TEST_ASSERT_EQUAL_size_t(turns - 1, r.reader.page());
+  TEST_ASSERT_EQUAL_size_t(r.reader.layout().pageCount() - 1, r.reader.page());
+}
+
+void test_the_place_is_kept_when_the_page_is_left_and_on_another_reader() {
+  Rig r;
+  r.reader.enter();
+  TEST_ASSERT_TRUE(r.reader.open("lang.txt"));
+  for (int i = 0; i < 5; ++i) r.reader.next();
+  const size_t page = r.reader.page();
+  const uint16_t read = r.reader.perMille();
+  TEST_ASSERT_TRUE(read > 0);
+  r.reader.leave();   // a call, the lock, the home key
+  TEST_ASSERT_FALSE(r.reader.isOpen());
+  {
+    Shelf onCard(r.folder);
+    onCard.scan();
+    TEST_ASSERT_EQUAL_UINT16(read, onCard.find("lang.txt")->perMille);
+    TEST_ASSERT_TRUE(onCard.find("lang.txt")->offset > 0);
+  }
+  r.reader.enter();
+  TEST_ASSERT_TRUE(r.reader.isOpen());
+  TEST_ASSERT_EQUAL_size_t(page, r.reader.page());
+  // A device that started again: the place comes from the card.
+  Reader fresh(r.folder, r.services);
+  fresh.setArea(228, 200);
+  fresh.enter();
+  TEST_ASSERT_FALSE(fresh.isOpen());
+  TEST_ASSERT_TRUE(fresh.open("lang.txt"));
+  TEST_ASSERT_EQUAL_size_t(page, fresh.page());
+  TEST_ASSERT_EQUAL_STRING("lang.txt", fresh.shelf().books().front().name.c_str());   // read last, first on the shelf
+}
+
+void test_the_place_is_saved_every_minute_while_reading() {
+  Rig r;
+  r.reader.enter();
+  r.poll(10);                 // titles found
+  r.now += Reader::kSaveEveryMs;
+  r.poll();
+  TEST_ASSERT_TRUE(r.reader.open("lang.txt"));
+  r.reader.next();
+  r.reader.next();
+  r.poll();
+  auto savedOffset = [&r]() {
+    Shelf onCard(r.folder);
+    onCard.scan();
+    return onCard.find("lang.txt")->offset;
+  };
+  TEST_ASSERT_EQUAL_UINT32(0, savedOffset());   // not at once
+  r.now += Reader::kSaveEveryMs;
+  r.poll();
+  TEST_ASSERT_TRUE(savedOffset() > 0);
+}
+
+void test_a_larger_text_keeps_the_place() {
+  Rig r;
+  r.reader.enter();
+  TEST_ASSERT_TRUE(r.reader.open("lang.txt"));
+  for (int i = 0; i < 6; ++i) r.reader.next();
+  const uint32_t at = r.reader.layout().pageStart(r.reader.page());
+  const size_t pages = r.reader.layout().pageCount();
+  r.reader.setTextSize(2);
+  TEST_ASSERT_TRUE(r.reader.layout().pageCount() > pages);
+  const uint32_t start = r.reader.layout().pageStart(r.reader.page());
+  TEST_ASSERT_TRUE(start <= at);
+  if (r.reader.page() + 1 < r.reader.layout().pageCount()) TEST_ASSERT_TRUE(r.reader.layout().pageStart(r.reader.page() + 1) > at);
+  TEST_ASSERT_EQUAL_INT(2, r.reader.textSize());
+  r.reader.setTextSize(7);
+  TEST_ASSERT_EQUAL_INT(2, r.reader.textSize());   // there are three sizes
+}
+
+void test_school_time_closes_the_book_and_refuses_one() {
+  Rig r;
+  r.reader.enter();
+  TEST_ASSERT_TRUE(r.reader.open("kurz.txt"));
+  r.services.c.schoolTime = true;
+  r.poll();
+  TEST_ASSERT_FALSE(r.reader.isOpen());
+  TEST_ASSERT_TRUE(r.reader.schoolTime());
+  TEST_ASSERT_TRUE(r.services.logged("Reader: school time began"));
+  TEST_ASSERT_FALSE(r.reader.open("kurz.txt"));
+  // Leaving and coming back during school time does not open it again; after school it can be opened.
+  r.reader.leave();
+  r.reader.enter();
+  TEST_ASSERT_FALSE(r.reader.isOpen());
+  r.services.c.schoolTime = false;
+  r.poll();
+  TEST_ASSERT_TRUE(r.reader.open("kurz.txt"));
+}
+
+void test_books_that_cannot_be_read_say_why_and_leave_the_shelf() {
+  Rig r;
+  r.store.put("/books/geschuetzt.epub", ziptest::smallEpub(1, true, "META-INF/rights.xml", "<rights/>"));
+  r.store.put("/books/leer.txt", "\n\n   \n");
+  r.reader.enter();
+  TEST_ASSERT_FALSE(r.reader.open("kaputt.epub"));
+  TEST_ASSERT_EQUAL(BookError::NotEpub, r.reader.lastError());
+  TEST_ASSERT_FALSE(r.reader.open("geschuetzt.epub"));
+  TEST_ASSERT_EQUAL(BookError::Protected, r.reader.lastError());
+  TEST_ASSERT_FALSE(r.reader.open("leer.txt"));
+  TEST_ASSERT_EQUAL(BookError::Empty, r.reader.lastError());
+  TEST_ASSERT_FALSE(r.reader.isOpen());
+  TEST_ASSERT_FALSE(r.reader.open("fehlt.txt"));
+  // A good book after a bad one opens, and the error is gone: the counter-check.
+  TEST_ASSERT_TRUE(r.reader.open("kurz.txt"));
+  TEST_ASSERT_EQUAL(BookError::None, r.reader.lastError());
+  // A card that fails while a book is opened.
+  r.reader.close();
+  r.store.failNextReads(100);
+  TEST_ASSERT_FALSE(r.reader.open("lang.txt"));
+  TEST_ASSERT_EQUAL(BookError::Unreadable, r.reader.lastError());
+}
+
+int main(int, char**) {
+  UNITY_BEGIN();
+  RUN_TEST(test_the_books_folder_takes_unicode_names_but_never_a_path);
+  RUN_TEST(test_a_unicode_folder_reads_and_lists_such_names);
+  RUN_TEST(test_the_shelf_lists_books_only_and_sorts_by_title);
+  RUN_TEST(test_titles_are_found_one_a_pass_and_kept);
+  RUN_TEST(test_a_replaced_file_forgets_its_place);
+  RUN_TEST(test_a_damaged_state_file_is_ignored);
+  RUN_TEST(test_a_long_text_file_is_read_in_parts_that_lose_nothing);
+  RUN_TEST(test_pages_turn_through_the_chapters_of_an_epub);
+  RUN_TEST(test_going_back_into_a_chapter_shows_its_last_page);
+  RUN_TEST(test_the_place_is_kept_when_the_page_is_left_and_on_another_reader);
+  RUN_TEST(test_the_place_is_saved_every_minute_while_reading);
+  RUN_TEST(test_a_larger_text_keeps_the_place);
+  RUN_TEST(test_school_time_closes_the_book_and_refuses_one);
+  RUN_TEST(test_books_that_cannot_be_read_say_why_and_leave_the_shelf);
+  return UNITY_END();
+}

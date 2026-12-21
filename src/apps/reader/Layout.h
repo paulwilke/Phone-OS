@@ -75,7 +75,7 @@ public:
 
   // The text of a line as drawn: soft hyphens dropped, the hyphen added. For the tests.
   std::string lineText(size_t line) const;
-  // The width a line takes when drawn, justification included. For the tests.
+  // The width a line takes when drawn, from the column's left edge, justification and indent included. For the tests.
   int lineWidth(size_t line) const;
 
 private:

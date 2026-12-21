@@ -1,3 +1,4 @@
+<!-- allow-non-english: the titles of German books. -->
 # The books of the reader's demo card
 
 The books in `sim/data-reader/books` are public-domain texts from the German Wikisource (de.wikisource.org),
@@ -7,6 +8,6 @@ free in the whole EU (70 years after the author's death).
 
 | File | Work | Source |
 |---|---|---|
-| `erlkoenig.txt` | Johann Wolfgang von Goethe (died 1832), *Erlk&ouml;nig*, UTF-8 | <https://de.wikisource.org/wiki/Erlk%C3%B6nig> |
+| `Erlk&ouml;nig.txt` (a name with an umlaut) | Johann Wolfgang von Goethe (died 1832), *Erlk&ouml;nig*, UTF-8 | <https://de.wikisource.org/wiki/Erlk%C3%B6nig> |
 | `ribbeck-cp1252.txt` | Theodor Fontane (died 1898), *Herr von Ribbeck auf Ribbeck im Havelland*, saved in Windows-1252 with Windows line ends, to show that such files read right | <https://de.wikisource.org/wiki/Herr_von_Ribbeck_auf_Ribbeck_im_Havelland_(Fontane)> |
-| `max-und-moritz.epub` | Wilhelm Busch (died 1908), *Max und Moritz* (1865), an EPUB 3 with a table of contents, made from the Wikisource text | <https://de.wikisource.org/wiki/Max_und_Moritz> |
+| `Max und Moritz.epub` (a name with blanks) | Wilhelm Busch (died 1908), *Max und Moritz* (1865), an EPUB 3 with a table of contents, made from the Wikisource text | <https://de.wikisource.org/wiki/Max_und_Moritz> |

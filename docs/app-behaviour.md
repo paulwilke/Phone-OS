@@ -541,6 +541,27 @@ Not part of the core: an app built into the firmware behind `apps::Services` ([a
 | REC-29 | A read the card refuses during a playback is tried again, and no sample is skipped | `test_a_read_the_card_refuses_during_a_playback_is_tried_again_and_nothing_is_skipped` | — | done |
 | REC-30 | A card that stays silent ends a playback after about two seconds | `test_a_card_that_stays_silent_ends_the_playback_after_two_seconds` | — | done |
 
+## The book reader (an app, D-83)
+
+Not part of the core: an app built into the firmware behind `apps::Services` ([apps/reader.md](apps/reader.md)). Its rules are listed here because they are the phone's rules applied to it; the archive, the text and the typesetting have suites of their own (`test_reader_archive`, `test_reader_text`, `test_reader_layout`). Tests in `test/test_reader/`.
+
+| Id | Behaviour | Test | Previous | Status |
+|---|---|---|---|---|
+| RDR-01 | The books folder takes names of any language, never a path | `test_the_books_folder_takes_unicode_names_but_never_a_path` | — | done |
+| RDR-02 | A books folder lists and reads such names, and nothing outside it | `test_a_unicode_folder_reads_and_lists_such_names` | — | done |
+| RDR-03 | The shelf lists books only, by their titles | `test_the_shelf_lists_books_only_and_sorts_by_title` | — | done |
+| RDR-04 | Titles are found one a pass and kept on the card | `test_titles_are_found_one_a_pass_and_kept` | — | done |
+| RDR-05 | A file replaced by another of the same name starts at the beginning | `test_a_replaced_file_forgets_its_place` | — | done |
+| RDR-06 | A damaged state file is ignored | `test_a_damaged_state_file_is_ignored` | — | done |
+| RDR-07 | A long text file is read in parts that lose nothing | `test_a_long_text_file_is_read_in_parts_that_lose_nothing` | — | done |
+| RDR-08 | Pages turn through the chapters, and stop at both ends | `test_pages_turn_through_the_chapters_of_an_epub` | — | done |
+| RDR-09 | Going back into a chapter shows its last page | `test_going_back_into_a_chapter_shows_its_last_page` | — | done |
+| RDR-10 | The place is kept when the page is left and after a restart | `test_the_place_is_kept_when_the_page_is_left_and_on_another_reader` | — | done |
+| RDR-11 | The place is saved every minute while reading, not at every page | `test_the_place_is_saved_every_minute_while_reading` | — | done |
+| RDR-12 | A larger text keeps the place | `test_a_larger_text_keeps_the_place` | — | done |
+| RDR-13 | School time closes the book and refuses one | `test_school_time_closes_the_book_and_refuses_one` | — | done |
+| RDR-14 | A book that cannot be read says why and leaves the shelf as it was | `test_books_that_cannot_be_read_say_why_and_leave_the_shelf` | — | done |
+
 ## Not ported
 
 | Previous | Why |

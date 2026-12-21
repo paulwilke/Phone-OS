@@ -139,10 +139,11 @@ bool SdConfigStore::list(const std::string& dir, std::vector<FileEntry>& out) {
   if (!card_.ready() || !safepath::valid(dir.c_str())) return false;
   std::vector<FileEntry> all;
   if (!card_.volume().listDirectory(withoutSlash(dir), all)) return false;
+  const std::string prefix = withoutSlash(dir) == "/" ? "/" : withoutSlash(dir) + "/";
   for (const FileEntry& e : all) {
     if (isScratch(e.name)) continue;
-    const std::string asPath = "/" + e.name;
-    if (!safepath::valid(asPath.c_str())) continue;  // a name the page could not use
+    const std::string asPath = prefix + e.name;
+    if (!safepath::valid(asPath.c_str())) continue;  // a name the page and the apps could not use
     out.push_back(e);
   }
   return true;
