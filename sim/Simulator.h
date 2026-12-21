@@ -52,6 +52,7 @@
 #include <fakes/FakeMotion.h>
 #include <fakes/FakePower.h>
 #include <fakes/FakeRadioLink.h>
+#include <fakes/FakeSound.h>
 #include <fakes/FakeWifi.h>
 #include <Shows.h>
 #include <i18n/Pseudo.h>
@@ -230,6 +231,10 @@ private:
     SocketTcpServer tcp;
     FakeRadioLink radio;
     FakeMotion motion;
+    // The voice recorder's microphone and speaker (D-77): a recording hears a counting tone, a playback is
+    // taken at the rate it would be played. Nothing comes out of the computer's speaker.
+    FakeSound sound;
+    uint64_t soundMs = 0;
     SimPanel panel;
     std::unique_ptr<boot::Runtime> runtime;
     size_t hapticShown = 0;
@@ -408,7 +413,7 @@ inline void Simulator::boot() {
   const uint32_t now = nowMs();
   r.runtime = std::make_unique<boot::Runtime>(
       boot::Capabilities{r.clock, r.power, r.modem, r.gnss, r.haptic, r.log, card_, r.wifi, r.tcp, assets_, r.panel,
-                         [] { return 12345678u; }, "sim", nullptr, &r.motion, "simulator"},
+                         [] { return 12345678u; }, "sim", nullptr, &r.motion, "simulator", nullptr, &r.sound},
       translator_, now);
   tick();
 }
@@ -416,6 +421,12 @@ inline void Simulator::boot() {
 // One pass of the device, and the duties of a host that only hardware can do (ui/ docs: runtime.md).
 inline void Simulator::tick() {
   Rig& r = *rig_;
+  const uint64_t ms = r.clock.uptimeMillis();
+  if (ms > r.soundMs) {
+    r.sound.tone(static_cast<uint32_t>(ms - r.soundMs));
+    r.sound.play(static_cast<size_t>((ms - r.soundMs) * 16));
+    r.soundMs = ms;
+  }
   r.runtime->step(nowMs());
   if (r.runtime->core().takeRadioStartRequest()) {
     r.power.setEnabled(PowerDomain::Radio, true);
@@ -540,7 +551,7 @@ inline void Simulator::printState() {
   const AppCore::State s = rig_->runtime->core().state();
   static const char* const screens[] = {"home", "lock", "clock", "phone", "number", "call", "messages", "compose",
                                         "recipient", "sos", "settings", "wifi", "net", "status", "language",
-                                        "gnss", "radio", "motion", "selftest", "power"};
+                                        "gnss", "radio", "motion", "selftest", "power", "recorder"};
   static_assert(sizeof(screens) / sizeof(screens[0]) == ui::screen::kCount, "a screen name is missing");
   out_ << "screen:    " << screens[rig_->runtime->stack().visibleId()] << (rig_->runtime->stack().locked() ? " (locked)" : "") << "\n";
   out_ << "language:  " << translator_.language() << "\n";
@@ -607,6 +618,7 @@ inline void Simulator::printHelp() {
           "    check <what> <value>         screen, locked, unread, school, call, sos, registered, cellular,\n"
           "                                 battery, sms-sent, last-sms-to, last-sms-has, language, boots, log-has, wifi,\n"
           "                                 wifi-seconds-left, web-status, web-has, settings-has (a line of the card's settings.toml),\n"
+          "                                 recorder (idle, recording, playing), memos (recordings on the card),\n"
           "                                 haptic-click|ring|message|sent|failed (how often played)\n"
           "    fails <command>              the command is refused (an error is what the scenario expects)\n"
           "  Control\n"
@@ -1115,7 +1127,7 @@ inline bool Simulator::check(const std::vector<std::string>& w, const std::strin
   std::string actual;
   static const char* const screens[] = {"home", "lock", "clock", "phone", "number", "call", "messages", "compose",
                                         "recipient", "sos", "settings", "wifi", "net", "status", "language",
-                                        "gnss", "radio", "motion", "selftest", "power"};
+                                        "gnss", "radio", "motion", "selftest", "power", "recorder"};
   auto yesNo = [](bool b) { return std::string(b ? "yes" : "no"); };
   const std::vector<FakeModem::SentSms>& sent = rig_->modem.sent();
   if (what == "screen") actual = screens[rig_->runtime->stack().visibleId()];
@@ -1178,6 +1190,20 @@ inline bool Simulator::check(const std::vector<std::string>& w, const std::strin
       if (entry.find(value) != std::string::npos) return true;
     out_ << "error: no line of the log has \"" << value << "\"\n";
     return false;
+  } else if (what == "recorder") {
+#if PHONE_OS_APP_RECORDER
+    static const char* const states[] = {"idle", "recording", "playing"};
+    actual = states[static_cast<int>(rig_->runtime->recorder().state())];
+#else
+    actual = "none";
+#endif
+  } else if (what == "memos") {
+    // The recordings on the card (D-77).
+    std::vector<FileEntry> entries;
+    card_.list("/memos", entries);
+    actual = std::to_string(std::count_if(entries.begin(), entries.end(), [](const FileEntry& e) {
+      return e.name.size() > 4 && e.name.compare(e.name.size() - 4, 4, ".wav") == 0;
+    }));
   } else if (what == "settings-has") {
     // What is on the card in settings.toml, not what the device holds: a change the child made on a page
     // counts only when it was written back.

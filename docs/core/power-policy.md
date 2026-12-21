@@ -10,13 +10,13 @@ The trade-off: a modem that stays registered costs about a day of battery life, 
 
 `PowerCoordination` fills the last three from the modem: registered is `Ready` or a call state; `voiceSettled` is a `voiceStatus()` of `Ready` or `SmsOnly` (`Unknown`, an IMS question that was not answered, waits like `ImsMissing`); `registeredSeconds` counts from the pass in which it first saw the modem registered, and every new registration (after a lost network, a restart of the modem, switching it on) starts it again at 0.
 
-`PowerDecision`: `modemShouldSleep`, `cpuMaySleep` with `cpuSleepMs` (at most that long, then something is due again), and `radioShouldBePowered`.
+`PowerDecision`: `modemShouldSleep`, `cpuMaySleep` with `cpuSleepMs` (at most that long, then something is due again), `radioShouldBeAwake`, and `standby`: nobody uses the device (on the battery, no call, no pending work, quiet for `kIdleSeconds`, the display off, no WLAN). `standby` does not depend on the modem; the battery's reserve line acts only in standby ([battery.md](../hardware/battery.md), D-71).
 
 ## The rules
 
 | Rule | Effect | Why |
 |---|---|---|
-| 5. radio | `radioShouldBePowered` is true exactly while `radioRunning` | The boot state of the port expander powers the radio chip; with no radio software running nobody read it, and it received around the clock. Cutting power while it is in use confuses the radio library |
+| 5. radio | `radioShouldBeAwake` is true exactly while `radioRunning` | Awake, the radio chip draws about 0.6 mA and nobody reads it while no radio software runs; asleep, about 160 nA. Its supply stays on, because without it the chip disturbed the SD card on the shared bus (D-79). Putting it to sleep while it is in use confuses the radio library |
 | 6. external power | nothing sleeps | saving matters only on battery; light sleep also takes the USB console (the ESP32-S3 switches its USB bridge off) |
 | 1. call or pending work | nothing sleeps | |
 | 2. setting | modem sleep only if `modemSleepAllowed` | |

@@ -417,6 +417,43 @@ void test_config_store_a_full_card_refuses_every_write() {
   TEST_ASSERT_TRUE(store.write("/b.txt", "y"));
 }
 
+void test_config_store_a_refused_remove_keeps_the_file() {
+  FakeConfigStore store;
+  store.put("/a.txt", "x");
+  store.failRemoves(true);
+  TEST_ASSERT_FALSE(store.remove("/a.txt"));
+  TEST_ASSERT_EQUAL(1, store.fileSize("/a.txt"));
+  TEST_ASSERT_TRUE(store.write("/b.txt", "y"));   // writes still work
+  store.failRemoves(false);
+  TEST_ASSERT_TRUE(store.remove("/a.txt"));
+  TEST_ASSERT_EQUAL(-1, store.fileSize("/a.txt"));
+}
+
+void test_config_store_refuses_the_next_reads_then_reads_again() {
+  FakeConfigStore store;
+  store.put("/a.txt", "abc");
+  store.failNextReads(2);
+  std::string out;
+  TEST_ASSERT_FALSE(store.readAt("/a.txt", 0, out, 3));
+  TEST_ASSERT_FALSE(store.readAt("/a.txt", 0, out, 3));
+  TEST_ASSERT_TRUE(store.readAt("/a.txt", 1, out, 3));
+  TEST_ASSERT_EQUAL_STRING("bc", out.c_str());
+}
+
+void test_config_store_refuses_the_next_sizes_and_can_fail_its_lists() {
+  FakeConfigStore store;
+  store.put("/config/a.txt", "abc");
+  store.refuseNextSizes(2);
+  TEST_ASSERT_EQUAL(-1, (int)store.fileSize("/config/a.txt"));
+  TEST_ASSERT_EQUAL(-1, (int)store.fileSize("/config/a.txt"));
+  TEST_ASSERT_EQUAL(3, (int)store.fileSize("/config/a.txt"));
+  std::vector<FileEntry> entries;
+  TEST_ASSERT_TRUE(store.list("/config", entries));
+  store.failLists(true);
+  TEST_ASSERT_FALSE(store.list("/config", entries));
+  TEST_ASSERT_FALSE(store.list("/", entries));
+}
+
 // ---- FakeMessageLog -----------------------------------------------------------------
 
 namespace {
@@ -534,6 +571,9 @@ int main(int, char**) {
   RUN_TEST(test_motion_scripting);
   RUN_TEST(test_config_store_failed_write_keeps_the_old_file_and_hides_the_scratch_file);
   RUN_TEST(test_config_store_a_full_card_refuses_every_write);
+  RUN_TEST(test_config_store_a_refused_remove_keeps_the_file);
+  RUN_TEST(test_config_store_refuses_the_next_reads_then_reads_again);
+  RUN_TEST(test_config_store_refuses_the_next_sizes_and_can_fail_its_lists);
   RUN_TEST(test_message_log_a_read_that_stops_early_hands_over_the_lines_before_and_says_so);
   RUN_TEST(test_wifi_station_stays_connecting_until_told);
   RUN_TEST(test_tcp_server_scripting);

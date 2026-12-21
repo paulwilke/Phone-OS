@@ -64,6 +64,10 @@ public:
   // Routes the input; true when something used it. Counts as activity for the auto-lock.
   bool handle(const Input& input, uint32_t nowSeconds);
   void render(Display& display);
+  // Something the child started is still going (a recording, D-77): the time until the device locks counts
+  // from now, as after a key, so that the page stays readable for a while after it ends by itself.
+  void stillInUse(uint32_t nowSeconds) { lastInput_ = nowSeconds; }
+
   // Call regularly: ticks the visible screen (Screen::onTick), then locks the device after the idle time,
   // unless the visible screen forbids it.
   void poll(uint32_t nowSeconds);

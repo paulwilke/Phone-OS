@@ -11,6 +11,10 @@
 //   failNextWrite()      the next write fails halfway: half of the data reaches the
 //                        scratch file, the old file stays
 //   failAllWrites(bool)  every write fails before it starts (a full or missing card)
+//   failRemoves(bool)    every remove fails and the file stays (a card that briefly does not answer)
+//   failNextReads(n)     the next n readAt() calls fail (a card that refuses a read now and then)
+//   refuseNextSizes(n)   the next n fileSize() calls answer "no such file" (the card's refused open)
+//   failLists(bool)      every list fails (a card that does not answer)
 //   put(path, data)      sets a file without any checks, for the start of a test
 // Reading back: scratchFileCount() (hidden scratch files in the store).
 
@@ -42,12 +46,20 @@ public:
   }
   bool readAt(const std::string& path, uint64_t offset, std::string& out, size_t maxBytes) override {
     out.clear();
+    if (failReads_ > 0) {
+      --failReads_;
+      return false;
+    }
     const File* f = file(path);
     if (!f) return false;
     if (offset < f->data.size()) out = f->data.substr((size_t)offset, maxBytes);
     return true;
   }
   int64_t fileSize(const std::string& path) override {
+    if (refusedSizes_ > 0) {
+      --refusedSizes_;
+      return -1;
+    }
     const File* f = file(path);
     return f ? (int64_t)f->data.size() : -1;
   }
@@ -67,13 +79,40 @@ public:
     files_[key(path)] = {path, std::string(data)};
     return true;
   }
+  bool append(const std::string& path, std::string_view data) override {
+    if (!safepath::valid(path.c_str()) || path.back() == '/' || failAll_ || !makeParent(path)) return false;
+    if (free_ >= 0 && (int64_t)data.size() > free_) return false;
+    File& f = files_[key(path)];
+    f.path = path;
+    if (failNext_) {
+      failNext_ = false;
+      f.data.append(data.substr(0, data.size() / 2));
+      return false;
+    }
+    f.data.append(data);
+    if (free_ >= 0) free_ -= (int64_t)data.size();
+    ++appends_;
+    return true;
+  }
+  bool writeAt(const std::string& path, uint64_t offset, std::string_view data) override {
+    if (!safepath::valid(path.c_str()) || failAll_) return false;
+    const auto it = files_.find(key(path));
+    if (it == files_.end() || offset + data.size() > it->second.data.size()) return false;
+    it->second.data.replace((size_t)offset, data.size(), data);
+    return true;
+  }
+  int64_t freeBytes() override { return free_; }
+  // The free space append() counts down from; -1 (the default) for "not known", which never runs out.
+  void setFreeBytes(int64_t bytes) { free_ = bytes; }
+  // How many append() calls succeeded.
+  int appends() const { return appends_; }
   bool remove(const std::string& path) override {
-    if (!safepath::valid(path.c_str())) return false;
+    if (!safepath::valid(path.c_str()) || failRemoves_) return false;
     return files_.erase(key(path)) > 0;
   }
   bool list(const std::string& dir, std::vector<FileEntry>& out) override {
     out.clear();
-    if (!safepath::valid(dir.c_str())) return false;
+    if (failLists_ || !safepath::valid(dir.c_str())) return false;
     std::string base = dir;
     if (base.back() != '/') base += '/';
     if (base != "/" && !dirs_.count(key(base.substr(0, base.size() - 1)))) return false;
@@ -99,6 +138,10 @@ public:
   // Scripting.
   void failNextWrite() { failNext_ = true; }
   void failAllWrites(bool fail) { failAll_ = fail; }
+  void failRemoves(bool fail) { failRemoves_ = fail; }
+  void failNextReads(int count) { failReads_ = count; }
+  void refuseNextSizes(int count) { refusedSizes_ = count; }
+  void failLists(bool fail) { failLists_ = fail; }
   void put(const std::string& path, const std::string& data) {
     makeParent(path);
     files_[key(path)] = {path, data};
@@ -144,4 +187,10 @@ private:
   std::map<std::string, std::string> dirs_;  // lower case -> as written
   bool failNext_ = false;
   bool failAll_ = false;
+  bool failRemoves_ = false;
+  int failReads_ = 0;
+  int refusedSizes_ = 0;
+  bool failLists_ = false;
+  int64_t free_ = -1;
+  int appends_ = 0;
 };

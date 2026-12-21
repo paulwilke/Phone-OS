@@ -399,8 +399,12 @@ void WebApi::state(http::Response& res, uint32_t now) {
 
 void WebApi::getConfigJson(const char* path, http::Response& res) {
   std::string text;
-  const bool found = store_.read(path, text, kMaxConfigFile + 1);
-  if (!found || text.empty()) {
+  // The page saves a tab into what this answers: "{}" for a file the card only refused would have the save
+  // replace the whole file with that one tab (issue 113). So only a file the card does not list is "{}".
+  const config::ConfigLoader::FileRead got = config::ConfigLoader::readFile(store_, path, text, kMaxConfigFile + 1);
+  if (got == config::ConfigLoader::FileRead::Unreadable) return jsonError(res, 503, "The card did not give the file; try again");
+  if (got == config::ConfigLoader::FileRead::Oversized) return jsonError(res, 413, "File too large; use the raw editor");
+  if (got == config::ConfigLoader::FileRead::Missing || text.empty()) {
     jsonResp(res, 200, "{}");
     return;
   }
@@ -440,7 +444,8 @@ bool WebApi::checkConfigText(const char* path, const char* text, size_t len,
   const auto result = loader.load();
 
   for (const auto& d : result.diagnostics) {
-    if (d.code == config::Diagnostic::Code::MissingFile) continue;
+    // The other two files are not in the one-file store, which cannot list: they are missing or unreadable to it.
+    if (d.code == config::Diagnostic::Code::MissingFile || d.code == config::Diagnostic::Code::UnreadableFile) continue;
 
     const std::string msg = [&]() -> std::string {
       if (d.code == config::Diagnostic::Code::SyntaxError && d.args.size() >= 3) {
@@ -480,6 +485,7 @@ bool WebApi::commit(const char* path, const char* data, size_t len,
   char line[128];
   snprintf(line, sizeof(line), "WEB: %s written (%u bytes)", path, (unsigned)len);
   app_.log(line);
+  if (safepath::sameFile(path, kSettingsPath)) app_.settingsReplacedOnCard();
   ok(res, warnings.c_str());
   return true;
 }

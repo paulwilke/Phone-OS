@@ -1,5 +1,5 @@
 // The start-up order of the board, driven against a scripted expander and pins: what is written in which
-// order, how long the resets are held, and what happens when the expander is silent.
+// order, how long the resets are held, and what happens when the expander is silent once or for good.
 
 #include <unity.h>
 
@@ -76,18 +76,58 @@ void test_a_silent_expander_is_reported_and_nothing_behind_it_is_touched() {
   FakeI2cBus bus(&delay);
   FakeGpio gpio(&delay);
   Xl9555 expander(bus);
-  TEST_ASSERT_FALSE(powerUp(expander, gpio, delay));
+  const PowerUpReport report = powerUp(expander, gpio, delay);
+  TEST_ASSERT_FALSE(report.ok());
+  TEST_ASSERT_FALSE(report.expander);
+  TEST_ASSERT_EQUAL(2, report.expanderTries);
   TEST_ASSERT_FALSE(expander.ready());
   TEST_ASSERT_FALSE(expander.set(leg::kModemPower, true));
-  TEST_ASSERT_EQUAL(0, delay.elapsedMs());
+  TEST_ASSERT_EQUAL(kExpanderRetryMs, delay.elapsedMs());  // the pause before the second try, no reset pulses
   // The processor's own pins are still set, so the front light is dark.
   TEST_ASSERT_TRUE(gpio.mode(pin::kFrontlight) == Gpio::Mode::Output);
   TEST_ASSERT_FALSE(gpio.level(pin::kFrontlight));
 }
 
+// Issue 103: after a flash the expander was silent at start, and a restart over the console found it again.
+void test_an_expander_silent_at_the_first_try_is_started_at_the_second() {
+  Rig r;
+  r.bus.silentFor(i2c::kExpander, 1);
+  const PowerUpReport report = powerUp(r.expander, r.gpio, r.delay);
+  TEST_ASSERT_TRUE(report.ok());
+  TEST_ASSERT_EQUAL(2, report.expanderTries);
+  TEST_ASSERT_TRUE(r.expander.ready());
+  // The answered probe and the four registers of the boot state come after the pause, then the resets.
+  const auto& t = r.bus.transactions();
+  TEST_ASSERT_EQUAL(9, t.size());
+  TEST_ASSERT_EQUAL(0, t[0].data.size());
+  TEST_ASSERT_EQUAL(kExpanderRetryMs, t[0].atMs);
+  TEST_ASSERT_EQUAL_HEX8(0x9E, r.bus.reg(i2c::kExpander, xl9555::kOutput0));
+  TEST_ASSERT_TRUE(r.expander.level(leg::kTouchReset));
+  TEST_ASSERT_TRUE(r.expander.level(leg::kKeyboardReset));
+  TEST_ASSERT_EQUAL(kExpanderRetryMs + 140, r.delay.elapsedMs());
+}
+
+void test_an_expander_that_answers_at_once_is_tried_once_without_a_pause() {
+  Rig r;
+  const PowerUpReport report = powerUp(r.expander, r.gpio, r.delay);
+  TEST_ASSERT_TRUE(report.ok());
+  TEST_ASSERT_EQUAL(1, report.expanderTries);
+  TEST_ASSERT_EQUAL(0, r.bus.transactions()[0].atMs);
+}
+
+void test_an_expander_silent_at_both_tries_is_tried_no_more() {
+  Rig r;
+  r.bus.silentFor(i2c::kExpander, 2);
+  const PowerUpReport report = powerUp(r.expander, r.gpio, r.delay);
+  TEST_ASSERT_FALSE(report.expander);
+  TEST_ASSERT_EQUAL(2, report.expanderTries);
+  TEST_ASSERT_FALSE(r.expander.ready());
+  TEST_ASSERT_EQUAL(0, r.bus.transactions().size());  // a third probe would have been answered
+}
+
 void test_the_resets_are_held_low_for_20_ms_and_settle_for_50() {
   Rig r;
-  TEST_ASSERT_TRUE(powerUp(r.expander, r.gpio, r.delay));
+  TEST_ASSERT_TRUE(powerUp(r.expander, r.gpio, r.delay).ok());
   // After the four register writes of begin() come four writes: touch low, touch released, keyboard low,
   // keyboard released. Touch is on port 0 (leg 7, bit 0x80), the keyboard on port 1 (leg 9, bit 0x02).
   std::vector<FakeI2cBus::Transaction> w;
@@ -107,7 +147,7 @@ void test_the_resets_are_held_low_for_20_ms_and_settle_for_50() {
 
 void test_both_resets_end_released_and_the_pins_are_set() {
   Rig r;
-  TEST_ASSERT_TRUE(powerUp(r.expander, r.gpio, r.delay));
+  TEST_ASSERT_TRUE(powerUp(r.expander, r.gpio, r.delay).ok());
   TEST_ASSERT_TRUE(r.expander.level(leg::kTouchReset));
   TEST_ASSERT_TRUE(r.expander.level(leg::kKeyboardReset));
   TEST_ASSERT_FALSE(r.gpio.level(pin::kFrontlight));
@@ -127,6 +167,9 @@ int main(int, char**) {
   RUN_TEST(test_a_refused_write_leaves_the_remembered_level);
   RUN_TEST(test_a_leg_that_does_not_exist_is_refused);
   RUN_TEST(test_a_silent_expander_is_reported_and_nothing_behind_it_is_touched);
+  RUN_TEST(test_an_expander_silent_at_the_first_try_is_started_at_the_second);
+  RUN_TEST(test_an_expander_that_answers_at_once_is_tried_once_without_a_pause);
+  RUN_TEST(test_an_expander_silent_at_both_tries_is_tried_no_more);
   RUN_TEST(test_the_resets_are_held_low_for_20_ms_and_settle_for_50);
   RUN_TEST(test_both_resets_end_released_and_the_pins_are_set);
   return UNITY_END();

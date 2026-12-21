@@ -219,12 +219,15 @@ void test_the_page_can_be_had_in_every_shipped_language() {
   Web w;
   const Reply languages = w.get("/api/languages");
   TEST_ASSERT_EQUAL(200, languages.status);
-  for (const char* code : {"\"en\"", "\"de\"", "\"fr\""}) TEST_ASSERT_TRUE(languages.has(code));
-  const Reply en = w.get("/api/lang/en"), de = w.get("/api/lang/de"), fr = w.get("/api/lang/fr");
+  for (const char* code : {"\"en\"", "\"de\"", "\"fr\"", "\"cs\"", "\"sk\""}) TEST_ASSERT_TRUE(languages.has(code));
+  const Reply en = w.get("/api/lang/en"), de = w.get("/api/lang/de"), fr = w.get("/api/lang/fr"), cs = w.get("/api/lang/cs"), sk = w.get("/api/lang/sk");
   TEST_ASSERT_EQUAL(200, en.status);
   TEST_ASSERT_EQUAL(200, de.status);
   TEST_ASSERT_EQUAL(200, fr.status);
+  TEST_ASSERT_EQUAL(200, cs.status);
+  TEST_ASSERT_EQUAL(200, sk.status);
   TEST_ASSERT_TRUE(en.body != de.body && de.body != fr.body && en.body != fr.body);
+  TEST_ASSERT_TRUE(cs.body != sk.body && cs.body != en.body && sk.body != en.body);
   TEST_ASSERT_TRUE(de.has("Anmelden"));
   TEST_ASSERT_EQUAL(404, w.get("/api/lang/zz").status);
 }
@@ -247,7 +250,7 @@ void test_every_text_the_form_asks_for_arrives_in_every_shipped_language_and_eac
   }
   TEST_ASSERT_TRUE(keys.size() > 80);
   Web w;
-  for (const char* code : {"en", "de", "fr"}) {
+  for (const char* code : {"en", "de", "fr", "cs", "sk"}) {
     const Reply words = w.get(std::string("/api/lang/") + code);
     const Reply labels = w.get(std::string("/api/lang/") + code + "/labels");
     TEST_ASSERT_EQUAL(200, words.status);

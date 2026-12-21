@@ -45,12 +45,12 @@ Takes effect on next start.
 
 | Key | Type | Default | Required | Apply |
 |-----|------|---------|----------|-------|
-| `capacity_mah` | integer | `1500` | no | restart |
+| `capacity_mah` | integer | `1400` | no | restart |
 
 #### `capacity_mah`
 
 Integer, 100–10000.
-Default: `1500`.
+Default: `1400`.
 Takes effect on next start.
 
 ### `[interface]`
@@ -69,13 +69,12 @@ Takes effect on next start.
 
 | Key | Type | Default | Required | Apply |
 |-----|------|---------|----------|-------|
-| `language` | catalog_code | `en` | no | restart |
+| `language` | catalog_code | `—` | no | restart |
 | `extra_trigger_words` | string_list | `—` | no | restart |
 
 #### `language`
 
 Language code of an installed catalog (e.g. `en`, `de`, `fr`).
-Default: `en`.
 Takes effect on next start.
 
 #### `extra_trigger_words`
@@ -268,6 +267,25 @@ Takes effect on next start.
 
 Boolean (`true` or `false`).
 Default: `true`.
+Takes effect on next start.
+
+### `[recorder]`
+
+| Key | Type | Default | Required | Apply |
+|-----|------|---------|----------|-------|
+| `enabled` | bool | `false` | no | restart |
+| `longest_minutes` | integer | `120` | no | restart |
+
+#### `enabled`
+
+Boolean (`true` or `false`).
+Default: `false`.
+Takes effect on next start.
+
+#### `longest_minutes`
+
+Integer, 10–480.
+Default: `120`.
 Takes effect on next start.
 
 ### `[[quiet_hours]]`

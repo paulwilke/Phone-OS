@@ -181,14 +181,14 @@ void test_for_each_visits_every_shipped_language_then_the_pseudo_language() {
     seen.push_back(code);
     TEST_ASSERT_EQUAL_STRING(code.c_str(), t.language().c_str());
   });
-  const std::vector<std::string> expected = {"de", "en", "fr", kPseudoCode};
+  const std::vector<std::string> expected = {"cs", "de", "en", "fr", "sk", kPseudoCode};
   TEST_ASSERT_TRUE(seen == expected);
 }
 
 void test_for_each_gives_each_language_its_own_texts() {
   std::set<std::string> inbox;
   languages::forEach([&](const std::string&, Translator& t) { inbox.insert(t.get("home.inbox")); });
-  TEST_ASSERT_EQUAL(4, inbox.size());
+  TEST_ASSERT_EQUAL(6, inbox.size());
 }
 
 void test_for_each_reads_the_catalogs_from_the_given_directory() {

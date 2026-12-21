@@ -206,7 +206,7 @@ void test_the_triggers_can_be_changed_at_run_time() {
 void test_the_shipped_languages_provide_their_trigger_words() {
   i18n::Translator t;
   SmsCommand::Config cfg;
-  for (const char* file : {"en", "de", "fr"}) {
+  for (const char* file : {"en", "de", "fr", "cs", "sk"}) {
     std::ifstream in(std::string("lang/") + file + ".toml");
     std::stringstream ss;
     ss << in.rdbuf();
@@ -214,17 +214,17 @@ void test_the_shipped_languages_provide_their_trigger_words() {
     TEST_ASSERT_TRUE_MESSAGE(c.parse(ss.str().data(), ss.str().size()), file);
     t.add(c);
   }
-  for (const char* language : {"en", "de", "fr"}) {
+  for (const char* language : {"en", "de", "fr", "cs", "sk"}) {
     TEST_ASSERT_TRUE(t.select(language));
     cfg.triggers.push_back(t.text("sms.command.where"));
   }
-  TEST_ASSERT_EQUAL(3, cfg.triggers.size());
+  TEST_ASSERT_EQUAL(5, cfg.triggers.size());
   FakeHost h;
   SmsCommand c(h, cfg);
-  for (const char* word : {"#whereareyou", "#WOBISTDU", " #OuEsTu "}) {
+  for (const char* word : {"#whereareyou", "#WOBISTDU", " #OuEsTu ", "#KdeJsi", "#KdeSi"}) {
     TEST_ASSERT_TRUE_MESSAGE(c.handle(kParentOne, word) == SmsCommand::Result::Handled, word);
   }
-  TEST_ASSERT_EQUAL(3, h.located.size());
+  TEST_ASSERT_EQUAL(5, h.located.size());
 }
 
 int main(int, char**) {
