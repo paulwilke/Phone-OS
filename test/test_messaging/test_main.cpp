@@ -386,6 +386,32 @@ void test_cellular_off_uses_the_radio() {
   TEST_ASSERT_EQUAL(1, r.radio.sent().size());
 }
 
+void test_a_cellular_only_text_never_takes_the_radio_and_waits_for_the_network() {
+  Rig r(withRadio());
+  r.radioUp();
+  r.networkLost();
+  TEST_ASSERT_TRUE(r.messaging.sendText(kParentOne, "SOS", true));
+  TEST_ASSERT_EQUAL(0, r.radio.sent().size());
+  TEST_ASSERT_EQUAL(1, r.messaging.pending());
+  r.messaging.poll();
+  TEST_ASSERT_EQUAL(0, r.radio.sent().size());            // not by the queue either
+  r.networkBack();
+  r.messaging.poll();
+  TEST_ASSERT_EQUAL(1, r.modem.sent().size());
+  TEST_ASSERT_EQUAL(0, r.messaging.pending());
+}
+
+void test_a_text_that_cannot_leave_is_no_work() {
+  Rig r(withRadio());
+  r.radioUp();
+  r.power.setEnabled(PowerDomain::Cellular, false);
+  TEST_ASSERT_TRUE(r.messaging.sendText(kParentOne, "SOS", true));
+  TEST_ASSERT_EQUAL(1, r.messaging.pending());
+  TEST_ASSERT_FALSE(r.messaging.hasWork());               // cellular is off and the text may not take the radio
+  r.power.setEnabled(PowerDomain::Cellular, true);
+  TEST_ASSERT_TRUE(r.messaging.hasWork());
+}
+
 void test_without_a_path_a_message_is_queued() {
   Rig r;
   r.networkLost();
@@ -678,6 +704,45 @@ void test_an_sms_has_no_delivery_state() {
   TEST_ASSERT_TRUE(r.at(0).delivery == MsgDelivery::Unknown);
 }
 
+// The host destroys the radio at the end of the emergency, and the reports it still owed go with it. Reports are
+// matched by position: a message left awaiting would take the first report of the next radio.
+void test_detaching_the_radio_takes_its_reports_and_marks_the_rest_unconfirmed() {
+  Rig r(withRadio());
+  r.radioUp();
+  r.networkLost();
+  r.messaging.sendText(kParentOne, "first");
+  r.messaging.sendText(kParentOne, "second");
+  TEST_ASSERT_TRUE(r.radio.confirm(true));                          // the radio has the first report, not yet taken
+  r.messaging.setRadio(nullptr);
+  TEST_ASSERT_TRUE(r.at(0).delivery == MsgDelivery::Confirmed);     // taken before the radio went
+  TEST_ASSERT_TRUE(r.at(1).delivery == MsgDelivery::Unconfirmed);   // its report went with the radio
+  TEST_ASSERT_TRUE(r.noticeIs(NoticeKind::RadioUnconfirmed));
+  TEST_ASSERT_TRUE(r.log.contains("Message not confirmed by radio: the radio was stopped"));
+
+  FakeRadioLink next;                                               // the next start makes a new radio
+  next.setUp(true);
+  next.addPeer("Node One", true, 0);
+  r.messaging.setRadio(&next);
+  r.messaging.sendText(kParentOne, "third");
+  TEST_ASSERT_TRUE(next.confirm(true));
+  r.messaging.poll();
+  TEST_ASSERT_TRUE(r.at(2).delivery == MsgDelivery::Confirmed);     // its first report is its own message's
+  TEST_ASSERT_TRUE(r.at(1).delivery == MsgDelivery::Unconfirmed);
+}
+
+void test_attaching_the_same_radio_again_keeps_its_messages_awaiting_their_reports() {
+  Rig r(withRadio());
+  r.radioUp();
+  r.networkLost();
+  r.messaging.sendText(kParentOne, "Pick me up");
+  r.messaging.setRadio(&r.radio);
+  TEST_ASSERT_TRUE(r.at(0).delivery == MsgDelivery::Unknown);       // still awaited: the radio owes its report
+  TEST_ASSERT_FALSE(r.noticeIs(NoticeKind::RadioUnconfirmed));
+  TEST_ASSERT_TRUE(r.radio.confirm(true));
+  r.messaging.poll();
+  TEST_ASSERT_TRUE(r.at(0).delivery == MsgDelivery::Confirmed);
+}
+
 // ---- failures ---------------------------------------------------------------------------------------------
 
 void test_a_modem_send_failure_is_recorded_noticed_and_reported() {
@@ -876,6 +941,8 @@ int main() {
   RUN_TEST(test_without_a_path_a_message_is_queued);
   RUN_TEST(test_a_queued_message_goes_out_when_the_network_returns);
   RUN_TEST(test_a_queued_message_goes_out_by_radio);
+  RUN_TEST(test_a_cellular_only_text_never_takes_the_radio_and_waits_for_the_network);
+  RUN_TEST(test_a_text_that_cannot_leave_is_no_work);
   RUN_TEST(test_the_queue_is_bounded);
   RUN_TEST(test_the_queue_goes_out_in_order_and_keeps_what_cannot_leave_yet);
   RUN_TEST(test_a_message_without_any_path_does_not_keep_the_modem_awake);
@@ -896,6 +963,8 @@ int main() {
   RUN_TEST(test_a_report_nobody_waits_for_is_ignored);
   RUN_TEST(test_the_oldest_awaited_report_is_forgotten);
   RUN_TEST(test_an_sms_has_no_delivery_state);
+  RUN_TEST(test_detaching_the_radio_takes_its_reports_and_marks_the_rest_unconfirmed);
+  RUN_TEST(test_attaching_the_same_radio_again_keeps_its_messages_awaiting_their_reports);
   RUN_TEST(test_a_modem_send_failure_is_recorded_noticed_and_reported);
   RUN_TEST(test_the_failure_of_a_silent_reply_stays_out_of_the_childs_sight);
   RUN_TEST(test_sending_is_logged);

@@ -12,6 +12,7 @@ Code: `src/ui/screens/SosScreen.{h,cpp}`; tests in `test/test_screen_sos/`. The 
 | position found | two bars, "Position found", seconds so far and the accuracy to date | |
 | sent | three bars, "Sent", the accuracy of the position (or that there was none), to whom | |
 | not sent | two bars, "Not sent", why | Try again |
+| the radio's emergency | the page of the ping stays, with the key "End SOS" | End SOS: the radio stops, save mode ends and cellular is back as it was before ([emergency-radio.md](../core/emergency-radio.md)) |
 | nothing running | "No emergency is running" | |
 
 **The search is already running when the page opens.** Pressing the SOS tile calls `beginSos`; the receiver warms up while the child decides. The countdown is the core's: when it runs out the emergency goes out by itself.
@@ -36,4 +37,4 @@ Every word is from the catalogs (`sos.*`, `home.sos`, `key.*`); the sentences wi
 
 ## Tests
 
-`test_screen_sos`: the choice and its countdown; every way to choose (keys, touch, Enter, Back); school time and the five taps; each phase of the ping; the bars; a failed text and trying again; a remote query not shown; every way out releasing the search, through a real stack; a call during the choice (`test_runtime`, the scenario `sos-during-a-call`); the lock; the page in French and German; layout of every phase in four languages; pictures in English and German.
+`test_screen_sos`: the choice and its countdown; every way to choose (keys, touch, Enter, Back); school time and the five taps; each phase of the ping; the bars; a failed text and trying again; a remote query not shown; every way out releasing the search, through a real stack; a call during the choice (`test_runtime`, the scenario `sos-during-a-call`); the lock; the radio's emergency (the one key that ends it, its word in the five languages, SOS pressed again during it); the page in French and German; layout of every phase, the radio's emergency too, in every shipped language and the pseudo-language; pictures in English and German.

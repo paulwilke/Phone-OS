@@ -91,6 +91,9 @@ struct Profile {
   // --- radio ---
   std::string radioName = "phone-os";  // this device's name in the radio network
   std::string radioPeer;                // default peer to send radio messages to
+  // During the radio's emergency the modem is off; every this many minutes it searches for a network (D-67).
+  // 0 = never by itself (the radio page's control still works).
+  uint32_t radioCellularRetryMinutes = 0;
 
   // The language the SMS go out in: the SMS language, or the interface language while that is not set.
   const std::string& smsLanguageInEffect() const { return smsLanguage.empty() ? interfaceLanguage : smsLanguage; }
