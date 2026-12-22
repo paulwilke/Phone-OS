@@ -107,6 +107,43 @@ bool Cst66xxTouch::poll(cst66xx::Report& out) {
   return true;
 }
 
+bool TouchRecovery::start(uint32_t nowMs) {
+  tries_ = 1;
+  startMs_ = lastTryMs_ = nowMs;
+  slower_ = false;
+  foundAfterMs_ = 0;
+  retrying_ = !touch_.begin();
+  if (retrying_) pulseReset();
+  return !retrying_;
+}
+
+TouchRecovery::Event TouchRecovery::service(uint32_t nowMs) {
+  if (!retrying_) return Event::None;
+  // Unsigned differences, so that the wrap of the millisecond counter after 49 days changes nothing.
+  const uint32_t every = slower_ ? kSlowEveryMs : kFastEveryMs;
+  if (nowMs - lastTryMs_ < every) return Event::None;
+  lastTryMs_ = nowMs;
+  ++tries_;
+  if (touch_.begin()) {
+    retrying_ = false;
+    foundAfterMs_ = nowMs - startMs_;
+    return Event::Found;
+  }
+  pulseReset();
+  if (!slower_ && nowMs - startMs_ >= kFastForMs) {
+    slower_ = true;
+    return Event::Slower;
+  }
+  return Event::None;
+}
+
+void TouchRecovery::pulseReset() {
+  // The release is written even when the low level was refused: a chip left in reset by a release that failed
+  // once is let go at the next failed try. Without an expander both are refused and only begin() is tried.
+  if (expander_.set(leg::kTouchReset, false)) delay_.delayMs(kResetLowMs);
+  expander_.set(leg::kTouchReset, true);
+}
+
 void TouchDecoder::reset() {
   fingerDown_ = false;
   for (bool& k : keyDown_) k = false;

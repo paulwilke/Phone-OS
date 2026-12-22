@@ -142,6 +142,16 @@ The PSRAM memory test of 8 MB costs about 1.9 s; initialising the PSRAM without 
 
 **Owner's check.** Open point 51: with 4.3.4 the start says "Radio: asleep, its supply stays on"; a recording of five minutes plays to its end without "the card refused" in the log, and the logs of a day have no "SD card: gone".
 
+## The touch chip was not there at a start, and nobody asked again
+
+**What was seen** (the device's logs up to 2026-12-22). On 2 of 39 starts the start line was "Touch: not found or not a CST66xx". On 2026-12-22 it came right after a restart by the firmware (`deviceconfig restart` after writing `settings.toml`); the earlier one followed a start for a reason the chip does not name. The owner could not use the screen and could not end a call started by mistake. The next restart found the chip ("Touch: CST66xx found"). Why the chip did not answer is not known: the start pulses its reset (20 ms low, 50 ms to settle) and asks it seconds later.
+
+**Why it is easy to miss.** The driver asks the chip once at start, five identify reads within milliseconds, and then not again; the keyboard still works, so the phone looks alive.
+
+**Driver rule.** (D-85) A chip not found at start is asked again from the loop, every 2 s for a minute and then every 30 s, with a reset pulse after each failed try; the log says when the tries slow down and when the chip is found.
+
+**Owner's check.** Open point 53: when a start says "Touch: not found", the log should say "Touch: CST66xx found later" soon after, and the screen works without a restart.
+
 ## Smaller facts that cost time
 
 - **The charger changed during the production series.** Newer boards carry an SY6970 on I2C address 0x6A, older ones a BQ25896 on 0x6B. A driver that looks at only one address treats the bus as broken.

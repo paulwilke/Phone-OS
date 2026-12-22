@@ -30,6 +30,7 @@
 #include "../ui/Input.h"
 #include "Delay.h"
 #include "I2cBus.h"
+#include "Xl9555.h"
 
 namespace board {
 
@@ -83,6 +84,64 @@ private:
   bool ready_ = false;
   uint16_t resX_ = 0;
   uint16_t resY_ = 0;
+};
+
+// Brings back a touch chip that did not answer at start (issue 122, decision D-85). On 2 of 39 starts the
+// chip was not found, once right after a restart by the firmware, and the next restart found it: the chip
+// was there, only not ready at that moment, and with nobody asking again the screen stayed dead, a call
+// started by mistake could not be ended.
+//
+// start() makes the first try. When it fails, the loop calls service() at every pass and the chip is tried
+// again every kFastEveryMs for the first kFastForMs after the start, then every kSlowEveryMs for as long as
+// the device runs: a chip that is really missing costs one short try every half minute, and one that comes
+// back late is not given up. A try is begin() and, when it fails, the reset pulse: about 100 ms on a chip
+// that answers with nonsense (five identify reads 10 ms apart), about 20 ms on one that is silent,
+// and on a bus that hangs about 1.2 s, bounded by the 50 ms timeout of each transfer. The loop's watchdog
+// (30 s) is far, and only the pass that holds a try is that much longer.
+//
+// After a failed try the chip's reset line (expander leg 7) is held low for kResetLowMs and released. It
+// comes after the try, not before it: the chip then has the whole pause until the next try to start its
+// firmware, instead of the 50 ms settle that powerUp() gives it. Without an expander only begin() is tried.
+class TouchRecovery {
+public:
+  static constexpr uint32_t kFastEveryMs = 2000;
+  static constexpr uint32_t kFastForMs = 60000;
+  static constexpr uint32_t kSlowEveryMs = 30000;
+  static constexpr uint32_t kResetLowMs = 20;
+
+  enum class Event : uint8_t {
+    None,
+    Slower,  // the first minute is over without the chip: from now on every kSlowEveryMs
+    Found,   // a later try found it; the touch works from this pass on
+  };
+
+  TouchRecovery(Cst66xxTouch& touch, Xl9555& expander, Delay& delay)
+      : touch_(touch), expander_(expander), delay_(delay) {}
+
+  // The try at start. True when the chip was found; false starts the retries.
+  bool start(uint32_t nowMs);
+  // One call per pass of the loop; tries only when a try is due and never once the chip is ready. Each event
+  // is returned once, so the caller writes one line for it.
+  Event service(uint32_t nowMs);
+
+  bool retrying() const { return retrying_; }
+  // The tries so far, the one at start included.
+  uint32_t tries() const { return tries_; }
+  // Milliseconds from the try at start to the one that found the chip; 0 until then.
+  uint32_t foundAfterMs() const { return foundAfterMs_; }
+
+private:
+  void pulseReset();
+
+  Cst66xxTouch& touch_;
+  Xl9555& expander_;
+  Delay& delay_;
+  bool retrying_ = false;
+  bool slower_ = false;
+  uint32_t tries_ = 0;
+  uint32_t startMs_ = 0;
+  uint32_t lastTryMs_ = 0;
+  uint32_t foundAfterMs_ = 0;
 };
 
 // Turns reports into what the interface understands: one touch per contact, at the moment the finger

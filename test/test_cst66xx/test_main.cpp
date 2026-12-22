@@ -1,5 +1,6 @@
-// The touch chip: the nine-byte report, the family check, the start-up sequence and what a touch or a key
-// becomes. The weird packing of the coordinates and the keys that come before fingers cost days on the device.
+// The touch chip: the nine-byte report, the family check, the start-up sequence, what a touch or a key
+// becomes, and the retries for a chip not found at start. The weird packing of the coordinates and the keys
+// that come before fingers cost days on the device.
 
 #include <unity.h>
 
@@ -345,6 +346,194 @@ void test_a_key_does_not_count_as_a_touch_of_the_screen() {
   TEST_ASSERT_FALSE(in.kind == ui::Input::Kind::Touch);
 }
 
+// ---- a chip not found at start (issue 122) --------------------------------------------------------------------
+
+namespace {
+// The board as the firmware has it: the expander that holds the touch chip's reset, and no touch chip yet.
+struct Board {
+  FakeDelay delay;
+  FakeI2cBus bus{&delay};
+  Xl9555 expander{bus};
+  Cst66xxTouch touch{bus, delay};
+  TouchRecovery recovery{touch, expander, delay};
+  size_t afterBegin = 0;
+  Board() {
+    bus.addChip(i2c::kExpander);
+    expander.begin();
+    afterBegin = bus.transactions().size();  // the boot state of the expander is no reset pulse
+  }
+  void touchChipAppears() {
+    bus.addChip(kAddr);
+    bus.setReply(kAddr, kInfoCmd, info());
+  }
+  // The expander's port 0 as written, in order: leg 7 of each write says whether the reset was held.
+  std::vector<std::pair<uint32_t, bool>> resetLevels() const {
+    std::vector<std::pair<uint32_t, bool>> out;
+    const auto& all = bus.transactions();
+    for (size_t i = afterBegin; i < all.size(); ++i) {
+      const auto& t = all[i];
+      if (t.address == i2c::kExpander && t.isWrite && t.data.size() == 2 && t.data[0] == xl9555::kOutput0)
+        out.push_back({t.atMs, (t.data[1] & (1u << leg::kTouchReset)) != 0});
+    }
+    return out;
+  }
+};
+
+using Event = TouchRecovery::Event;
+}  // namespace
+
+// The device of 2026-12-22: the chip was not there at start and was there a moment later. Before the fix it was
+// never asked again, and the screen stayed dead until a restart.
+void test_a_chip_missing_at_start_is_found_later_and_read_without_a_restart() {
+  Board b;
+  TEST_ASSERT_FALSE(b.recovery.start(0));
+  TEST_ASSERT_TRUE(b.recovery.retrying());
+  b.touchChipAppears();
+  TEST_ASSERT_TRUE(b.recovery.service(1999) == Event::None);  // not due yet
+  TEST_ASSERT_FALSE(b.touch.ready());
+  TEST_ASSERT_TRUE(b.recovery.service(2000) == Event::Found);
+  TEST_ASSERT_TRUE(b.touch.ready());
+  TEST_ASSERT_FALSE(b.recovery.retrying());
+  TEST_ASSERT_EQUAL(2, b.recovery.tries());
+  TEST_ASSERT_EQUAL(2000, b.recovery.foundAfterMs());
+
+  uint8_t buf[9] = {};
+  fingerReport(buf, 120, 200);
+  b.bus.setReply(kAddr, kReportCmd, bytes(buf, 9));
+  cst66xx::Report rep;
+  TEST_ASSERT_TRUE(b.touch.poll(rep));
+  TouchDecoder d;
+  ui::Input in;
+  TEST_ASSERT_TRUE(d.decode(rep, in));
+  TEST_ASSERT_EQUAL(120, in.x);
+}
+
+// Every two seconds for the first minute, then every thirty, and never given up: a phone for a child must not
+// keep a dead screen because the chip was late. One event when it slows down, none at the tries between.
+void test_tries_come_every_two_seconds_for_a_minute_then_every_thirty_for_good() {
+  Board b;
+  b.recovery.start(0);
+  std::vector<uint32_t> tries;
+  int slower = 0;
+  uint32_t slowerAt = 0;
+  for (uint32_t now = 0; now <= 4u * 3600u * 1000u; now += 100) {
+    const uint32_t before = b.recovery.tries();
+    const Event e = b.recovery.service(now);
+    if (b.recovery.tries() != before) tries.push_back(now);
+    if (e == Event::Slower) {
+      ++slower;
+      slowerAt = now;
+    }
+    TEST_ASSERT_TRUE(e != Event::Found);
+  }
+  TEST_ASSERT_EQUAL(1, slower);
+  TEST_ASSERT_EQUAL(60000, slowerAt);
+  // 2 s to 60 s: thirty tries two seconds apart.
+  for (int i = 0; i < 30; ++i) TEST_ASSERT_EQUAL((uint32_t)(i + 1) * 2000u, tries[i]);
+  // Then thirty seconds apart, to the end of the four hours.
+  for (size_t i = 30; i < tries.size(); ++i) TEST_ASSERT_EQUAL(30000u, tries[i] - tries[i - 1]);
+  TEST_ASSERT_EQUAL(4u * 3600u * 1000u, tries.back());
+  TEST_ASSERT_TRUE(b.recovery.retrying());
+}
+
+// A chip that comes after the first minute is found at a slow try, and then nothing is tried any more.
+void test_a_chip_that_comes_late_is_found_and_left_alone_afterwards() {
+  Board b;
+  b.recovery.start(0);
+  for (uint32_t now = 0; now < 600000; now += 500) b.recovery.service(now);
+  b.touchChipAppears();
+  Event e = Event::None;
+  uint32_t now = 600000;
+  for (; e != Event::Found && now < 700000; now += 500) e = b.recovery.service(now);
+  TEST_ASSERT_TRUE(e == Event::Found);
+  TEST_ASSERT_TRUE(b.touch.ready());
+  const size_t seen = b.bus.transactions().size();
+  const uint32_t tries = b.recovery.tries();
+  for (; now < 3600000; now += 500) TEST_ASSERT_TRUE(b.recovery.service(now) == Event::None);
+  TEST_ASSERT_EQUAL(seen, b.bus.transactions().size());
+  TEST_ASSERT_EQUAL(tries, b.recovery.tries());
+}
+
+// A chip found at start is never asked by the recovery.
+void test_a_chip_found_at_start_is_not_tried_again() {
+  Board b;
+  b.touchChipAppears();
+  TEST_ASSERT_TRUE(b.recovery.start(0));
+  TEST_ASSERT_FALSE(b.recovery.retrying());
+  const size_t seen = b.bus.transactions().size();
+  for (uint32_t now = 0; now < 600000; now += 1000) TEST_ASSERT_TRUE(b.recovery.service(now) == Event::None);
+  TEST_ASSERT_EQUAL(seen, b.bus.transactions().size());
+  TEST_ASSERT_EQUAL(1, b.recovery.tries());
+  TEST_ASSERT_TRUE(b.resetLevels().empty());
+}
+
+// After a failed try the reset is held low for 20 ms and released, after the try and not before it: the chip
+// has the whole pause until the next try to start, and it is never left in reset.
+void test_a_failed_try_is_followed_by_a_reset_that_is_released() {
+  Board b;
+  b.bus.addChip(kAddr);
+  b.bus.setReply(kAddr, kInfoCmd, std::vector<uint8_t>(50, 0x1F));  // answers, but not as a CST66xx
+  b.recovery.start(0);
+  auto levels = b.resetLevels();
+  TEST_ASSERT_EQUAL(2, levels.size());
+  TEST_ASSERT_FALSE(levels[0].second);
+  TEST_ASSERT_TRUE(levels[1].second);
+  TEST_ASSERT_EQUAL(TouchRecovery::kResetLowMs, levels[1].first - levels[0].first);
+  TEST_ASSERT_TRUE(b.expander.level(leg::kTouchReset));
+  // The last identify read of the try comes before the reset.
+  uint32_t lastInfoAt = 0;
+  for (const auto& t : b.bus.transactions())
+    if (t.address == kAddr && t.isWrite && t.data == kInfoCmd) lastInfoAt = t.atMs;
+  TEST_ASSERT_TRUE(lastInfoAt <= levels[0].first);
+
+  b.recovery.service(2000);
+  levels = b.resetLevels();
+  TEST_ASSERT_EQUAL(4, levels.size());
+  TEST_ASSERT_FALSE(levels[2].second);
+  TEST_ASSERT_TRUE(levels[3].second);
+  TEST_ASSERT_TRUE(b.expander.level(leg::kTouchReset));
+}
+
+// The loop has a watchdog of 30 s and has to keep up with a call: a try is short, also on a chip that answers
+// with nonsense and costs all five identify reads.
+void test_a_try_is_short_even_on_a_chip_that_answers_with_nonsense() {
+  Board b;
+  b.bus.addChip(kAddr);
+  b.bus.setReply(kAddr, kInfoCmd, std::vector<uint8_t>(50, 0x1F));
+  b.recovery.start(0);
+  for (uint32_t now = 2000; now <= 120000; now += 2000) {
+    const uint32_t before = b.delay.elapsedMs();
+    b.recovery.service(now);
+    TEST_ASSERT_TRUE(b.delay.elapsedMs() - before <= 100);
+  }
+}
+
+// Without an expander there is no reset to pulse; the chip is still asked.
+void test_without_an_expander_the_chip_is_still_tried() {
+  FakeDelay delay;
+  FakeI2cBus bus(&delay);
+  Xl9555 expander(bus);  // never answers
+  Cst66xxTouch touch(bus, delay);
+  TouchRecovery recovery(touch, expander, delay);
+  TEST_ASSERT_FALSE(recovery.start(0));
+  bus.addChip(kAddr);
+  bus.setReply(kAddr, kInfoCmd, info());
+  TEST_ASSERT_TRUE(recovery.service(2000) == Event::Found);
+  TEST_ASSERT_TRUE(touch.ready());
+}
+
+// The millisecond counter wraps after 49 days; a try is due two seconds after the last one, not sooner, not never.
+void test_the_wrap_of_the_millisecond_counter_keeps_the_pause_between_tries() {
+  Board b;
+  const uint32_t start = 0xFFFFFFFFu - 1000u;
+  b.recovery.start(start);
+  TEST_ASSERT_TRUE(b.recovery.service(start + 500u) == Event::None);  // before the wrap, the next try after it
+  TEST_ASSERT_TRUE(b.recovery.service(start + 1999u) == Event::None);
+  TEST_ASSERT_EQUAL(1, b.recovery.tries());
+  b.touchChipAppears();
+  TEST_ASSERT_TRUE(b.recovery.service(start + 2000u) == Event::Found);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_finger_coordinates_span_twelve_bits);
@@ -370,5 +559,13 @@ int main(int, char**) {
   RUN_TEST(test_a_key_is_reported_on_the_way_down_only);
   RUN_TEST(test_a_key_with_a_wrong_checksum_or_number_is_ignored);
   RUN_TEST(test_a_key_does_not_count_as_a_touch_of_the_screen);
+  RUN_TEST(test_a_chip_missing_at_start_is_found_later_and_read_without_a_restart);
+  RUN_TEST(test_tries_come_every_two_seconds_for_a_minute_then_every_thirty_for_good);
+  RUN_TEST(test_a_chip_that_comes_late_is_found_and_left_alone_afterwards);
+  RUN_TEST(test_a_chip_found_at_start_is_not_tried_again);
+  RUN_TEST(test_a_failed_try_is_followed_by_a_reset_that_is_released);
+  RUN_TEST(test_a_try_is_short_even_on_a_chip_that_answers_with_nonsense);
+  RUN_TEST(test_without_an_expander_the_chip_is_still_tried);
+  RUN_TEST(test_the_wrap_of_the_millisecond_counter_keeps_the_pause_between_tries);
   return UNITY_END();
 }
