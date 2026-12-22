@@ -207,8 +207,8 @@ void test_a_request_with_an_error_status_is_in_the_log_without_secrets() {
   TEST_ASSERT_EQUAL(200, w.get("/api/state").status);
   std::string log;
   for (const std::string& line : w.sim.log().lines()) log += line + "\n";
-  TEST_ASSERT_TRUE(log.find("WEB: GET /api/file?path -> 404, sent ") != std::string::npos);
-  TEST_ASSERT_TRUE(log.find("WEB: GET /api/state -> 401, sent ") != std::string::npos);
+  TEST_ASSERT_TRUE(log.find("WEB: GET /api/file?path -> 404, queued ") != std::string::npos);
+  TEST_ASSERT_TRUE(log.find("WEB: GET /api/state -> 401, queued ") != std::string::npos);
   TEST_ASSERT_TRUE(log.find("GET /api/state -> 200") == std::string::npos);
   TEST_ASSERT_TRUE(log.find("nothing-here") == std::string::npos);
   TEST_ASSERT_TRUE(log.find("wrong") == std::string::npos);

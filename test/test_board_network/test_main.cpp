@@ -4,10 +4,12 @@
 #include <unity.h>
 
 #include <BoardNetworkRigs.h>
+#include <board/EventRing.h>
 
 #include <cstring>
 #include <deque>
 #include <string>
+#include <vector>
 
 using namespace board;
 
@@ -29,6 +31,42 @@ void test_the_radio_s_own_words_about_the_link_reach_the_capability() {
   BoardWifiRig r;
   r.radio.setLinkDetail("status 6");
   TEST_ASSERT_EQUAL_STRING("status 6", r.impl.linkDetail().c_str());
+}
+
+void test_the_radio_s_own_reports_reach_the_capability_once() {
+  BoardWifiRig r;
+  r.radio.report("STA_CONNECTED channel 6");
+  r.radio.report("STA_GOT_IP");
+  std::vector<std::string> events = r.impl.takeEvents();
+  TEST_ASSERT_EQUAL(2, (int)events.size());
+  TEST_ASSERT_EQUAL_STRING("STA_CONNECTED channel 6", events[0].c_str());
+  TEST_ASSERT_EQUAL_STRING("STA_GOT_IP", events[1].c_str());
+  TEST_ASSERT_EQUAL(0, (int)r.impl.takeEvents().size());
+}
+
+// The hand-over from the stack's task to the loop (EventRing.h): order kept, a full ring keeps its first lines
+// and counts the rest, a long line is cut and still ends, an empty ring says so.
+void test_the_event_ring_keeps_the_first_lines_in_order_and_counts_the_rest() {
+  EventRing<3, 8> ring;
+  char out[8];
+  TEST_ASSERT_FALSE(ring.pop(out));
+  ring.push("one");
+  ring.push("two");
+  ring.push("three");
+  ring.push("four");
+  ring.push("five");
+  TEST_ASSERT_EQUAL_UINT32(2, ring.takeDropped());
+  TEST_ASSERT_EQUAL_UINT32(0, ring.takeDropped());
+  TEST_ASSERT_TRUE(ring.pop(out));
+  TEST_ASSERT_EQUAL_STRING("one", out);
+  ring.push("a long line");                                         // room again, at the end, cut to 7 characters
+  TEST_ASSERT_TRUE(ring.pop(out));
+  TEST_ASSERT_EQUAL_STRING("two", out);
+  TEST_ASSERT_TRUE(ring.pop(out));
+  TEST_ASSERT_EQUAL_STRING("three", out);
+  TEST_ASSERT_TRUE(ring.pop(out));
+  TEST_ASSERT_EQUAL_STRING("a long ", out);
+  TEST_ASSERT_FALSE(ring.pop(out));
 }
 
 void test_names_of_more_than_32_characters_and_passwords_of_more_than_63_are_refused() {
@@ -197,6 +235,8 @@ int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_a_refused_start_does_not_touch_the_radio_and_leaves_what_runs_running);
   RUN_TEST(test_the_radio_s_own_words_about_the_link_reach_the_capability);
+  RUN_TEST(test_the_radio_s_own_reports_reach_the_capability_once);
+  RUN_TEST(test_the_event_ring_keeps_the_first_lines_in_order_and_counts_the_rest);
   RUN_TEST(test_names_of_more_than_32_characters_and_passwords_of_more_than_63_are_refused);
   RUN_TEST(test_an_open_network_is_asked_with_an_empty_password);
   RUN_TEST(test_starting_one_mode_shuts_the_chip_down_before_the_other_comes_up);

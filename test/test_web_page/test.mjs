@@ -251,7 +251,7 @@ function richElement(tag) {
   return el;
 }
 
-async function runPage({ storedAuth, storedLang, browserLang, catalogs, deviceLang, helps = {}, helpFails = false, labelsFail = false, rich = false, settings = {}, onFetch = null, fileReader = null }) {
+async function runPage({ storedAuth, storedLang, browserLang, catalogs, deviceLang, helps = {}, helpFails = false, labelsFail = false, rich = false, settings = {}, onFetch = null, fileReader = null, gate = null }) {
   const store = {};
   const session = {};   // sessionStorage: the credential, and nothing else
   if (storedAuth) session.pp_auth = storedAuth;
@@ -275,6 +275,8 @@ async function runPage({ storedAuth, storedLang, browserLang, catalogs, deviceLa
   const fetchFn = async (path, opts = {}) => {
     const authed = opts.headers && opts.headers.Authorization === 'Basic ' + Buffer.from(':' + PASSWORD).toString('base64');
     calls.push({ path, authed, method: opts.method, body: opts.body });
+    // a test may hold an answer back until it releases it (gate resolves)
+    if (gate) await gate(path);
     const reply = (status, body, text) => ({ ok: status < 400, status, json: async () => structuredClone(body), text: async () => text ?? JSON.stringify(body) });
     if (!authed) return reply(401, { error: 'Unauthorized' });
     if (onFetch) { const r = onFetch(path, opts, reply); if (r) return r; }
@@ -298,12 +300,16 @@ async function runPage({ storedAuth, storedLang, browserLang, catalogs, deviceLa
     if (path === '/api/contacts') return reply(200, { contact: [{ number: '+491701111111', name: 'Parent One', role: 'parent' }] });
     return reply(200, {});
   };
+  // The page waits only before it asks again (withRetry); the waits are recorded and cut to nothing, so a test
+  // sees the retries without sleeping through them.
+  const delays = [];
+  const pageTimeout = (fn, ms) => { delays.push(ms); return setTimeout(fn, 0); };
   const context = {
     document, fetch: fetchFn, btoa: (x) => Buffer.from(x).toString('base64'), console,
     navigator: { language: browserLang || 'en-US' },
     localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } },
     sessionStorage: { getItem: (k) => session[k] ?? null, setItem: (k, v) => { session[k] = String(v); }, removeItem: (k) => { delete session[k]; } },
-    setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, FileReader: fileReader || function () {}, Blob: function () {},
+    setTimeout: pageTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, FileReader: fileReader || function () {}, Blob: function () {},
     URL: { createObjectURL: () => '' }, confirm: () => true, alert() {}, TextDecoder, TextEncoder,
   };
   context.window = context;
@@ -312,11 +318,13 @@ async function runPage({ storedAuth, storedLang, browserLang, catalogs, deviceLa
   const settle = () => new Promise((r) => setTimeout(r, 30));
   await settle();
   const shown = () => dataT.map((e) => e.textContent);
-  return { els, dataT, calls, store, session, settle, shown, document, context, T: () => vm.runInContext('T', context) };
+  return { els, dataT, calls, store, session, settle, shown, document, context, delays, T: () => vm.runInContext('T', context) };
 }
 
 const catalogs = { en, de };
 const rawKey = (arr) => arr.filter((x) => /^web\./.test(x));
+// the line "the page's words did not arrive": hidden in the markup, shown only when the page says so
+const lineShown = (pg) => pg.els['lang-missing']?.hidden === false;
 // what the parent sees on the login screen: the overlay's words (the panels behind it are hidden)
 const overlayWords = (pg) => pg.dataT.filter((e) => e.attrs['data-t'].startsWith('web.auth.')).map((e) => e.textContent);
 
@@ -1049,6 +1057,189 @@ const overlayWords = (pg) => pg.dataT.filter((e) => e.attrs['data-t'].startsWith
   names = walkO(pg.els['form-advanced']).filter((c) => c.tag === 'label' || c.tag === 'legend').map((c) => c.textContent);
   assert(names.includes('timezone') && names.includes('home'), 'a field without its label is named by its key in the file: ' + names.slice(0, 6).join(' | '));
   assert(!names.some((x) => /^config\./.test(x)), 'no raw key names a field');
+  assert(lineShown(pg), 'labels that do not arrive leave the line "did not arrive" shown');
+  assert(pg.calls.filter((c) => c.path === '/api/lang/de/labels').length === 1, 'a 500 for the labels is the device\'s answer: asked once, not again');
+  pg.dataT.find((e) => e.attrs['data-tab'] === 'contacts').listeners.click();
+  await pg.settle();
+  assert(pg.calls.filter((c) => c.path === '/api/lang/de/labels').length === 1, 'a tab shown afterwards does not ask again for an answer that would be the same');
+}
+
+// (q) the language request is lost on the way (seen on the device's home network on 2026-10-12 and 2026-12-22: one
+// /api/lang reset and every label stayed its key for the whole visit, D-86): it is asked for again, and when it
+// never arrives the page says so and offers to ask again
+{
+  const auth = 'Basic ' + Buffer.from(':' + PASSWORD).toString('base64');
+  const tabsOf = (pg) => pg.dataT.filter((e) => e.attrs['data-tab']).map((e) => e.textContent);
+  const lineWords = (pg) => pg.dataT.filter((e) => e.attrs['data-t'] === 'web.lang.missing').map((e) => e.textContent).join('');
+  const losing = (paths) => {
+    const left = { ...paths };
+    return (path) => {
+      if (left[path] > 0) { left[path]--; return Promise.reject(new TypeError('Failed to fetch')); }
+      return null;
+    };
+  };
+  const timesAsked = (pg, path) => pg.calls.filter((c) => c.path === path).length;
+
+  // lost once: the second try brings the words, and nothing says that anything went wrong
+  let pg = await runPage({ storedAuth: auth, storedLang: 'de', catalogs, onFetch: losing({ '/api/lang/de': 1 }) });
+  await pg.settle();
+  assert(tabsOf(pg).includes('Allgemein') && rawKey(pg.shown()).length === 0, 'a language request lost once is asked again and the words arrive: ' + tabsOf(pg).join('|'));
+  assert(timesAsked(pg, '/api/lang/de') === 2 && pg.delays[0] === 500, 'it is asked again after 0.5 s: ' + timesAsked(pg, '/api/lang/de') + ' requests, waits ' + pg.delays.join(','));
+  assert(!lineShown(pg), 'the line "did not arrive" stays hidden');
+
+  // the labels lost once: asked again as well, and the form gets its labels
+  pg = await runPage({ storedAuth: auth, storedLang: 'de', catalogs, rich: true, onFetch: losing({ '/api/lang/de/labels': 1 }) });
+  await pg.settle();
+  pg.dataT.find((e) => e.attrs['data-tab'] === 'advanced').listeners.click();
+  await pg.settle();
+  const walkL = (el, out = []) => { for (const c of el.children || []) { out.push(c); walkL(c, out); } return out; };
+  const labelNames = walkL(pg.els['form-advanced']).filter((c) => c.tag === 'label' || c.tag === 'legend').map((c) => c.textContent);
+  assert(timesAsked(pg, '/api/lang/de/labels') === 2 && labelNames.includes(de['config.time.timezone.label']),
+    'labels lost once are asked again and the form carries them: ' + labelNames.slice(0, 3).join(' | '));
+  assert(!lineShown(pg), 'and the line stays hidden');
+
+  // never arrives: three tries with growing waits, then the line in English, not keys alone
+  pg = await runPage({ storedAuth: auth, storedLang: 'de', catalogs, onFetch: losing({ '/api/lang/de': 1000 }) });
+  await pg.settle();
+  assert(pg.delays.join(',') === '500,1500', 'the waits between the tries grow: ' + pg.delays.join(','));
+  assert(timesAsked(pg, '/api/lang/de') === 3, 'the language is asked for three times before the page gives up, and the status tab does not start a second round: ' + timesAsked(pg, '/api/lang/de'));
+  assert(lineShown(pg), 'a language that never arrives shows the line "did not arrive"');
+  assert(lineWords(pg) === "The page's words did not arrive from the device. Try again, or reload the page.", 'the line is in words, from the page itself: ' + lineWords(pg));
+  assert(pg.dataT.some((e) => e.attrs['data-t'] === 'web.lang.retry' && e.textContent === 'Try again'), 'its button says "Try again"');
+  assert(pg.calls.some((c) => c.path === '/api/state') && pg.els['status-dl'] !== undefined, 'the status tab is shown all the same');
+}
+
+// (q2) the same device that recovers: a click on "Try again", or on a tab, brings the words and builds the form again
+{
+  const auth = 'Basic ' + Buffer.from(':' + PASSWORD).toString('base64');
+  const walkQ = (el, out = []) => { for (const c of el.children || []) { out.push(c); walkQ(c, out); } return out; };
+  let down = true;
+  const onFetch = (path) => (down && path.startsWith('/api/lang/') ? Promise.reject(new TypeError('Failed to fetch')) : null);
+  let pg = await runPage({ storedAuth: auth, storedLang: 'de', catalogs, onFetch });
+  await pg.settle();
+  assert(lineShown(pg), 'while the device does not answer the line is shown');
+  down = false;
+  pg.els['lang-retry'].listeners.click();
+  await pg.settle();
+  const tabs = pg.dataT.filter((e) => e.attrs['data-tab']).map((e) => e.textContent);
+  assert(tabs.includes('Allgemein') && !lineShown(pg), '"Try again" brings the words and hides the line: ' + tabs.join('|'));
+
+  // a tab that is shown asks again as well, and its form is built again with the labels
+  down = true;
+  pg = await runPage({ storedAuth: auth, storedLang: 'de', catalogs, rich: true, onFetch });
+  await pg.settle();
+  down = false;
+  pg.dataT.find((e) => e.attrs['data-tab'] === 'advanced').listeners.click();
+  await pg.settle();
+  await pg.settle();
+  const names = walkQ(pg.els['form-advanced']).filter((c) => c.tag === 'label' || c.tag === 'legend').map((c) => c.textContent);
+  assert(names.includes(de['config.time.timezone.label']), 'a tab shown after the device answers again carries the German labels: ' + names.slice(0, 4).join(' | '));
+  assert(!lineShown(pg), 'and the line is gone');
+
+  // a language chosen in the menu that does not arrive: the line, and the words of the old one stay
+  down = false;
+  pg = await runPage({ storedAuth: auth, storedLang: 'en', catalogs, onFetch: (path) => (path.startsWith('/api/lang/de') ? Promise.reject(new TypeError('Failed to fetch')) : null) });
+  pg.els['lang-select'].value = 'de';
+  await pg.els['lang-select'].listeners.change.call(pg.els['lang-select']);
+  await pg.settle();
+  const tabsMenu = pg.dataT.filter((e) => e.attrs['data-tab']).map((e) => e.textContent);
+  assert(tabsMenu.includes('Basics') && lineShown(pg), 'a language from the menu that does not arrive shows the line and keeps the old words: ' + tabsMenu.join('|'));
+}
+
+// (q3) answers are never asked twice: a 404 falls back to English at once, a 401 is not repeated
+{
+  const auth = 'Basic ' + Buffer.from(':' + PASSWORD).toString('base64');
+  const pg = await runPage({ storedAuth: auth, browserLang: 'xx-XX', catalogs });
+  assert(pg.calls.filter((c) => c.path === '/api/lang/xx').length === 1 && pg.delays.length === 0, 'a 404 is an answer: asked once, no wait, English next');
+
+  // a 401: the password is no longer the device's; asked once, back to the login, and no tab asks again (each
+  // request with a wrong password counts towards the lock-out)
+  const pw = await runPage({ storedAuth: auth, storedLang: 'de', catalogs,
+    onFetch: (path, opts, reply) => (path === '/api/lang/de' ? reply(401, { error: 'Unauthorized' }) : null) });
+  await pw.settle();
+  pw.dataT.find((e) => e.attrs['data-tab'] === 'contacts').listeners.click();
+  await pw.settle();
+  assert(pw.calls.filter((c) => c.path === '/api/lang/de').length === 1 && pw.delays.length === 0, 'a 401 is asked once and never again: ' + pw.calls.filter((c) => c.path === '/api/lang/de').length);
+  assert(pw.els['auth-overlay']?.style.display === '' && pw.els['app']?.style.display === 'none' && pw.session.pp_auth === undefined,
+    'a 401 sends the parent back to the login and forgets the credential');
+  assert(pw.els['auth-error']?.textContent === 'Wrong password.' && !lineShown(pw), 'the login says why, and the line "did not arrive" is not shown');
+
+  // a 503 is the device being busy: asked again
+  let busy = 1;
+  const b = await runPage({ storedAuth: auth, storedLang: 'de', catalogs,
+    onFetch: (path, opts, reply) => (path === '/api/lang/de' && busy-- > 0 ? reply(503, { error: 'busy' }) : null) });
+  await b.settle();
+  assert(b.calls.filter((c) => c.path === '/api/lang/de').length === 2 && b.dataT.some((e) => e.textContent === 'Allgemein'), 'a 503 is asked again and the words arrive');
+}
+
+// (q4) requests that overlap: one at a time, the newest choice wins, a form is built once, unsaved changes stay
+{
+  const auth = 'Basic ' + Buffer.from(':' + PASSWORD).toString('base64');
+  const walkR = (el, out = []) => { for (const c of el.children || []) { out.push(c); walkR(c, out); } return out; };
+  const tabsOf = (pg) => pg.dataT.filter((e) => e.attrs['data-tab']).map((e) => e.textContent);
+  let down = true;
+  let held = null;           // the path whose answer is held back
+  let release = null;
+  const gate = (path) => (path === held ? new Promise((r) => { release = r; }) : null);
+  const onFetch = (path) => (down && path.startsWith('/api/lang/de') ? Promise.reject(new TypeError('Failed to fetch')) : null);
+  let pg = await runPage({ storedAuth: auth, storedLang: 'de', catalogs: { en, de, fr }, onFetch, gate });
+  await pg.settle();
+  down = false;
+  held = '/api/lang/de';
+  pg.els['lang-retry'].listeners.click();
+  pg.els['lang-retry'].listeners.click();
+  pg.dataT.find((e) => e.attrs['data-tab'] === 'contacts').listeners.click();
+  await pg.settle();
+  assert(pg.calls.filter((c) => c.path === '/api/lang/de').length === 4, 'two clicks and a tab while the words are on their way make one request, not three: '
+    + pg.calls.filter((c) => c.path === '/api/lang/de').length);
+  // the parent picks French meanwhile; the German answer that comes afterwards must not undo it
+  held = null;
+  pg.els['lang-select'].value = 'fr';
+  await pg.els['lang-select'].listeners.change.call(pg.els['lang-select']);
+  await pg.settle();
+  release();
+  await pg.settle();
+  assert(tabsOf(pg).includes(fr['web.tab.contacts']) && pg.store.pp_lang === 'fr', 'a late answer for the old language does not replace the one chosen in the menu: ' + tabsOf(pg).join('|'));
+  assert(!lineShown(pg), 'and the line is gone');
+
+  // the choice in the menu is kept even when its words do not come
+  down = true;
+  pg = await runPage({ storedAuth: auth, storedLang: 'en', catalogs, onFetch });
+  pg.els['lang-select'].value = 'de';
+  await pg.els['lang-select'].listeners.change.call(pg.els['lang-select']);
+  await pg.settle();
+  assert(pg.store.pp_lang === 'de', 'a language chosen in the menu is kept although its words did not come');
+
+  // a tab shown twice while its file is on the way is built once: one Save button, not two
+  down = false;
+  held = '/api/settings';
+  pg = await runPage({ storedAuth: auth, storedLang: 'de', catalogs, rich: true, gate });
+  pg.dataT.find((e) => e.attrs['data-tab'] === 'advanced').listeners.click();
+  await pg.settle();
+  const first = release;
+  pg.dataT.find((e) => e.attrs['data-tab'] === 'advanced').listeners.click();
+  await pg.settle();
+  held = null;
+  first();
+  release();
+  await pg.settle();
+  const saves = walkR(pg.els['form-advanced']).filter((c) => c.className === 'btn-primary').length;
+  assert(saves === 1, 'two builds of a form that overlap leave one form, with one Save button: ' + saves);
+
+  // words that arrive after "Try again" do not overwrite changes that are not saved
+  down = true;
+  pg = await runPage({ storedAuth: auth, storedLang: 'de', catalogs, rich: true, onFetch });
+  await pg.settle();
+  pg.dataT.find((e) => e.attrs['data-tab'] === 'advanced').listeners.click();
+  await pg.settle();
+  const form = pg.els['form-advanced'];
+  form.setAttribute('data-unsaved', '1');
+  const before = walkR(form).length;
+  down = false;
+  await pg.els['lang-retry'].listeners.click();
+  await pg.settle();
+  assert(!lineShown(pg) && form.getAttribute('data-unsaved') === '1' && walkR(form).length === before,
+    'a form with unsaved changes is left as it is when the words arrive');
 }
 
 // (p) what a Mac leaves on the card is hidden, and one button removes exactly its ._ files (owner, 2026-10-08);

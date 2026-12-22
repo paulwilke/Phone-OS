@@ -360,7 +360,52 @@ void test_a_reader_that_takes_nothing_is_given_up_and_logged_and_the_next_one_is
   f.run(web::WebServer::kIdleSeconds, 10);
   TEST_ASSERT_TRUE(next.outbox.find("xxxx") != std::string::npos);
   TEST_ASSERT_EQUAL(1, (int)f.log.size());
-  TEST_ASSERT_EQUAL_STRING("WEB: GET /api/contacts -> 200, aborted (stalled), sent 1000 of 5158 bytes", f.log[0].c_str());
+  TEST_ASSERT_EQUAL_STRING("WEB: GET /api/contacts -> 200, aborted (stalled), queued 1000 of 5158 bytes", f.log[0].c_str());
+}
+
+// An answer that stalls carries what the link was like at that moment (D-86): on 2026-12-22 answers stalled while
+// the radio read "connected", and the WEB line alone could not say whether the signal, the power save or the
+// memory was behind it. An answer that ends otherwise does not ask the radio.
+void test_a_stalled_answer_carries_the_link_detail_and_other_ends_do_not() {
+  Fixture f;
+  int asked = 0;
+  f.server.setLinkDetail([&asked]() {
+    ++asked;
+    return std::string("status 3, rssi -71 dBm, channel 6, ps none, internal 41236 free");
+  });
+  f.handler.page.assign(5000, 'x');
+  f.server.begin();
+  FakeConn stuck, gone, fine;
+  stuck.fromPeer("GET /api/contacts HTTP/1.1\r\n\r\n");
+  stuck.room = 1000;
+  gone.fromPeer("GET / HTTP/1.1\r\n\r\n");
+  gone.room = 1000;
+  fine.fromPeer("GET /api/missing HTTP/1.1\r\n\r\n");
+  f.tcp.waiting.push_back(&stuck);
+  f.run(0, 5);
+  f.run(web::WebServer::kIdleSeconds, 5);
+  TEST_ASSERT_TRUE(stuck.closed);
+  TEST_ASSERT_EQUAL_STRING("WEB: GET /api/contacts -> 200, aborted (stalled), queued 1000 of 5158 bytes; "
+                           "link: status 3, rssi -71 dBm, channel 6, ps none, internal 41236 free",
+                           f.log[0].c_str());
+  TEST_ASSERT_EQUAL(1, asked);
+
+  f.tcp.waiting.push_back(&gone);
+  f.run(20, 3);
+  gone.reset = true;
+  f.run(20, 3);
+  TEST_ASSERT_TRUE(gone.closed);
+  TEST_ASSERT_TRUE(f.logged("WEB: GET / -> 200, aborted (peer gone), queued 1000 of 5158 bytes"));
+
+  f.handler.status = 404;  // an error answer that goes out whole is logged too, without the link
+  f.tcp.waiting.push_back(&fine);
+  f.run(30, 10);
+  TEST_ASSERT_TRUE(fine.closed);
+  TEST_ASSERT_TRUE(f.logged("WEB: GET /api/missing -> 404, queued "));
+  int withLink = 0;
+  for (const auto& l : f.log) withLink += l.find("; link: ") != std::string::npos ? 1 : 0;
+  TEST_ASSERT_EQUAL(1, withLink);
+  TEST_ASSERT_EQUAL(1, asked);  // neither the reset nor the error answer asked the radio
 }
 
 // A connection that was reset: write() gives 0 for ever. The one slot is freed at once, not after the idle time.
@@ -380,7 +425,7 @@ void test_a_reset_connection_frees_the_slot_at_once() {
   f.run(0, 6);        // no time has passed
   TEST_ASSERT_TRUE(gone.closed);
   TEST_ASSERT_TRUE(next.outbox.find("xxxx") != std::string::npos);
-  TEST_ASSERT_TRUE(f.logged("WEB: GET / -> 200, aborted (peer gone), sent 1000 of 5158 bytes"));
+  TEST_ASSERT_TRUE(f.logged("WEB: GET / -> 200, aborted (peer gone), queued 1000 of 5158 bytes"));
 }
 
 // An early error answer is sent while the browser is still sending: the input is read and thrown away
@@ -443,7 +488,7 @@ void test_a_request_with_an_error_status_leaves_one_line_without_secrets() {
   f.run(0, 5);
   TEST_ASSERT_EQUAL(1, (int)f.log.size());
   const std::string& line = f.log[0];
-  TEST_ASSERT_TRUE(line.rfind("WEB: PUT /api/file?path&x -> 404, sent ", 0) == 0);
+  TEST_ASSERT_TRUE(line.rfind("WEB: PUT /api/file?path&x -> 404, queued ", 0) == 0);
   TEST_ASSERT_TRUE(line.find(" of ") != std::string::npos);
   for (const char* secret : {"secrets.toml", "hunter2", "cGFyZW50", "TOP-SECRET", "Authorization"})
     TEST_ASSERT_TRUE_MESSAGE(line.find(secret) == std::string::npos, secret);
@@ -467,9 +512,9 @@ void test_the_three_language_requests_of_the_page_leave_a_line_each_and_other_go
   f.run(10, 5);
   f.run(15, 5);
   TEST_ASSERT_EQUAL(3, (int)f.log.size());
-  TEST_ASSERT_TRUE(f.logged("WEB: GET /api/lang/de -> 200, sent "));
-  TEST_ASSERT_TRUE(f.logged("WEB: GET /api/lang/de/labels -> 200, sent "));
-  TEST_ASSERT_TRUE(f.logged("WEB: GET /api/lang/de/help -> 200, sent "));
+  TEST_ASSERT_TRUE(f.logged("WEB: GET /api/lang/de -> 200, queued "));
+  TEST_ASSERT_TRUE(f.logged("WEB: GET /api/lang/de/labels -> 200, queued "));
+  TEST_ASSERT_TRUE(f.logged("WEB: GET /api/lang/de/help -> 200, queued "));
 }
 
 void test_a_request_refused_by_the_parser_is_logged_and_a_good_one_is_not() {
@@ -483,7 +528,7 @@ void test_a_request_refused_by_the_parser_is_logged_and_a_good_one_is_not() {
   f.run(0, 10);
   f.run(5, 5);
   TEST_ASSERT_EQUAL(1, (int)f.log.size());
-  TEST_ASSERT_TRUE(f.logged("WEB: POST /api/settings -> 413, sent "));
+  TEST_ASSERT_TRUE(f.logged("WEB: POST /api/settings -> 413, queued "));
 }
 
 void test_a_path_cannot_forge_a_log_line() {
@@ -530,7 +575,7 @@ void test_stopping_the_server_mid_answer_is_logged() {
   f.run(0, 3);
   f.server.stop();
   TEST_ASSERT_TRUE(c.closed);
-  TEST_ASSERT_TRUE(f.logged("WEB: GET /api/backup -> 200, aborted (stopped), sent 500 of "));
+  TEST_ASSERT_TRUE(f.logged("WEB: GET /api/backup -> 200, aborted (stopped), queued 500 of "));
 }
 
 int main() {
@@ -549,6 +594,7 @@ int main() {
   RUN_TEST(test_stop_closes_the_connection_and_the_port);
   RUN_TEST(test_a_send_buffer_that_fills_up_is_waited_for);
   RUN_TEST(test_a_reader_that_takes_nothing_is_given_up_and_logged_and_the_next_one_is_served);
+  RUN_TEST(test_a_stalled_answer_carries_the_link_detail_and_other_ends_do_not);
   RUN_TEST(test_a_reset_connection_frees_the_slot_at_once);
   RUN_TEST(test_an_early_error_answer_is_followed_by_reading_the_rest);
   RUN_TEST(test_input_left_after_a_complete_exchange_is_read_before_the_close);

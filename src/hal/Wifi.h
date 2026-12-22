@@ -11,6 +11,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 enum class WifiState : uint8_t {
   Off,
@@ -45,4 +46,9 @@ public:
   // status code and whatever else helps; free text, never shown to the user). Empty when there is nothing.
   // Not pure: a capability that has nothing to add stays as it is.
   virtual std::string linkDetail() { return std::string(); }
+  // What the radio reported on its own since the last call, oldest first: signed in (with the channel), signed
+  // out (with the access point's reason), an address gained or lost. Free text for the log, never shown to the
+  // user. The status that state() reads says only where the link is now; these say how it got there, which
+  // is what a link that died while it read "connected" leaves behind (seen 2026-12-22, D-86).
+  virtual std::vector<std::string> takeEvents() { return {}; }
 };
