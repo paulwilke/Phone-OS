@@ -56,12 +56,14 @@ public:
   const std::string& language() const { return language_; }   // dc:language, "de", "cs-CZ", ...; may be empty
   const std::vector<Chapter>& chapters() const { return chapters_; }
 
-  // The parts of a chapter: its size over kPart, at least one.
+  // The parts of a chapter: its size over kPart, at least one; one for a chapter over kMaxChapter, which part()
+  // refuses.
   size_t parts(size_t chapter) const;
   // Where part `part` starts in the chapter's XHTML; parts(chapter) gives its size.
   uint64_t partStart(size_t chapter, size_t part) const;
   // Unpacks and converts at most about `budget` bytes of XHTML towards part `part` of `chapter`. True once
-  // reading the part costs no more than the part itself, or when it cannot be read (part() then says why).
+  // reading the part costs no more than the part itself, or when it cannot be read: part() then says why, at once,
+  // without reading the way to it again in one call.
   bool prepare(size_t chapter, size_t part, uint64_t budget);
   // A part of a chapter as a flow, into `out` (replaced).
   Error part(size_t chapter, size_t part, std::string& out);
@@ -88,6 +90,13 @@ private:
   Zip zip_;
   size_t live_ = SIZE_MAX;   // the chapter the cursor is in
   Cursor cursor_;
+  // What prepare() found on the way to a part that cannot be read, for part() to give.
+  struct Failed {
+    size_t chapter = SIZE_MAX;
+    size_t part = 0;
+    Error error = Error::None;
+  };
+  Failed failed_;
   std::vector<Cursor> marks_;
   std::string title_;
   std::string language_;

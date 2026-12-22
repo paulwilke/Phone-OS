@@ -348,6 +348,30 @@ void test_inflate_stream_holds_a_bounded_amount() {
 
 // A chapter larger than Epub::kMaxChapter is refused with its own error. A chapter of 100 KB markup with one line
 // of text keeps room for that line, not for its markup.
+// A chapter whose data ends before the size its directory gives (about 1 MB of 2 MB): the way to a part behind
+// the end is read with a budget, a step at a time, and the part then says why at once, without reading the way
+// again in one call. The next try reads again.
+void test_epub_a_part_that_cannot_be_reached_is_said_without_reading_again() {
+  ZipBuilder::Options shortened;
+  shortened.deflate = true;
+  shortened.directorySize = 2 * 1024 * 1024;
+  StringSource source(ziptest::epubWithChapters({novel(1024 * 1024, 2000)}, {shortened}));
+  Epub epub;
+  TEST_ASSERT_EQUAL(Epub::Error::None, epub.open(source));
+  const size_t last = epub.parts(0) - 1;
+  TEST_ASSERT_TRUE(last >= 12);
+  int calls = 0;
+  while (!epub.prepare(0, last, 512 * 1024) && calls < 100) ++calls;
+  TEST_ASSERT_TRUE(calls >= 1);   // the way to the end of the data took more than one call
+  const int reads = source.reads;
+  std::string flow;
+  TEST_ASSERT_EQUAL(Epub::Error::Broken, epub.part(0, last, flow));
+  TEST_ASSERT_EQUAL(reads, source.reads);
+  TEST_ASSERT_TRUE(flow.empty());
+  TEST_ASSERT_EQUAL(Epub::Error::Broken, epub.part(0, last, flow));   // asked again without getting ready: read
+  TEST_ASSERT_TRUE(source.reads > reads);
+}
+
 void test_epub_refuses_a_chapter_beyond_its_limit() {
   std::string pictures;
   while (pictures.size() < 100000) pictures += "<div class=\"figure\"><img src=\"bild.png\" alt=\"\"/></div>";
@@ -362,6 +386,15 @@ void test_epub_refuses_a_chapter_beyond_its_limit() {
   std::string flow;
   TEST_ASSERT_EQUAL(Epub::Error::TooLarge, epub.part(0, 0, flow));
   TEST_ASSERT_TRUE(flow.empty());
+  TEST_ASSERT_EQUAL_size_t(1, epub.parts(0));   // refused whole: not 64 parts that each say so
+  // A directory that claims nearly 4 GB: one part too, not 32767 of them.
+  ZipBuilder::Options claims = deflate;
+  claims.directorySize = 0xFFFFFFFEll;
+  StringSource crafted(ziptest::epubWithChapters({"<p>Kurz.</p>"}, {claims}));
+  Epub big;
+  TEST_ASSERT_EQUAL(Epub::Error::None, big.open(crafted));
+  TEST_ASSERT_EQUAL_size_t(1, big.parts(0));
+  TEST_ASSERT_EQUAL(Epub::Error::TooLarge, big.part(0, 0, flow));
   TEST_ASSERT_EQUAL(Epub::Error::None, epub.part(1, 0, flow));
   TEST_ASSERT_TRUE(flow.size() < 100);
   TEST_ASSERT_TRUE(flow.capacity() < 8192);
@@ -462,6 +495,7 @@ int main(int, char**) {
   RUN_TEST(test_epub_reads_a_long_chapter_in_parts_that_join_to_the_whole);
   RUN_TEST(test_epub_reaches_a_far_part_step_by_step_and_goes_back_cheaply);
   RUN_TEST(test_epub_refuses_a_chapter_beyond_its_limit);
+  RUN_TEST(test_epub_a_part_that_cannot_be_reached_is_said_without_reading_again);
   RUN_TEST(test_epub_reads_title_language_chapters_and_their_titles);
   RUN_TEST(test_epub_titles_from_an_ncx_and_a_spine_that_skips_extras);
   RUN_TEST(test_epub_refuses_copy_protection_but_not_font_obfuscation);

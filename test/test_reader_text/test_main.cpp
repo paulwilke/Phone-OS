@@ -133,6 +133,66 @@ void test_xhtml_in_pieces_is_the_same_as_the_whole() {
   }
 }
 
+// A tag, comment or section of more than 16 KB is left out whole, the same in pieces as at once, and what waits
+// for the next piece stays below that and one piece: a picture with megabytes in its src, a comment never closed,
+// a '<' with no '>' after it, a section of 20 KB. The text around them stays.
+void test_xhtml_a_huge_tag_is_passed_over_without_keeping_it() {
+  std::string data;
+  while (data.size() < 3 * 1024 * 1024) data += "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ";
+  std::string prose;
+  while (prose.size() < 40 * 1024) prose += "Es war einmal ein Holzhacker. ";
+  struct Case {
+    std::string x;
+    const char* before;
+    const char* after;   // nullptr: nothing of the rest is text
+    bool proseKept;
+  };
+  const Case cases[] = {
+      {"<body><p>Vorher.</p><p><img alt=\"Bild\" src=\"data:image/png;base64," + data + "\"/>Nachher.</p></body>", "Vorher.", "Nachher.", false},
+      {"<body><p>Vorher.</p><!-- nie geschlossen " + prose + prose + "</body>", "Vorher.", nullptr, false},
+      {"<body><p>Vorher.</p><p>a < b " + prose + "</p></body>", "Vorher.", nullptr, false},
+      {"<body><p>Vorher.</p><![CDATA[" + prose.substr(0, 20 * 1024) + "]]><p>Nachher.</p></body>", "Vorher.", "Nachher.", false},
+      // "->", "]]" and ']>' inside a long comment end nothing; only "-->" does
+      {"<body><p>Vorher.</p><!-- " + prose.substr(0, 20 * 1024) + " a->b ]]> - > " + prose.substr(0, 2048) + " --><p>Nachher.</p></body>",
+       "Vorher.", "Nachher.", false},
+      // a long section that ends in "]]]>" ends there, and one with "] ]>" in it goes on
+      {"<body><p>Vorher.</p><![CDATA[" + prose.substr(0, 20 * 1024) + " ] ]> " + prose.substr(0, 2048) + "]]]><p>Nachher.</p></body>",
+       "Vorher.", "Nachher.", false},
+      // a '>' inside a quoted value of a long tag ends nothing
+      {"<body><p>Vorher.</p><p title=\"" + std::string(20 * 1024, 'x') + "> " + prose.substr(0, 2048) + "\">Nachher.</p></body>",
+       "Vorher.", "Nachher.", false},
+      {"<body><p>Vorher.</p><p title='" + std::string(20 * 1024, 'x') + "> " + prose.substr(0, 2048) + "'>Nachher.</p></body>",
+       "Vorher.", "Nachher.", false},
+      {"<body><p>Vorher.</p><!-- kurz --><p>" + prose.substr(0, 16 * 1024) + "</p><p>Nachher.</p></body>", "Vorher.", "Nachher.", true},
+  };
+  for (const Case& c : cases) {
+    const std::string whole = flow::fromXhtml(c.x);
+    TEST_ASSERT_TRUE(whole.find(c.before) != std::string::npos);
+    if (c.after) TEST_ASSERT_TRUE_MESSAGE(whole.find(c.after) != std::string::npos, c.x.substr(0, 60).c_str());
+    TEST_ASSERT_EQUAL(c.proseKept, whole.find("Holzhacker") != std::string::npos);
+    for (size_t piece : {(size_t)1000, (size_t)16384, (size_t)70000}) {
+      flow::XhtmlFlow f;
+      std::string out;
+      size_t most = 0;
+      for (size_t at = 0; at < c.x.size(); at += piece) {
+        f.feed(std::string_view(c.x).substr(at, piece));
+        f.take(out);
+        most = std::max(most, f.held());
+      }
+      out += f.finish();
+      TEST_ASSERT_EQUAL_STRING_MESSAGE(whole.c_str(), out.c_str(), std::to_string(piece).c_str());
+      TEST_ASSERT_TRUE_MESSAGE(most <= flow::XhtmlFlow::kMaxTag + piece, std::to_string(most).c_str());
+    }
+  }
+  // A tag of 16 KB is still read, one byte more is not: the counter-check of the bound's size.
+  const std::string open = "<h1 title=\"";   // a heading: a tag that changes the flow
+  const std::string fits = open + std::string(flow::XhtmlFlow::kMaxTag - open.size() - 2, 'x') + "\">";
+  TEST_ASSERT_EQUAL_size_t(flow::XhtmlFlow::kMaxTag, fits.size());
+  TEST_ASSERT_TRUE(flow::fromXhtml("<body>" + fits + "Da</h1></body>")[0] == '\x01');
+  const std::string over = open + std::string(flow::XhtmlFlow::kMaxTag - open.size() - 1, 'x') + "\">";
+  TEST_ASSERT_TRUE(flow::fromXhtml("<body>" + over + "Da</h1></body>")[0] != '\x01');
+}
+
 // A chapter that is one paragraph (a converter that wrote no <p>) comes in paragraphs of at most 64 KB, ended at
 // a space; one without any space at twice that. Nothing is lost on the way.
 void test_xhtml_a_huge_paragraph_is_parted() {
@@ -325,6 +385,7 @@ int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_xhtml_in_pieces_is_the_same_as_the_whole);
   RUN_TEST(test_xhtml_a_huge_paragraph_is_parted);
+  RUN_TEST(test_xhtml_a_huge_tag_is_passed_over_without_keeping_it);
   RUN_TEST(test_xhtml_paragraphs_headings_and_breaks);
   RUN_TEST(test_xhtml_white_space_joins_across_tags);
   RUN_TEST(test_xhtml_leaves_out_what_is_not_text);

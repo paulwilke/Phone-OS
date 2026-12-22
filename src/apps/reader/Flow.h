@@ -32,6 +32,11 @@ class Writer;
 // The same, a piece of the document at a time: feed() the bytes in any pieces, take() the paragraphs that are
 // complete, finish() at the end. The flow is the same as fromXhtml() of the whole document, however it is cut.
 // A copy goes on from the same point (Epub.h keeps a few, to go back to a part of a long chapter).
+//
+// A tag, comment or section of more than kMaxTag bytes is left out whole, in fromXhtml() too: a picture whose
+// bytes are in its src attribute (a data: URI of megabytes), a comment that is never closed, a '<' without a '>'.
+// Its bytes are passed over as they come, never kept, so what waits for the next piece stays below kMaxTag and
+// the text of one piece of the document.
 class XhtmlFlow {
 public:
   XhtmlFlow();
@@ -47,15 +52,31 @@ public:
   std::string finish();
   // Bytes of whole paragraphs written so far, taken out or not.
   uint64_t written() const;
+  // Bytes fed and waiting for the next piece (an unfinished tag, or the end of the text).
+  size_t held() const { return pending_.size(); }
+
+  static constexpr size_t kMaxTag = 16 * 1024;
 
 private:
   // Text that may end in the middle of a character or an entity waits for the next piece.
   static constexpr size_t kHold = 16;
+  // Where a tag, comment or section ends, read a byte at a time, so that it can go on in the next piece.
+  struct TagEnd {
+    enum class Kind : uint8_t { Tag, Comment, Section, Other };
+    Kind kind = Kind::Tag;
+    char quote = 0;
+    uint8_t run = 0;   // '-' or ']' just before
+    // The bytes of the opening ("<", "<!--", ...) at the start of `rest`, which has at least 9 bytes.
+    size_t begin(std::string_view rest);
+    // True at the last byte.
+    bool step(char c);
+  };
   void process(bool final);
-  static bool complete(std::string_view x, size_t pos);
 
   std::unique_ptr<Writer> w_;
   std::string pending_;   // bytes fed and not taken yet: an unfinished tag, or the held text
+  bool dropping_ = false; // inside a tag of more than kMaxTag bytes: passed over up to its end
+  TagEnd drop_;
   int skip_ = 0;          // inside <head>, <script>, <style>, <svg>: nothing of it is text of the book
   int pre_ = 0;
   uint64_t taken_ = 0;

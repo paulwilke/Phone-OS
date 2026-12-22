@@ -40,6 +40,7 @@ bool encryptsText(const std::string& x) {
 
 Epub::Error Epub::open(ByteSource& source) {
   live_ = SIZE_MAX;
+  failed_ = Failed();
   marks_.clear();
   cursor_ = Cursor();
   title_.clear();
@@ -202,6 +203,7 @@ void Epub::contents(const std::string& path, bool nav) {
 
 size_t Epub::parts(size_t chapter) const {
   if (chapter >= chapters_.size()) return 0;
+  if (chapters_[chapter].size > kMaxChapter) return 1;   // refused whole: no parts to keep for it
   const size_t n = (size_t)(chapters_[chapter].size / kPart);
   return n ? n : 1;
 }
@@ -292,19 +294,19 @@ Epub::Error Epub::step(std::string* sink) {
 
 bool Epub::prepare(size_t chapter, size_t part, uint64_t budget) {
   if (chapter >= chapters_.size() || part >= parts(chapter)) return true;
-  if (seek(chapter, part) != Error::None) {
-    live_ = SIZE_MAX;
-    return true;   // part() reads it again and says why
-  }
+  failed_ = Failed();
+  Error e = seek(chapter, part);
   uint64_t spent = 0;
-  while (cursor_.part < part) {
+  while (e == Error::None && cursor_.part < part) {
     if (spent >= budget) return false;
     const uint64_t from = cursor_.at;
-    if (step(nullptr) != Error::None) {
-      live_ = SIZE_MAX;
-      return true;
-    }
+    e = step(nullptr);
     spent += cursor_.at - from;
+  }
+  if (e != Error::None) {
+    live_ = SIZE_MAX;
+    marks_.clear();
+    failed_ = Failed{chapter, part, e};   // part() says so, without the whole way again
   }
   return true;
 }
@@ -313,6 +315,11 @@ Epub::Error Epub::part(size_t chapter, size_t part, std::string& out) {
   out.clear();
   if (chapter >= chapters_.size()) return Error::NoChapters;
   if (part >= parts(chapter)) return Error::NoChapters;
+  if (failed_.chapter == chapter && failed_.part == part) {
+    const Error known = failed_.error;
+    failed_ = Failed();   // the next try reads again (a card that failed once may answer)
+    return known;
+  }
   Error e = seek(chapter, part);
   while (e == Error::None && cursor_.part < part) e = step(nullptr);
   if (e == Error::None) e = step(&out);

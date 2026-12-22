@@ -120,6 +120,7 @@ private:
   int waitDirection_ = 0;
   bool waitFailed_ = false;     // a chapter was skipped on the way
   bool waitFallback_ = false;   // opening a book: when nothing from its place on can be read, from its start
+  bool waitOpening_ = false;    // opening a book, nothing shown yet: when the wait ends without a page, it closes
   uint32_t waitStartMs_ = 0;
   int waitPasses_ = 0;
   // How long the chapter shown last took to read, for the log line of its layout.

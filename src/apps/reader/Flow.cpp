@@ -153,6 +153,8 @@ XhtmlFlow& XhtmlFlow::operator=(const XhtmlFlow& other) {
   if (this == &other) return *this;
   *w_ = *other.w_;
   pending_ = other.pending_;
+  dropping_ = other.dropping_;
+  drop_ = other.drop_;
   skip_ = other.skip_;
   pre_ = other.pre_;
   taken_ = other.taken_;
@@ -189,6 +191,15 @@ void XhtmlFlow::process(bool final) {
   Writer& w = *w_;
   const std::string_view x = pending_;
   size_t pos = 0;
+  if (dropping_) {
+    while (pos < x.size() && !drop_.step(x[pos])) ++pos;
+    if (pos == x.size()) {
+      pending_.clear();
+      return;
+    }
+    ++pos;
+    dropping_ = false;
+  }
   while (pos < x.size()) {
     if (x[pos] != '<') {
       size_t stop = x.find('<', pos);
@@ -224,8 +235,28 @@ void XhtmlFlow::process(bool final) {
       pos = i;
       continue;
     }
-    // A tag, a comment or a section: only when it is whole.
-    if (!final && !complete(x, pos)) break;
+    // A tag, a comment or a section: only when it is whole, and left out when it is longer than kMaxTag.
+    if (x.size() - pos >= 9) {
+      TagEnd e;
+      size_t q = pos + e.begin(x.substr(pos));
+      while (q < x.size() && !e.step(x[q])) ++q;
+      const size_t limit = pos + kMaxTag;
+      if (q < x.size()) {
+        if (q + 1 > limit) {
+          pos = q + 1;
+          continue;
+        }
+      } else if (x.size() > limit) {
+        dropping_ = true;
+        drop_ = e;
+        pos = x.size();
+        break;
+      } else if (!final) {
+        break;
+      }
+    } else if (!final) {
+      break;   // too short to tell a comment or a section from a tag
+    }
     xml::Tag t;
     std::string_view cdata;
     if (!xml::scan(x, pos, t, &cdata)) {
@@ -269,22 +300,42 @@ void XhtmlFlow::process(bool final) {
   pending_.erase(0, pos);
 }
 
-// True when the tag, comment or section at `pos` ends within `x`.
-bool XhtmlFlow::complete(std::string_view x, size_t pos) {
-  const std::string_view rest = x.substr(pos);
-  if (rest.size() < 9) return false;   // too short to tell a comment or a section from a tag
-  if (rest.substr(0, 4) == "<!--") return x.find("-->", pos + 4) != std::string_view::npos;
-  if (rest.substr(0, 9) == "<![CDATA[") return x.find("]]>", pos + 9) != std::string_view::npos;
-  if (rest[1] == '?' || rest[1] == '!') return x.find('>', pos) != std::string_view::npos;
-  char quote = 0;
-  for (size_t q = pos + 1; q < x.size(); ++q) {
-    if (quote) {
-      if (x[q] == quote) quote = 0;
-    } else if (x[q] == '"' || x[q] == '\'') {
-      quote = x[q];
-    } else if (x[q] == '>') {
-      return true;
+// The ends xml::scan() finds: "-->" after "<!--", "]]>" after "<![CDATA[", the first '>' after "<?" and "<!", and
+// the first '>' outside quotes after any other '<'.
+size_t XhtmlFlow::TagEnd::begin(std::string_view rest) {
+  *this = TagEnd();
+  if (rest.substr(0, 4) == "<!--") {
+    kind = Kind::Comment;
+    return 4;
+  }
+  if (rest.substr(0, 9) == "<![CDATA[") {
+    kind = Kind::Section;
+    return 9;
+  }
+  if (rest[1] == '?' || rest[1] == '!') kind = Kind::Other;
+  return 1;
+}
+
+bool XhtmlFlow::TagEnd::step(char c) {
+  switch (kind) {
+    case Kind::Comment:
+    case Kind::Section: {
+      const char mark = kind == Kind::Comment ? '-' : ']';
+      if (c == '>' && run >= 2) return true;
+      run = c == mark ? (uint8_t)(run < 2 ? run + 1 : 2) : 0;
+      return false;
     }
+    case Kind::Other:
+      return c == '>';
+    case Kind::Tag:
+      if (quote) {
+        if (c == quote) quote = 0;
+      } else if (c == '"' || c == '\'') {
+        quote = c;
+      } else if (c == '>') {
+        return true;
+      }
+      return false;
   }
   return false;
 }
