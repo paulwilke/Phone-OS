@@ -26,16 +26,29 @@ namespace reader {
 // chapter), or from the chapter's start.
 class Epub {
 public:
+  Epub() = default;
+  // A chapter's path is a view of the archive's names: not copied.
+  Epub(const Epub&) = delete;
+  Epub& operator=(const Epub&) = delete;
+
   // One XHTML file, unpacked: the largest a chapter may be (a whole Bible is about 5 MB). What it costs is the time
   // to reach a part far into it the first time (prepare()), never more memory.
   static constexpr uint64_t kMaxChapter = 8u * 1024u * 1024u;
   static constexpr size_t kPart = 128u * 1024u;
   static constexpr size_t kMarks = 8;
+  // Packed bytes a part may take beyond its unpacked size and an eighth of it (deflate's most for data that does not
+  // compress, with block headers): more is damaged data, refused before it is all read.
+  static constexpr size_t kPackedSlack = 32u * 1024u;
   static constexpr size_t kMaxPackage = 1024u * 1024u;        // the container, the package, the contents
-  // The most parts a book may have, all its chapters together (a novel of 8 MB in one file has 64; a book of
-  // 1000 chapters about as many): a package that names one large file thousands of times would otherwise take
-  // the memory. A book over it is refused as damaged.
-  static constexpr size_t kMaxSections = 4096;
+  // The most parts a book may have, all its chapters together, and the most spine and manifest entries (a novel of
+  // 8 MB in one file has 64 parts; a compilation of a web novel 5000 chapters and more): a package that names one
+  // large file thousands of times, or holds a hundred thousand empty items, would otherwise take the memory. A
+  // book over it is refused as damaged.
+  static constexpr size_t kMaxSections = 16384;
+  // The longest path of a file in the book, and all the manifest's paths together: paths are made from the
+  // package's folder and each item's href, so a long folder would be copied into every item.
+  static constexpr size_t kMaxPath = 1024;
+  static constexpr size_t kMaxPaths = 2u * 1024u * 1024u;
 
   enum class Error : uint8_t {
     None,
@@ -48,7 +61,7 @@ public:
   };
 
   struct Chapter {
-    std::string path;    // inside the archive
+    std::string_view path;   // inside the archive: the name of its entry, kept once by the archive
     uint32_t size = 0;   // unpacked bytes: the share of the book this chapter is
     bool plausible = true;   // the data can unpack to that size (Zip::plausible); else one part, refused
     std::string title;   // from the table of contents; empty when it does not name the chapter

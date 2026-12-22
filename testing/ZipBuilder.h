@@ -177,10 +177,12 @@ public:
     if (unreadable_ || offset > data_.size() || n > data_.size() - offset) return false;
     out.assign(data_, (size_t)offset, n);
     ++reads;
+    bytes += n;
     if (n > largestRead) largestRead = n;
     return true;
   }
   int reads = 0;
+  uint64_t bytes = 0;   // all bytes given
   size_t largestRead = 0;
 
 private:

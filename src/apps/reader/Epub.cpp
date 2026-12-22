@@ -79,8 +79,11 @@ Epub::Error Epub::package() {
   if (e != Error::None) return e == Error::Broken ? Error::NotEpub : e;
 
   struct Item {
-    std::string id, href, type, properties;
+    std::string id, href;
+    bool nav = false;   // the navigation document (EPUB 3)
+    bool ncx = false;   // an NCX (EPUB 2)
   };
+  size_t paths = 0;   // the bytes of the manifest's paths
   std::vector<Item> manifest;
   std::vector<std::string> spine;
   std::string ncxId;
@@ -112,8 +115,13 @@ Epub::Error Epub::package() {
     } else if (t.closing) {
       continue;
     } else if (xml::is(t, "item")) {
-      manifest.push_back({xml::attr(t, "id"), xml::resolve(opf, xml::attr(t, "href")), xml::attr(t, "media-type"),
-                          xml::attr(t, "properties")});
+      if (manifest.size() >= kMaxSections) return Error::NotEpub;
+      Item item{xml::attr(t, "id"), xml::resolve(opf, xml::attr(t, "href"))};
+      paths += item.href.size();
+      if (item.href.size() > kMaxPath || paths > kMaxPaths) return Error::NotEpub;
+      item.nav = xml::attr(t, "properties").find("nav") != std::string::npos;
+      item.ncx = xml::attr(t, "media-type") == "application/x-dtbncx+xml";
+      manifest.push_back(std::move(item));
     } else if (xml::is(t, "spine")) {
       ncxId = xml::attr(t, "toc");
     } else if (xml::is(t, "itemref")) {
@@ -133,20 +141,20 @@ Epub::Error Epub::package() {
     const Item& item = manifest[*at];
     const Zip::Entry* file = zip_.find(item.href);
     if (!file) continue;
-    chapters_.push_back({item.href, file->size, Zip::plausible(*file), std::string()});
+    chapters_.push_back({file->name, file->size, Zip::plausible(*file), std::string()});
     sections += parts(chapters_.size() - 1);
     if (sections > kMaxSections) return Error::NotEpub;
   }
   if (chapters_.empty()) return Error::NoChapters;
   // The table of contents only gives the chapters their titles; a missing or broken one costs nothing else.
   for (const Item& item : manifest) {
-    if (item.properties.find("nav") != std::string::npos) {
+    if (item.nav) {
       contents(item.href, true);
       return Error::None;
     }
   }
   for (const Item& item : manifest) {
-    if (item.id == ncxId || item.type == "application/x-dtbncx+xml") {
+    if (item.id == ncxId || item.ncx) {
       contents(item.href, false);
       break;
     }
@@ -267,10 +275,13 @@ Epub::Error Epub::step(std::string* sink) {
   std::string away;
   std::string& out = sink ? *sink : away;
   Cursor& c = cursor_;
+  // The packed bytes the rest of this part may take: what is left of it, an eighth more and kPackedSlack.
+  const uint64_t left = end - c.at;
+  const uint64_t limit = c.inflate.consumed() + left + left / 8 + kPackedSlack;
   while (c.at < end) {
     if (c.raw.empty()) {
       const uint64_t want = end - c.at < InflateStream::kInputBlock ? end - c.at : InflateStream::kInputBlock;
-      const InflateResult r = c.inflate.more(c.raw, (size_t)want);
+      const InflateResult r = c.inflate.more(c.raw, (size_t)want, limit);
       if (r == InflateResult::TooLarge) return Error::Broken;
       if (r == InflateResult::Broken) return c.inflate.unreadable() ? Error::Unreadable : Error::Broken;
       if (c.raw.empty()) return Error::Broken;   // the data ends before the size the directory gives
@@ -285,7 +296,7 @@ Epub::Error Epub::step(std::string* sink) {
   if (c.part + 1 == n) {
     // The last part: the stream must end here, with nothing after the size the directory gives.
     std::string after;
-    if (c.inflate.more(after, 1) != InflateResult::Ok || !after.empty() || !c.raw.empty() || !c.inflate.finished())
+    if (c.inflate.more(after, 1, limit) != InflateResult::Ok || !after.empty() || !c.raw.empty() || !c.inflate.finished())
       return Error::Broken;
     out += c.flow.finish();
   }
@@ -318,9 +329,11 @@ bool Epub::prepare(size_t chapter, size_t part, uint64_t budget, uint64_t* spent
       if (spentOut) *spentOut = spent;
       return false;
     }
+    // The work of a step: the bytes unpacked or the packed bytes read, whichever is more.
     const uint64_t from = cursor_.at;
+    const uint64_t packedFrom = cursor_.inflate.consumed();
     e = step(nullptr);
-    spent += cursor_.at - from;
+    spent += std::max(cursor_.at - from, cursor_.inflate.consumed() - packedFrom);
   }
   if (spentOut) *spentOut = spent;
   if (e != Error::None) {

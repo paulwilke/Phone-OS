@@ -10,6 +10,18 @@ using namespace board;
 void setUp() {}
 void tearDown() {}
 
+// The loop's stack high-water mark, at the end of the line when the host measures it.
+void test_the_room_left_on_the_stack_is_said_when_known() {
+  LoopStats s;
+  s.pass(0, 5000, 0, false);
+  const std::string line = s.takeLine(kLoopStatsIntervalMs, 9312);
+  TEST_ASSERT_TRUE(line.find("; stack left 9312 bytes") == line.size() - std::string("; stack left 9312 bytes").size());
+  s.pass(kLoopStatsIntervalMs, 5000, 0, false);
+  TEST_ASSERT_TRUE(s.takeLine(2 * kLoopStatsIntervalMs).find("stack") == std::string::npos);
+  s.pass(2 * kLoopStatsIntervalMs, 5000, 0, false);
+  TEST_ASSERT_TRUE(s.takeLine(3 * kLoopStatsIntervalMs, 0).find("; stack left 0 bytes") != std::string::npos);
+}
+
 void test_nothing_is_due_before_the_interval_and_before_the_first_pass() {
   LoopStats s;
   TEST_ASSERT_FALSE(s.due(1000000));                      // no pass yet
@@ -100,5 +112,6 @@ int main() {
   RUN_TEST(test_a_new_window_starts_after_the_line);
   RUN_TEST(test_the_sleep_share_never_passes_100_and_an_empty_window_is_safe);
   RUN_TEST(test_the_millisecond_counter_wrapping_is_no_problem);
+  RUN_TEST(test_the_room_left_on_the_stack_is_said_when_known);
   return UNITY_END();
 }

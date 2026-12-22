@@ -161,7 +161,25 @@ bool Shelf::load(std::vector<ShelfBook>& saved) {
   return true;
 }
 
+// Whether `a` is further into the book than `b`.
+static bool further(const ShelfBook& a, const ShelfBook& b) {
+  return a.chapter != b.chapter ? a.chapter > b.chapter : a.offset > b.offset;
+}
+
 void Shelf::remember() {
+  for (ShelfBook& b : books_) {
+    for (size_t i = 0; i < deeper_.size(); ++i) {
+      if (deeper_[i].name != b.name) continue;
+      if (further(b, deeper_[i])) {
+        deeper_.erase(deeper_.begin() + (long)i);
+      } else {
+        b.chapter = deeper_[i].chapter;
+        b.offset = deeper_[i].offset;
+        b.perMille = deeper_[i].perMille;
+      }
+      break;
+    }
+  }
   for (const ShelfBook& b : books_) {
     bool found = false;
     for (ShelfBook& k : known_) {
@@ -177,9 +195,9 @@ void Shelf::remember() {
 void Shelf::scan() {
   std::vector<Folder::Entry> entries;
   if (!folder_.list(entries)) return;   // no answer (or no folder yet): the shelf stays as it is
-  if (loaded_) {
-    remember();
-  } else {
+  if (loaded_) remember();
+  deeper_.clear();   // a new visit: what the child reads now is the place
+  if (!loaded_) {
     bool listed = false;
     for (const Folder::Entry& e : entries) listed = listed || e.name == kStateFile;
     // A listing may be short: the card is asked for the file itself, its size and then its text, before it counts
@@ -248,13 +266,25 @@ void Shelf::scan() {
   sort();
 }
 
-// The state file turned up after the scan found none: its records become the shelf's, but for the books opened in
-// this visit, which keep their places and come first, as read last.
+// The state file turned up after the scan found none: its records become the shelf's. The books opened in this
+// visit come first, as read last, and keep this visit's place where it is further than the file's; where it is not
+// (the book was opened at its start, its place unknown), the file's place stays until this visit reads past it.
 void Shelf::adopt(std::vector<ShelfBook>& saved) {
   auto moved = [&](const std::string& name) { return std::find(moved_.begin(), moved_.end(), name) != moved_.end(); };
   std::vector<ShelfBook> merged;
-  for (ShelfBook& s : saved)
-    if (!moved(s.name)) merged.push_back(std::move(s));
+  for (ShelfBook& s : saved) {
+    if (!moved(s.name)) {
+      merged.push_back(std::move(s));
+      continue;
+    }
+    for (ShelfBook& k : known_) {
+      if (k.name != s.name || k.bytes != s.bytes || !further(s, k)) continue;
+      k.chapter = s.chapter;
+      k.offset = s.offset;
+      k.perMille = s.perMille;
+      deeper_.push_back(s);
+    }
+  }
   std::vector<ShelfBook*> own;
   for (ShelfBook& k : known_) {
     bool inFile = false;
@@ -305,6 +335,7 @@ bool Shelf::save() {
     if (load(saved)) {
       if (sizeChosen_) size_ = chosen;
       adopt(saved);
+      absentSeen_ = false;   // taken: a write refused now is tried again with these records, not asked for anew
     } else if (there) {
       loaded_ = false;   // there, and not readable: the next scan reads it, or heals it (scan())
       absentSeen_ = false;

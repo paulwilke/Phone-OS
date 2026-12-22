@@ -12,6 +12,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
 
@@ -35,8 +36,12 @@ public:
   // the bytes themselves. The source must outlive the stream and its copies.
   void begin(ByteSource& source, uint64_t offset, uint64_t packed, uint64_t size, bool stored);
   // Unpacks at least `want` more bytes, fewer only at the end, and appends them to `out`. A piece may come out a
-  // few hundred bytes longer than asked (a copy is not split).
-  InflateResult more(std::string& out, size_t want);
+  // few hundred bytes longer than asked (a copy is not split). Broken once more than `inputLimit` packed bytes
+  // (counted from the stream's start, as consumed()) would be taken: data that unpacks to far less than it takes
+  // (a run of empty blocks) is damaged, and is not read to its end.
+  InflateResult more(std::string& out, size_t want, uint64_t inputLimit = UINT64_MAX);
+  // The packed bytes taken so far (the source is read ahead by at most kInputBlock more).
+  uint64_t consumed() const { return inputStart_ + inputPos_; }
   // The last block has ended.
   bool finished() const { return mode_ == Mode::Done; }
   uint64_t produced() const { return produced_; }
@@ -54,6 +59,25 @@ private:
   struct Huffman {
     uint16_t count[16];
     uint16_t symbol[288];   // the fixed code has 288 literal/length symbols, two of them unused
+  };
+  // The two codes of a block, 1.2 KB: on the heap, not in the stream, so that a stream (and the book, the archive
+  // and the cursor that hold one) is small on the loop task's stack. Copied with the stream.
+  struct Codes {
+    Huffman lit{};
+    Huffman dist{};
+  };
+  class HeapCodes {
+  public:
+    HeapCodes() : p_(new Codes()) {}
+    HeapCodes(const HeapCodes& other) : p_(new Codes(*other.p_)) {}
+    HeapCodes& operator=(const HeapCodes& other) {
+      *p_ = *other.p_;
+      return *this;
+    }
+    Codes* operator->() const { return p_.get(); }
+
+  private:
+    std::unique_ptr<Codes> p_;
   };
 
   bool take(int n, uint32_t& value);
@@ -80,8 +104,7 @@ private:
   uint64_t produced_ = 0;
   std::string window_;       // the last bytes unpacked: at least kWindow of them, at most twice that
   std::string* out_ = nullptr;
-  Huffman lit_{};
-  Huffman dist_{};
+  HeapCodes codes_;
 };
 
 // Unpacks `in` into `out` (replaced). At most `limit` bytes are written.

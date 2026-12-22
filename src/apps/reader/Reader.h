@@ -86,6 +86,8 @@ private:
   // Shows `chapter` at wantOffset_ (or its last page after a step back), or the first one after it (`direction`
   // 1) or before it (-1) that can be read; 0: only that one. True when one is shown or is being reached.
   bool show(size_t chapter, int direction);
+  void notOpened();
+  std::string stackNote();
   bool load(size_t chapter);
   void ensureLayout();
   void remember();
@@ -107,6 +109,7 @@ private:
   std::string title_;
   std::string language_;
   BookError error_ = BookError::None;
+  BookError openError_ = BookError::None;   // the strongest error met since open(): what a book that does not open says
   size_t chapter_ = 0;
   std::string flow_;
   Layout layout_;

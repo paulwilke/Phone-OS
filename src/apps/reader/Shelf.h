@@ -106,6 +106,10 @@ private:
   // values when the file turns up after all; everything else comes from the file.
   std::vector<std::string> moved_;
   bool sizeChosen_ = false;
+  // The places the file had, when it turned up, for books opened in this visit that this visit had not read as
+  // far: they stay the books' places until this visit reads past them (a book opened at its start because its
+  // place was not known yet).
+  std::vector<ShelfBook> deeper_;
 };
 
 }  // namespace reader

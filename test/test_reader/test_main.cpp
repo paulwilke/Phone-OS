@@ -31,6 +31,10 @@ struct FakeServices : Services {
   uint32_t ms = 0;
   uint32_t uptimeMs() override { return ms += 3; }
   void log(const std::string& line) override { lines.push_back(line); }
+  std::vector<std::string> runs;   // "reader on", "reader off"
+  void running(const char* app, bool on) override { runs.push_back(std::string(app) + (on ? " on" : " off")); }
+  int32_t left = -1;
+  int32_t stackLeft() override { return left; }
   bool logged(const std::string& part) const { return count(part) > 0; }
   int count(const std::string& part) const {
     int n = 0;
@@ -743,6 +747,167 @@ void test_a_place_far_into_a_long_chapter_is_reached_over_several_passes() {
   r.store.failNextReads(0);
 }
 
+// The crash lock covers the reader from the start of its page, before the shelf's scan, to its end, after the last
+// save; the chapter line says the room left on the loop's stack where the host measures it.
+void test_the_reader_says_when_it_runs_and_the_room_on_the_stack() {
+  Rig r;
+  r.reader.enter();
+  TEST_ASSERT_EQUAL_size_t(1, r.services.runs.size());
+  TEST_ASSERT_EQUAL_STRING("reader on", r.services.runs[0].c_str());
+  TEST_ASSERT_TRUE(r.reader.open("kurz.txt"));
+  TEST_ASSERT_FALSE(r.services.logged("stack left"));
+  r.reader.close();
+  r.services.left = 9312;
+  TEST_ASSERT_TRUE(r.reader.open("lang.txt"));
+  TEST_ASSERT_TRUE(r.services.logged(", stack left 9312 bytes"));
+  r.reader.leave();
+  TEST_ASSERT_EQUAL_size_t(2, r.services.runs.size());
+  TEST_ASSERT_EQUAL_STRING("reader off", r.services.runs[1].c_str());
+  // The mark is set before the scan reads the card: a scan that fails is inside it.
+  r.store.failLists(true);
+  r.reader.enter();
+  TEST_ASSERT_EQUAL_STRING("reader on", r.services.runs.back().c_str());
+  r.reader.leave();
+  TEST_ASSERT_EQUAL_STRING("reader off", r.services.runs.back().c_str());
+}
+
+// A visit that found no state file at first (the card hid it) opens a book the file has far into it: the book opens
+// at its start, and the file's place stays the book's until this visit reads past it. A write refused after the
+// file is taken keeps this visit's reading for the next try.
+void test_a_place_the_late_state_file_has_further_on_is_kept() {
+  Rig r;
+  r.reader.enter();
+  TEST_ASSERT_TRUE(r.reader.open("lang.txt"));
+  for (int i = 0; i < 6; ++i) r.reader.next();
+  r.reader.leave();
+  // A book's place in the file: its size, chapter, offset and share read (not when it was read).
+  auto place = [&](const std::string& name) {
+    const std::string l = r.line(name);
+    size_t at = 0;
+    for (int f = 0; f < 6 && at != std::string::npos; ++f) at = l.find('\t', at + 1);
+    return l.substr(0, at);
+  };
+  const std::string before = place("lang.txt");
+  const uint32_t deep = r.reader.shelf().find("lang.txt")->offset;
+  TEST_ASSERT_TRUE(deep > 0);
+  auto glitch = [&](Reader& visit) {
+    visit.setArea(228, 200);
+    r.store.hideFromNextList("reader.pos");
+    r.store.refuseNextSizes(1);
+    r.store.refuseReads("/books/reader.pos");
+    visit.enter();
+    r.store.refuseReads("");
+  };
+  {
+    Reader visit(r.folder, r.services);
+    glitch(visit);
+    TEST_ASSERT_TRUE(visit.open("lang.txt"));   // its place not known: at the start
+    visit.next();
+    visit.close();   // the first save takes the file
+    TEST_ASSERT_EQUAL_STRING(before.c_str(), place("lang.txt").c_str());
+    TEST_ASSERT_EQUAL_UINT32(deep, visit.shelf().find("lang.txt")->offset);
+    TEST_ASSERT_TRUE(visit.open("lang.txt"));   // opened again: at the file's place
+    visit.next();
+    visit.previous();
+    visit.leave();
+    TEST_ASSERT_EQUAL_STRING(before.c_str(), place("lang.txt").c_str());
+  }
+  {
+    // At the start again, and read past the file's place in this visit: this visit's place is the book's.
+    Reader visit(r.folder, r.services);
+    glitch(visit);
+    TEST_ASSERT_TRUE(visit.open("lang.txt"));
+    visit.next();
+    visit.close();
+    TEST_ASSERT_TRUE(visit.open("lang.txt"));
+    for (int i = 0; i < 4; ++i) visit.next();
+    visit.leave();
+    TEST_ASSERT_TRUE(visit.shelf().find("lang.txt")->offset > deep);
+    TEST_ASSERT_TRUE(place("lang.txt") != before);
+  }
+  {
+    // Saved while the book stays open at its start: the file's place is written, at that save and the later ones,
+    // until this visit reads past it; at the next visit the child's place is the place again.
+    const std::string now = place("lang.txt");
+    Reader visit(r.folder, r.services);
+    glitch(visit);
+    TEST_ASSERT_TRUE(visit.open("lang.txt"));
+    visit.next();
+    visit.poll(Reader::kSaveEveryMs * 2);   // the minute's save takes the file
+    visit.next();
+    visit.leave();
+    TEST_ASSERT_EQUAL_STRING(now.c_str(), place("lang.txt").c_str());
+    visit.enter();
+    TEST_ASSERT_TRUE(visit.open("lang.txt"));
+    for (int i = 0; i < 3; ++i) visit.previous();
+    visit.leave();
+    TEST_ASSERT_TRUE(place("lang.txt") != now);
+    // Back where it was, for the rest.
+    TEST_ASSERT_TRUE(visit.open("lang.txt"));
+    for (int i = 0; i < 3; ++i) visit.next();
+    visit.leave();
+    TEST_ASSERT_EQUAL_STRING(now.c_str(), place("lang.txt").c_str());
+  }
+  {
+    // Further is by chapter first: a place in a later part of a long text file, at a smaller offset in it.
+    r.store.put("/books/dick.txt", prose(600));
+    r.reader.enter();
+    TEST_ASSERT_TRUE(r.reader.open("dick.txt"));
+    TEST_ASSERT_TRUE(r.reader.chapterCount() > 2);
+    TEST_ASSERT_TRUE(r.reader.goToChapter(2));
+    r.reader.leave();
+    const std::string later = place("dick.txt");
+    Reader visit(r.folder, r.services);
+    glitch(visit);
+    TEST_ASSERT_TRUE(visit.open("dick.txt"));
+    for (int i = 0; i < 3; ++i) visit.next();
+    TEST_ASSERT_TRUE(visit.shelf().find("dick.txt")->offset > 0);
+    visit.leave();
+    TEST_ASSERT_EQUAL_STRING(later.c_str(), place("dick.txt").c_str());
+  }
+  const std::string further = place("lang.txt");
+  {
+    // The first save takes the file and its write is refused: the next save writes this visit's reading, further
+    // than the file's, and does not take the file again.
+    Reader visit(r.folder, r.services);
+    glitch(visit);
+    TEST_ASSERT_TRUE(visit.open("lang.txt"));
+    for (int i = 0; i < 14; ++i) visit.next();
+    r.store.failNextWrite();
+    visit.close();
+    TEST_ASSERT_EQUAL_STRING(further.c_str(), place("lang.txt").c_str());   // not written yet
+    const uint32_t mine = visit.shelf().find("lang.txt")->offset;
+    visit.leave();
+    TEST_ASSERT_TRUE(r.line("lang.txt").find("\t" + std::to_string(mine) + "\t") != std::string::npos);
+    TEST_ASSERT_TRUE(place("lang.txt") != further);
+  }
+}
+
+// The title of a new EPUB is looked for while the shelf takes a state file found late: the save that marks the
+// book sorts the shelf, and the title still goes to that book.
+void test_a_title_looked_for_while_the_late_state_file_is_taken_goes_to_its_book() {
+  Rig r;
+  r.reader.enter();
+  TEST_ASSERT_TRUE(r.reader.open("lang.txt"));
+  r.reader.next();
+  r.reader.leave();
+  r.store.put("/books/anfang.epub", ziptest::smallEpub(2));   // new, and first on a shelf of books never read
+  Reader visit(r.folder, r.services);
+  visit.setArea(228, 200);
+  r.store.hideFromNextList("reader.pos");
+  r.store.refuseNextSizes(1);
+  r.store.refuseReads("/books/reader.pos");
+  visit.enter();
+  r.store.refuseReads("");
+  TEST_ASSERT_EQUAL_STRING("anfang.epub", visit.shelf().books()[0].name.c_str());
+  visit.poll(1);
+  const ShelfBook* book = visit.shelf().find("anfang.epub");
+  TEST_ASSERT_TRUE(book->titleKnown);
+  TEST_ASSERT_EQUAL_STRING("Ein kleines Buch", book->title.c_str());
+  TEST_ASSERT_EQUAL_STRING("lang.txt", visit.shelf().books()[0].name.c_str());   // the file's: read last
+  TEST_ASSERT_FALSE(visit.shelf().find("lang.txt")->title.empty());
+}
+
 // A chapter whose data stops early but whose directory claims 8 MB (64 parts), then a short one: opening it reads
 // the damaged part once and passes over the rest of that chapter without reading, to the next. Many damaged
 // chapters in a row are passed a step a pass of the loop, never all in one call.
@@ -852,6 +1017,27 @@ void test_a_book_that_cannot_be_read_from_its_place_or_its_start_is_closed() {
   TEST_ASSERT_TRUE_MESSAGE(passes < 60, std::to_string(passes).c_str());
   TEST_ASSERT_EQUAL(BookError::NotEpub, r.reader.lastError());
   TEST_ASSERT_TRUE(r.services.logged("Reader: a book could not be opened: "));
+  // Damaged chapters that fill a pass, then chapters without text in the next: the book says it cannot be read
+  // (the strongest error of the opening), not that it has no text.
+  std::vector<std::string> bodies(32, "<p>kaputt</p>");
+  ziptest::ZipEntryOptions unknown;
+  unknown.method = 12;
+  std::vector<ziptest::ZipEntryOptions> options(32, unknown);
+  for (int i = 0; i < 4; ++i) bodies.push_back("<p> </p>");
+  r.store.put("/books/leer.epub", ziptest::epubWithChapters(bodies, options));
+  r.reader.leave();
+  r.reader.enter();
+  TEST_ASSERT_TRUE(r.reader.open("leer.epub"));
+  TEST_ASSERT_TRUE(r.reader.waiting());
+  for (int i = 0; i < 10 && r.reader.isOpen(); ++i) r.poll();
+  TEST_ASSERT_FALSE(r.reader.isOpen());
+  TEST_ASSERT_EQUAL(BookError::NotEpub, r.reader.lastError());
+  // A book with no text at all still says so.
+  r.store.put("/books/nichts.epub", ziptest::epubWithChapters({"<p> </p>", "<p></p>"}));
+  r.reader.leave();
+  r.reader.enter();
+  TEST_ASSERT_FALSE(r.reader.open("nichts.epub"));
+  TEST_ASSERT_EQUAL(BookError::Empty, r.reader.lastError());
 }
 
 void test_the_place_is_kept_when_the_page_is_left_and_on_another_reader() {
@@ -986,6 +1172,9 @@ int main(int, char**) {
   RUN_TEST(test_a_place_far_into_a_long_chapter_is_reached_over_several_passes);
   RUN_TEST(test_a_book_that_cannot_be_read_from_its_place_or_its_start_is_closed);
   RUN_TEST(test_damaged_chapters_are_passed_over_with_bounded_work_a_call);
+  RUN_TEST(test_the_reader_says_when_it_runs_and_the_room_on_the_stack);
+  RUN_TEST(test_a_place_the_late_state_file_has_further_on_is_kept);
+  RUN_TEST(test_a_title_looked_for_while_the_late_state_file_is_taken_goes_to_its_book);
   RUN_TEST(test_the_place_is_kept_when_the_page_is_left_and_on_another_reader);
   RUN_TEST(test_the_place_is_saved_every_minute_while_reading);
   RUN_TEST(test_a_larger_text_keeps_the_place);

@@ -23,16 +23,19 @@ bool SdConfigStore::readRange(const std::string& path, From from, uint64_t start
   const uint64_t begin = from == From::Offset ? std::min(start, total) : 0;
   const uint64_t want = std::min<uint64_t>(total - begin, maxBytes);
   uint64_t offset = from == From::End ? total - want : begin;
-  uint8_t block[kSdReadBlock];
+  // Read straight into `out`, a block at a time: no buffer on the stack (the loop task's stack is 16 KB in all).
+  out.reserve((size_t)want);
   while (out.size() < want) {
-    const size_t chunk = (size_t)std::min<uint64_t>(kSdReadBlock, want - out.size());
-    const int n = v.readAt(path, offset, block, chunk);
+    const size_t have = out.size();
+    const size_t chunk = (size_t)std::min<uint64_t>(kSdReadBlock, want - have);
+    out.resize(have + chunk);
+    const int n = v.readAt(path, offset, reinterpret_cast<uint8_t*>(&out[have]), chunk);
     if (n <= 0) {  // a card that fails in the middle: no half file
       out.clear();
       card_.operationFailed();
       return false;
     }
-    out.append(reinterpret_cast<const char*>(block), (size_t)n);
+    out.resize(have + (size_t)n);
     offset += (uint64_t)n;
   }
   card_.operationSucceeded();
