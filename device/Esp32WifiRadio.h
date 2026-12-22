@@ -41,6 +41,13 @@ public:
     // runs already, so the order of that event and this call does not matter (WiFiGeneric.cpp, 2.0.17).
     WiFi.setSleep(WIFI_PS_NONE);
     WiFi.setHostname("phone-os");
+    // Arduino's default is a fast scan, which joins the first access point with the name that it finds, from
+    // channel 1 upwards, and never compares signals: with several access points of one name the phone joined one
+    // behind two walls on channel 1 at -79 to -91 dBm while another stood in the same room (seen 2026-12-22,
+    // D-87). The scan of all channels takes a second or two more and lets the sort pick the strongest. That is
+    // chosen once, at sign-in: the ESP32 does not roam, it keeps that access point until the link is lost.
+    WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
+    WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
     WiFi.begin(ssid.c_str(), password.empty() ? nullptr : password.c_str());
   }
   bool beginAccessPoint(const std::string& ssid, const std::string& password) override {
@@ -64,8 +71,10 @@ public:
     return board::StationLink::Connecting;
   }
   // The raw wl_status_t (stationLink() folds all but three values into "connecting"), what the link is like
-  // (signal, channel, the power-save mode the chip really has) and the memory: a link that reads "not connected",
-  // or an answer that stalls, has to be explained afterwards from this line alone.
+  // (signal, channel, which access point by the last three bytes of its BSSID, the power-save mode the chip
+  // really has) and the memory: a link that reads "not connected", or an answer that stalls, has to be explained
+  // afterwards from this line alone. Three bytes tell the access points of one network apart and are all that
+  // is needed; the whole address would identify the owner's equipment for no gain.
   std::string linkDetail() override {
     // The power save belongs to the station: with the access point alone the chip still reports the SDK's
     // default (min), which setSleep never touched and which does not apply.
@@ -76,9 +85,13 @@ public:
                          : ps == WIFI_PS_NONE             ? "none"
                          : ps == WIFI_PS_MIN_MODEM        ? "min"
                                                           : "max";
-    char text[96];
-    std::snprintf(text, sizeof(text), "status %d, rssi %d dBm, channel %u, ps %s, ", (int)WiFi.status(), (int)WiFi.RSSI(),
-                  (unsigned)WiFi.channel(), psName);
+    wifi_ap_record_t ap = {};
+    const bool joined = (mode & WIFI_MODE_STA) && esp_wifi_sta_get_ap_info(&ap) == ESP_OK;
+    char bssid[16] = "-";
+    if (joined) std::snprintf(bssid, sizeof(bssid), "..:%02x:%02x:%02x", ap.bssid[3], ap.bssid[4], ap.bssid[5]);
+    char text[128];
+    std::snprintf(text, sizeof(text), "status %d, rssi %d dBm, channel %u, bssid %s, ps %s, ", (int)WiFi.status(),
+                  joined ? (int)ap.rssi : 0, joined ? (unsigned)ap.primary : (unsigned)WiFi.channel(), bssid, psName);
     return text + heapSummary();
   }
   std::vector<std::string> takeEvents() override {

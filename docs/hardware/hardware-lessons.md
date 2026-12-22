@@ -160,7 +160,9 @@ The PSRAM memory test of 8 MB costs about 1.9 s; initialising the PSRAM without 
 
 **Driver rule.** (D-86) Power save is off while Wi-Fi runs (`WIFI_PS_NONE`). The log records the connection with the signal, the channel, the power-save mode and the internal RAM, the radio's own reports with the reason of a sign-out, the switch-off after the idle time, and the link at the moment an answer stalls; the `WEB:` lines say "queued". A report of the radio arrives on the stack's own task and goes to the log through a ring, never directly. The page asks again for a request that is lost. The cause is not established: power save, the signal, the coexistence with the LTE modem next to the antenna, or the memory.
 
-**Owner's check.** Open point 54: with this build, `Wi-Fi: connected (... ps none ...)` at the start of a session, the page used for a few minutes with a ping running on the Mac, and the log read for stalls and sign-outs.
+**Also seen that day: the far access point.** The home network has several access points of one name, one in the same room as the phone. The phone joined one on channel 1 at -79 to -91 dBm. Arduino signs in with a fast scan, which takes the first access point of the name from channel 1 upwards and never compares signals. Rule (D-87): scan all channels and join the strongest; the BSSID's last three bytes are in the link detail. The ESP32 does not roam: the access point chosen at sign-in is kept until the link is lost.
+
+**Owner's check.** Open point 54: with this build, `Wi-Fi: connected (... ps none ...)` at the start of a session with an `rssi` near that of the access point in the room, the page used for a few minutes with a ping running on the Mac, and the log read for stalls and sign-outs.
 
 ## Smaller facts that cost time
 
