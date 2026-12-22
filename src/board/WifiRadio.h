@@ -6,6 +6,7 @@
 // what stops what, what state it reports — is BoardWifi's and is tested on the host.
 
 #include <string>
+#include <vector>
 
 namespace board {
 
@@ -29,6 +30,9 @@ public:
   // The raw reason behind stationLink(), for the log: the chip's own status number and, on the device, the
   // memory it has to work with. Empty when there is nothing to add.
   virtual std::string linkDetail() { return std::string(); }
+  // The radio's own reports since the last call, oldest first (Wifi::takeEvents). The stack reports them on a
+  // task of its own; the device hands them over through a ring (EventRing.h), so this is called from the loop.
+  virtual std::vector<std::string> takeEvents() { return {}; }
 };
 
 }  // namespace board

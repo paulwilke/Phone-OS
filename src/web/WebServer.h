@@ -51,6 +51,10 @@ public:
 
   // Where the lines about requests that ended badly go (the application log). Without one nothing is logged.
   void setLog(std::function<void(const std::string&)> log) { log_ = std::move(log); }
+  // What the link is like (Wifi::linkDetail: signal, power save, memory), added to the line of an answer that
+  // stalled. A stall is the browser not taking what was sent; whether the radio or the memory was behind it can
+  // only be told at that moment (seen 2026-12-22, D-86).
+  void setLinkDetail(std::function<std::string()> detail) { linkDetail_ = std::move(detail); }
 
   // How many requests have been answered (for status display and tests).
   uint32_t served() const { return served_; }
@@ -77,6 +81,7 @@ private:
   char path_[121] = {};
   std::string queryKeys_;      // the names of the query parameters, never their values
   std::function<void(const std::string&)> log_;
+  std::function<std::string()> linkDetail_;
   uint32_t logWindow_ = 0;
   uint32_t logged_ = 0;
   uint32_t suppressed_ = 0;

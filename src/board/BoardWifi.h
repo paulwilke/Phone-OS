@@ -25,6 +25,7 @@ public:
   WifiState state() override;
   std::string address() override;
   std::string linkDetail() override { return radio_.linkDetail(); }
+  std::vector<std::string> takeEvents() override { return radio_.takeEvents(); }
 
 private:
   enum class Mode : unsigned char { Off, Station, AccessPoint };

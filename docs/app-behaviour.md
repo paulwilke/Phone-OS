@@ -484,6 +484,10 @@ Tests in `test/test_wifi_controller/`.
 | WIF-19 | A link that comes back inside the grace period logs once and resumes without a trace | `test_a_link_that_comes_back_inside_the_bound_logs_once_and_silently_resumes` | — | done |
 | WIF-20 | A flapping link writes at most three opening lines a minute and counts the rest | `test_a_flapping_link_does_not_fill_the_log` | — | done |
 | WIF-21 | A new request ends the old grace period | `test_switching_off_in_the_grace_period_leaves_no_grace_behind` | — | done |
+| WIF-22 | A connection is logged once, with the link detail (D-86) | `test_the_connection_is_logged_once_with_the_link_detail` | — | done |
+| WIF-23 | The radio's own reports are logged once each, in order, in every phase, also after a switch-off | `test_the_radios_own_reports_are_logged_in_order_in_every_phase` | — | done |
+| WIF-24 | The switch-off after the idle time is logged; a switch-off by hand adds nothing | `test_switching_itself_off_after_the_idle_time_is_logged` | — | done |
+| WIF-25 | The link detail is handed out for the web server's stall line | `test_the_link_detail_is_handed_out_for_other_log_lines` | — | done |
 
 ## PowerCoordination
 
