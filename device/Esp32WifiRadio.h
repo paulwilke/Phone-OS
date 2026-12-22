@@ -18,7 +18,11 @@
 // 16 cache buffers behind them that prefer the PSRAM, 8 static receive buffers instead of 4. That costs about
 // 19 KB of internal RAM while Wi-Fi is on and is given back when it is switched off (esp_wifi_deinit), and the
 // radio no longer needs internal RAM frame by frame. The flag is read when the driver starts, so it is set
-// before every mode() that starts it.
+// before every mode() that starts it. One exception: when esp_wifi_init succeeds and esp_wifi_start fails,
+// Arduino keeps the driver initialised but getMode() reads off, so mode(WIFI_OFF) does nothing and deinit is never
+// called. Arduino offers no clean way out (its stop and deinit are static); the buffers then stay until a start
+// that succeeds is switched off, or until a restart. The next start reuses the initialised driver, so nothing is
+// allocated twice, and the failed mode() is in the log.
 //
 // The start writes a "Memory:" line, and a start that fails says so with the memory: what the SDK reports goes
 // to the console at error level only and never reaches the log.

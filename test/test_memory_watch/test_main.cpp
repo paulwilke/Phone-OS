@@ -54,6 +54,7 @@ void test_low_and_too_low_are_told_once_each_on_the_way_down() {
   MemoryWatch w;
   TEST_ASSERT_EQUAL_STRING("Memory: the largest internal DMA block is 4095 bytes, low", w.check(0, dma(4095)).c_str());
   TEST_ASSERT_EQUAL_STRING("", w.check(5000, dma(3000)).c_str());
+  TEST_ASSERT_EQUAL_STRING("", w.check(7500, dma(1700)).c_str());    // the bound itself is not too low
   TEST_ASSERT_EQUAL_STRING("Memory: the largest internal DMA block is 1524 bytes, too small for a full Wi-Fi frame",
                            w.check(10000, dma(1524)).c_str());
   TEST_ASSERT_EQUAL_STRING("", w.check(15000, dma(1000)).c_str());
@@ -79,10 +80,10 @@ void test_recovery_above_8192_is_told_and_rearms_the_warnings() {
 
 void test_a_changed_count_of_failed_allocations_is_told_every_time() {
   MemoryWatch w;
-  TEST_ASSERT_EQUAL_STRING("Memory: 1 allocations failed since the start, the last 1580 bytes with caps 0x80c",
+  TEST_ASSERT_EQUAL_STRING("Memory: failed allocations since the start: 1, the last 1580 bytes with caps 0x80c",
                            w.check(0, dma(50000, 1, 1580, 0x80c)).c_str());
   TEST_ASSERT_EQUAL_STRING("", w.check(5000, dma(50000, 1, 1580, 0x80c)).c_str());
-  TEST_ASSERT_EQUAL_STRING("Memory: 4 allocations failed since the start, the last 200 bytes with caps 0x80c",
+  TEST_ASSERT_EQUAL_STRING("Memory: failed allocations since the start: 4, the last 200 bytes with caps 0x80c",
                            w.check(10000, dma(50000, 4, 200, 0x80c)).c_str());
 }
 
@@ -90,7 +91,7 @@ void test_a_fall_and_a_failure_in_one_check_are_one_line() {
   MemoryWatch w;
   TEST_ASSERT_EQUAL_STRING(
       "Memory: the largest internal DMA block is 1524 bytes, too small for a full Wi-Fi frame; "
-      "2 allocations failed since the start, the last 1580 bytes with caps 0x80c",
+      "failed allocations since the start: 2, the last 1580 bytes with caps 0x80c",
       w.check(0, dma(1524, 2, 1580, 0x80c)).c_str());
 }
 

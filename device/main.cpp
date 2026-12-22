@@ -345,10 +345,21 @@ void setup() {
   // block of 4096 bytes or less into internal RAM first and keeps nothing back for DMA; the language catalogs alone
   // ask for about 500 KB in such blocks, more than the internal heap of about 350 KB, so it was full and in pieces
   // before Wi-Fi started, and the Wi-Fi driver, which needs internal DMA-capable RAM for each frame it sends,
-  // dropped frames without a word (2026-12-22). Safe here: no interrupt runs from IRAM (ARDUINO_ISR_FLAG is 0),
-  // so none touches a block in the PSRAM with the cache off; Arduino's SPI (display, card, LoRa chip) works without
-  // DMA, and the I2S and Wi-Fi drivers ask for their DMA buffers with explicit capabilities. Task stacks and control
-  // blocks stay internal (FreeRTOS asks for them so). First, because blocks allocated before stay where they are.
+  // dropped frames without a word (2026-12-22). First, because blocks allocated before stay where they are.
+  //
+  // Why it is safe. Interrupts that run from IRAM with the cache off do exist (the esp_timer alarm, the USB
+  // console's SOF hook, the Wi-Fi blob, the cross-core interrupt), but what they touch the SDK allocates with
+  // explicit internal capabilities or statically (wifi_create_queue and esp_timer_create ask for 0x804, the Wi-Fi
+  // driver's own malloc takes a preference list), never with plain malloc. Our interrupts and Arduino's are not in
+  // IRAM (ARDUINO_ISR_FLAG is 0). Arduino's SPI (display, card, LoRa chip) works without DMA; the I2S and Wi-Fi
+  // drivers ask for their DMA buffers with explicit capabilities. Task stacks and control blocks stay internal.
+  // Two rules follow:
+  // - A library that installs an ESP_INTR_FLAG_IRAM interrupt over data it got from new or malloc is unsafe from
+  //   here on (RadioLib's ESP-IDF HAL, EspHal, does that; it is not built today).
+  // - On the ESP32-S3 the atomic instruction (S32C1I) is not atomic on PSRAM addresses, and IDF 4.4 has no
+  //   workaround (esp-idf issue 4635). Shared pointers' control blocks (WiFiClient, fs::File) land in the PSRAM
+  //   now; that is safe only because the loop task alone uses them. An object shared between tasks or cores that
+  //   needs read-modify-write atomics must be a global or static, or be allocated with MALLOC_CAP_INTERNAL.
   heap_caps_malloc_extmem_enable(0);
   memory::watchFailedAllocations();
   // The default transmit buffer (256 bytes) is what a long console answer runs into; a larger one lets most

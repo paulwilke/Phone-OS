@@ -51,7 +51,7 @@ public:
       char caps[16];
       std::snprintf(caps, sizeof(caps), "0x%x", (unsigned)r.lastFailedCaps);
       if (!parts.empty()) parts += "; ";
-      parts += std::to_string(r.failedCount) + " allocations failed since the start, the last " +
+      parts += "failed allocations since the start: " + std::to_string(r.failedCount) + ", the last " +
                std::to_string(r.lastFailedSize) + " bytes with caps " + caps;
       failedCount_ = r.failedCount;
     }
