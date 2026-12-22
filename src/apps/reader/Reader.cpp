@@ -29,6 +29,8 @@ ui::FontSize bodyFont(int size) {
 }  // namespace
 
 void Reader::enter() {
+  // Before anything is read: the shelf's scan and the titles of new books read files nobody checked.
+  services_.running("reader", true);
   visible_ = true;
   shelf_.scan();
   schoolTime_ = services_.conditions().schoolTime;
@@ -43,6 +45,7 @@ void Reader::leave() {
     close();
   }
   shelf_.save();
+  services_.running("reader", false);
 }
 
 void Reader::poll(uint32_t nowMs) {
@@ -71,11 +74,7 @@ void Reader::poll(uint32_t nowMs) {
         shown = show(0, 1);
         skipped_ = shown;
       }
-      if (!shown && !waiting_ && opening) {
-        if (error_ == BookError::None) error_ = BookError::Empty;
-        services_.log(std::string("Reader: a book could not be opened: ") + errorName(error_));
-        book_.reset();
-      }
+      if (!shown && !waiting_ && opening) notOpened();
     }
   }
   if (!book_) findTitle();
@@ -92,17 +91,24 @@ void Reader::poll(uint32_t nowMs) {
 void Reader::findTitle() {
   for (ShelfBook& b : shelf_.books()) {
     if (b.titleKnown) continue;
+    // By name: a save may sort the shelf (when it takes a state file found late), after which `b` is another book.
+    const std::string name = b.name;
+    std::string title;
     if (b.epub) {
       b.titleKnown = true;
       shelf_.markDirty();
       if (!shelf_.save()) return;
-      EpubBook book(folder_, b.name);
-      if (book.open() == BookError::None) b.title = book.title();
+      // On the heap: a book with its archive and stream is large for the loop task's stack.
+      auto book = std::make_unique<EpubBook>(folder_, name);
+      if (book->open() == BookError::None) title = book->title();
     } else {
-      TextBook book(folder_, b.name);
-      if (book.open() == BookError::None) b.title = book.firstLine();
+      auto book = std::make_unique<TextBook>(folder_, name);
+      if (book->open() == BookError::None) title = book->firstLine();
     }
-    b.titleKnown = true;
+    ShelfBook* entry = shelf_.find(name);
+    if (!entry) return;
+    entry->title = title;
+    entry->titleKnown = true;
     shelf_.markDirty();
     return;
   }
@@ -111,6 +117,7 @@ void Reader::findTitle() {
 bool Reader::open(const std::string& name) {
   close();
   error_ = BookError::None;
+  openError_ = BookError::None;
   if (schoolTime_) return false;
   ShelfBook* entry = shelf_.find(name);
   if (!entry) return false;
@@ -160,12 +167,23 @@ bool Reader::open(const std::string& name) {
     }
   }
   if (!shown) {
-    if (error_ == BookError::None) error_ = BookError::Empty;
-    services_.log(std::string("Reader: a book could not be opened: ") + errorName(error_));
-    book_.reset();
+    notOpened();
     return false;
   }
   return true;
+}
+
+// ", stack left N bytes": the room the loop's stack had at its fullest so far, where the host measures it.
+std::string Reader::stackNote() {
+  const int32_t left = services_.stackLeft();
+  return left < 0 ? std::string() : ", stack left " + std::to_string(left) + " bytes";
+}
+
+// The book could be read nowhere: it is closed, saying the strongest error met since open().
+void Reader::notOpened() {
+  if (error_ == BookError::None) error_ = openError_ != BookError::None ? openError_ : BookError::Empty;
+  services_.log(std::string("Reader: a book could not be opened: ") + errorName(error_));
+  book_.reset();
 }
 
 bool Reader::show(size_t chapter, int direction) {
@@ -248,6 +266,8 @@ bool Reader::load(size_t chapter) {
   if (e != BookError::None || flow.empty()) {
     if (e != BookError::None) {
       error_ = e;
+      // A damaged part outweighs an empty one met later (in another pass, or at the start the book falls back to).
+      if (e != BookError::Unreadable && (openError_ == BookError::None || openError_ == BookError::Empty)) openError_ = e;
       services_.log("Reader: chapter " + std::to_string(chapter + 1) + " could not be read: " + errorName(e));
     }
     return false;
@@ -285,7 +305,7 @@ void Reader::ensureLayout() {
     services_.log("Reader: chapter " + std::to_string(chapter_ + 1) + " of " + std::to_string(book_->chapterCount()) +
                   ": " + std::to_string(flow_.size()) + " bytes of text read in " + std::to_string(readMs_) +
                   " ms, laid out in " + std::to_string(services_.uptimeMs() - started) + " ms, " +
-                  std::to_string(layout_.pageCount()) + " pages");
+                  std::to_string(layout_.pageCount()) + " pages" + stackNote());
     logLayout_ = false;
   }
   remember();

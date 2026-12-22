@@ -16,6 +16,7 @@
 #include <esp_system.h>
 
 #include <memory>
+#include <cstring>
 
 #include <boot/Runtime.h>
 #include <board/BatteryDiagnostic.h>
@@ -74,6 +75,14 @@
 #include "ShippedCatalogs.h"
 #include "Sleep.h"
 
+// The loop task's stack: 16 KB, not the Arduino core's 8 KB. A call into the card's file system (VFS, FatFs, the
+// SD driver over SPI) takes about 3 KB of it by itself, and with the reader's way down to the card on top a stack
+// overflow at the shelf's scan was seen on the device (2026-12-22, D-83). The core makes the loop task with this
+// size from internal RAM at start, of which the firmware's own data takes 49 KB of 320 KB; the "Loop:" line and
+// the reader's chapter line say the room left (the high-water mark). At global scope: it replaces the core's
+// weak definition.
+SET_LOOP_TASK_STACK_SIZE(16 * 1024);
+
 namespace {
 
 // ---- what needs no configuration ----------------------------------------------------------------------------
@@ -116,10 +125,15 @@ board::ModemTransport modemTransport(modemUart, expander, gpio, delays, millisSo
 board::Es8311 codec(i2cBus);
 Esp32Sound sound(codec, modemTransport.speaker());
 #endif
-// The crash lock of an app (D-77): which app's page was open, kept through a restart that is not a power cut.
+// The crash lock of an app (D-77): which app ran, kept through a restart that is not a power cut. The recorder's
+// mark is its page; the reader marks itself from the start of its page to its end (apps::Services::running), so
+// that the shelf's scan and the titles of new books, read before the loop's next pass, are covered.
 constexpr uint32_t kRecorderOpen = 0x52454331;   // "REC1"
 constexpr uint32_t kReaderOpen = 0x52454144;     // "READ" (D-83)
 RTC_NOINIT_ATTR uint32_t appOpen;
+// A lock that could not be written at a start (the card did not answer after the crash): tried again at the next.
+RTC_NOINIT_ATTR uint32_t lockPending;
+bool readerRunning = false;
 board::TimeSync timeSync(deviceClock, eventLog);
 
 // The panel, driven with the GDEQ031T10 profile (docs/hardware/device-display.md). A build without a profile says so at
@@ -346,20 +360,25 @@ void setup() {
                ", touch " + (gpio.read(board::pin::kTouchInterrupt) ? "high" : "low") +
                ", ring " + (gpio.read(board::pin::kModemRing) ? "high" : "low"));
   configStore.recover();
-  // An app whose page was open when the firmware crashed or hung is switched off until the parents switch it on.
-  if (board::startedAfterFailure(cause) && appOpen == kRecorderOpen) {
-    std::string settings;
-    if (configStore.read("/config/settings.toml", settings, 32768) && config::switchOffApp(settings, "recorder") &&
-        configStore.write("/config/settings.toml", settings))
-      eventLog.log("Recorder: switched off, its page was open when the firmware failed; the parents switch it on again");
-  }
-  // The reader opens a book from the card, a file nobody here checked: one that makes it fail must not do so at
-  // every start of the page.
-  if (board::startedAfterFailure(cause) && appOpen == kReaderOpen) {
-    std::string settings;
-    if (configStore.read("/config/settings.toml", settings, 32768) && config::switchOffApp(settings, "reader") &&
-        configStore.write("/config/settings.toml", settings))
-      eventLog.log("Reader: switched off, its page was open when the firmware failed; the parents switch it on again");
+  // An app that ran when the firmware crashed or hung is switched off until the parents switch it on. The reader
+  // opens books from the card, files nobody here checked: one that makes it fail must not do so at every start.
+  // A lock the card did not take at the last start is tried again (a power cut ends it: the parents' page is then
+  // the way).
+  {
+    uint32_t lock = board::startedAfterFailure(cause) ? appOpen : 0;
+    if (lock != kRecorderOpen && lock != kReaderOpen && cause != board::ResetCause::PowerOn) lock = lockPending;
+    lockPending = 0;
+    if (lock == kRecorderOpen || lock == kReaderOpen) {
+      const bool reader = lock == kReaderOpen;
+      if (config::applyCrashLock(configStore, reader ? "reader" : "recorder")) {
+        eventLog.log(reader ? "Reader: switched off, it ran when the firmware failed; the parents switch it on again"
+                            : "Recorder: switched off, its page was open when the firmware failed; the parents switch it on again");
+      } else {
+        lockPending = lock;
+        eventLog.log(std::string(reader ? "Reader" : "Recorder") +
+                     ": to be switched off after the failure, but the card did not answer; tried again at the next start");
+      }
+    }
   }
   appOpen = 0;
   const config::ConfigLoader::Result loaded = config::ConfigLoader(configStore).load();
@@ -396,7 +415,14 @@ void setup() {
 #else
                          nullptr
 #endif
-                         },
+                         ,
+                         // The loop's stack never used so far: FreeRTOS counts it in bytes on the ESP32.
+                         [] { return (int32_t)uxTaskGetStackHighWaterMark(nullptr); },
+                         [](const char* app, bool on) {
+                           if (std::strcmp(app, "reader") != 0) return;
+                           readerRunning = on;
+                           appOpen = on ? kReaderOpen : 0;   // at once, not at the next pass
+                         }},
       translator, millis()));
   // The named zone of settings.toml is in force when the time sync writes its line about a new time.
   timeSync.setZoneRule([](uint32_t epoch, int fallback) { return runtime ? runtime->core().zoneOffsetMinutes(epoch, fallback) : fallback; });
@@ -422,7 +448,7 @@ void loop() {
   esp_task_wdt_reset();  // one pass, one feed: a pass that never ends restarts the device (D-76)
   {
     const uint8_t visible = runtime ? runtime->stack().visibleId() : 0;
-    appOpen = !runtime ? 0 : visible == ui::screen::kRecorder ? kRecorderOpen : visible == ui::screen::kReader ? kReaderOpen : 0;
+    appOpen = !runtime ? 0 : visible == ui::screen::kRecorder ? kRecorderOpen : readerRunning ? kReaderOpen : 0;
   }
   const uint32_t now = millis();
   const uint32_t passStartUs = micros();
@@ -511,7 +537,7 @@ void loop() {
     delay(5);
   }
   loopStats.pass(now, workUs, sleptMs, decision.cpuMaySleep);
-  if (loopStats.due(millis())) eventLog.log(loopStats.takeLine(millis()));
+  if (loopStats.due(millis())) eventLog.log(loopStats.takeLine(millis(), (int32_t)uxTaskGetStackHighWaterMark(nullptr)));
   // Bytes from the modem lost in the receive queue (D-41): at most one line a minute, with the count. None is
   // expected with the larger queue; the line is what tells whether it is large enough.
   static uint32_t uartOverflows = 0;

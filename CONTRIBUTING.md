@@ -36,6 +36,8 @@ python3 scripts/check_docs.py   # broken links, missing files, placeholder marke
 python3 test/test_check_docs/test_check.py # the guide rule, the index rule, the release rule, the compile rule and the test-ignore rule fire when they are broken
 python3 scripts/check_layers.py # no platform headers in src/, interfaces depend on nothing, drivers include only hal/
 python3 test/test_check_layers/test_check.py # the layer rules fire on trees that break them
+python3 scripts/check_stack.py  # after `pio run -e device`: no function of the reader takes more than 1 KB of the loop task's stack (D-83)
+python3 test/test_check_stack/test_check.py # the stack check fires on frames that break it
 python3 scripts/check_behaviour.py --complete # every row of docs/app-behaviour.md is ticked and has its test
 python3 scripts/make_font.py --check # generated fonts match assets/fonts/ (regenerate with --all)
 python3 scripts/make_hyphenation.py --check # generated hyphenation patterns match assets/hyphenation/ (about 10 s)

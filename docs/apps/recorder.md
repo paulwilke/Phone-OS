@@ -15,7 +15,7 @@ An app gets no `AppCore`: it cannot dial, send a text, start an SOS or change a 
 
 **Build switch.** `-D PHONE_OS_APP_RECORDER=0` leaves the recorder out of the firmware (`src/apps/Apps.h`); the default build has it. It costs about 34 KB of flash.
 
-**The crash lock.** While an app's page is open, the firmware keeps a marker in memory that survives a restart (`RTC_NOINIT`, `device/main.cpp`). A start after a crash or the watchdog (D-76) with the marker set switches the app off in `settings.toml` (`config::switchOffApp`, only the line `enabled` of its section changes) and logs "Recorder: switched off, its page was open when the firmware failed; the parents switch it on again".
+**The crash lock.** While an app's page is open, the firmware keeps a marker in memory that survives a restart (`RTC_NOINIT`, `device/main.cpp`). A start after a crash or the watchdog (D-76) with the marker set switches the app off in `settings.toml` (`config::switchOffApp`, only the line `enabled` of its section changes) and logs "Recorder: switched off, its page was open when the firmware failed; the parents switch it on again". When the card does not answer at that start, the mark is kept and the lock tried again at the next start that is not a power cut (D-83).
 
 ## The voice recorder
 

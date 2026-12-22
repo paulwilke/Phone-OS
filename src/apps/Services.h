@@ -40,6 +40,15 @@ public:
   virtual void log(const std::string& line) = 0;
   // Milliseconds since the start, to say in the log how long a piece of work took; 0 where nothing counts them.
   virtual uint32_t uptimeMs() { return 0; }
+  // The bytes of the loop's stack that were never used so far (its high-water mark), to say in the log how much
+  // room is left; -1 where nothing measures it.
+  virtual int32_t stackLeft() { return -1; }
+  // The app (its section in settings.toml) runs, from the start of its page to its end, its work on the card
+  // included: a crash or a hang meanwhile switches it off at the next start (the crash lock, D-77, D-83).
+  virtual void running(const char* app, bool on) {
+    (void)app;
+    (void)on;
+  }
 };
 
 // The app's own folder on the card. Names are plain file names (letters, digits, . _ -), never paths: the app

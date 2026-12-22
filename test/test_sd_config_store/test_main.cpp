@@ -178,6 +178,21 @@ void test_a_read_is_taken_in_blocks_of_1_kb_and_cut_at_the_limit() {
   TEST_ASSERT_EQUAL(1500, out.size());
 }
 
+// A card that gives fewer bytes than asked: the read goes on from where the card stopped, to the whole file.
+void test_a_card_that_gives_less_than_asked_is_read_on_to_the_end() {
+  SdStack s;
+  std::string text;
+  for (int i = 0; text.size() < 2500; ++i) text += std::to_string(i) + " ";
+  s.volume.put("/big.log", text);
+  s.volume.shortReads(700);
+  SdConfigStore store(s.card);
+  std::string out;
+  TEST_ASSERT_TRUE(store.read("/big.log", out, 8192));
+  TEST_ASSERT_TRUE(out == text);
+  TEST_ASSERT_TRUE(store.readAt("/big.log", 1000, out, 1200));
+  TEST_ASSERT_TRUE(out == text.substr(1000, 1200));
+}
+
 void test_a_card_that_fails_in_the_middle_of_a_read_gives_no_half_file() {
   SdStack s;
   s.volume.put("/a.txt", "abc");
@@ -256,6 +271,7 @@ int main(int, char**) {
   RUN_TEST(test_without_a_card_every_call_fails_and_nothing_crashes);
   RUN_TEST(test_a_card_that_fails_writes_three_times_counts_as_pulled_and_the_next_call_does_not_touch_it);
   RUN_TEST(test_a_read_is_taken_in_blocks_of_1_kb_and_cut_at_the_limit);
+  RUN_TEST(test_a_card_that_gives_less_than_asked_is_read_on_to_the_end);
   RUN_TEST(test_a_card_that_fails_in_the_middle_of_a_read_gives_no_half_file);
   RUN_TEST(test_the_tail_of_a_large_log_is_its_end);
   RUN_TEST(test_a_piece_of_a_large_log_is_read_from_its_offset_in_blocks_and_a_failing_card_gives_none);

@@ -101,6 +101,9 @@ Runtime::Runtime(const Capabilities& capabilities, i18n::Translator& translator,
       readerPage_(ui::ScreenContext{core_, translator, stack_, session_}, readerView_),
 #endif
       lastFrameMs_(nowMs) {
+#if PHONE_OS_ANY_APP
+  appServices_.setHost(capabilities.stackLeft, capabilities.appRunning);
+#endif
   core_.setFirmware(capabilities.firmware);
   if (capabilities.radio) core_.setRadio(capabilities.radio);
   core_.setWifi(capabilities.wifi, capabilities.random);

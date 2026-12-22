@@ -5,6 +5,7 @@
 #include <string>
 
 #include <config/AppSwitch.h>
+#include <fakes/FakeConfigStore.h>
 
 using config::switchOffApp;
 
@@ -52,6 +53,29 @@ void test_a_key_that_only_begins_with_enabled_is_not_it() {
   TEST_ASSERT_FALSE(switchOffApp(text, "recorder"));
 }
 
+// The lock at a start: written when the card answers; when it does not (after a crash the card may not answer at
+// the first start), false, so that the host keeps the mark for the next start. An app already off needs nothing.
+void test_the_lock_is_written_or_said_to_be_tried_again() {
+  const std::string on = "[reader]\nenabled = true\n";
+  FakeConfigStore store;
+  store.put("/config/settings.toml", on);
+  store.refuseReads("/config/settings.toml");
+  TEST_ASSERT_FALSE(config::applyCrashLock(store, "reader"));
+  store.refuseReads("");
+  store.failAllWrites(true);
+  TEST_ASSERT_FALSE(config::applyCrashLock(store, "reader"));
+  std::string text;
+  TEST_ASSERT_TRUE(store.read("/config/settings.toml", text, 1000));
+  TEST_ASSERT_EQUAL_STRING(on.c_str(), text.c_str());
+  store.failAllWrites(false);
+  TEST_ASSERT_TRUE(config::applyCrashLock(store, "reader"));
+  TEST_ASSERT_TRUE(store.read("/config/settings.toml", text, 1000));
+  TEST_ASSERT_EQUAL_STRING("[reader]\nenabled = false\n", text.c_str());
+  store.failAllWrites(true);
+  TEST_ASSERT_TRUE(config::applyCrashLock(store, "reader"));     // off already: nothing to write
+  TEST_ASSERT_TRUE(config::applyCrashLock(store, "recorder"));   // not in the file: off by default
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_the_app_is_switched_off_and_the_rest_of_the_file_stays);
@@ -60,5 +84,6 @@ int main() {
   RUN_TEST(test_an_app_already_off_or_not_in_the_file_changes_nothing);
   RUN_TEST(test_spaces_a_comment_and_a_last_line_without_a_newline_are_read);
   RUN_TEST(test_a_key_that_only_begins_with_enabled_is_not_it);
+  RUN_TEST(test_the_lock_is_written_or_said_to_be_tried_again);
   return UNITY_END();
 }

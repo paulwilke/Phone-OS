@@ -50,8 +50,20 @@ public:
 
   void log(const std::string& line) override { core_.log(line.c_str()); }
   uint32_t uptimeMs() override { return (uint32_t)core_.uptimeMillis(); }
+  int32_t stackLeft() override { return stackLeft_ ? stackLeft_() : -1; }
+  void running(const char* app, bool on) override {
+    if (running_) running_(app, on);
+  }
+
+  // The host's measure of the loop's stack and its crash lock (Capabilities); without them neither is known.
+  void setHost(int32_t (*stackLeft)(), void (*running)(const char*, bool)) {
+    stackLeft_ = stackLeft;
+    running_ = running;
+  }
 
 private:
+  int32_t (*stackLeft_)() = nullptr;
+  void (*running_)(const char*, bool) = nullptr;
   void refresh() {
     if (read_ && nowMs_ - readMs_ < kStateEveryMs) return;
     state_ = core_.state();

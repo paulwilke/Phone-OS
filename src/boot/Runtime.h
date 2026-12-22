@@ -95,6 +95,10 @@ struct Capabilities {
   const char* hardware = "";       // the board, for the status page; empty: no line
   MessageLog* messageLog = nullptr;  // the history's file; without it the history lives in memory only
   Sound* sound = nullptr;          // the codec's microphone and speaker; without it no app that needs them (D-77)
+  // The bytes of the loop's stack never used so far; without it the apps' log does not say.
+  int32_t (*stackLeft)() = nullptr;
+  // An app (its section in settings.toml) starts or stops running: the host's crash lock (D-77, D-83).
+  void (*appRunning)(const char* app, bool on) = nullptr;
 };
 
 class Runtime {

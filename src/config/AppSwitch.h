@@ -7,6 +7,8 @@
 
 #include <string>
 
+#include "hal/ConfigStore.h"
+
 namespace config {
 
 // Sets `enabled = false` in `[section]` of the text of settings.toml. True when the text changed: false when the
@@ -40,6 +42,16 @@ inline bool switchOffApp(std::string& text, const std::string& section) {
     start = end + 1;
   }
   return false;
+}
+
+// The crash lock at a start: `section` switched off in /config/settings.toml. False when the card could not be
+// read or written now (after a crash it may not answer at the first start): the host keeps the mark and tries
+// again at the next start, so that a lock is never lost. True when it was written, or the app is off already.
+inline bool applyCrashLock(ConfigStore& store, const std::string& section) {
+  std::string settings;
+  if (!store.read("/config/settings.toml", settings, 32768)) return false;
+  if (!switchOffApp(settings, section)) return true;   // off already, or not in the file: off by default
+  return store.write("/config/settings.toml", settings);
 }
 
 }  // namespace config

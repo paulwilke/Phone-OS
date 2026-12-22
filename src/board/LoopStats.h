@@ -53,8 +53,9 @@ public:
 
   bool due(uint32_t nowMs) const { return started_ && (uint32_t)(nowMs - windowStart_) >= kLoopStatsIntervalMs; }
 
-  // The line for the window that ends now, and a new window.
-  std::string takeLine(uint32_t nowMs) {
+  // The line for the window that ends now, and a new window. `stackLeft`: the bytes of the loop's stack never used
+  // since the start (its high-water mark), said at the end; -1 leaves it out.
+  std::string takeLine(uint32_t nowMs, int32_t stackLeft = -1) {
     const uint32_t window = (uint32_t)(nowMs - windowStart_);
     uint64_t asleep = window ? (uint64_t)sleptMs_ * 100 / window : 0;
     if (asleep > 100) asleep = 100;
@@ -79,6 +80,7 @@ public:
               "; low before sleep: keyboard " + std::to_string(lowBefore_[(size_t)WakeLine::Keyboard]) + ", touch " +
               std::to_string(lowBefore_[(size_t)WakeLine::Touch]) + ", ring " + std::to_string(lowBefore_[(size_t)WakeLine::Ring]);
     }
+    if (stackLeft >= 0) line += "; stack left " + std::to_string(stackLeft) + " bytes";
     windowStart_ = nowMs;
     sleeps_ = 0;
     for (auto& n : wakes_) n = 0;

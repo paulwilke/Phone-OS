@@ -23,6 +23,7 @@ uint32_t u32(const std::string& s, size_t at) { return (uint32_t)u16(s, at) | (u
 Zip::Error Zip::open(ByteSource& source) {
   source_ = &source;
   entries_.clear();
+  byName_.clear();
   const int64_t size = source.size();
   if (size < 0) return Error::Unreadable;
   if ((uint64_t)size < kEndSize) return Error::NotZip;

@@ -57,8 +57,7 @@ InflateStream InflateStream::mark() const {
   copy.storedLeft_ = storedLeft_;
   copy.produced_ = produced_;
   copy.window_ = window_.size() > kWindow ? window_.substr(window_.size() - kWindow) : window_;
-  copy.lit_ = lit_;
-  copy.dist_ = dist_;
+  copy.codes_ = codes_;
   return copy;
 }
 
@@ -166,9 +165,9 @@ InflateResult InflateStream::header() {
     for (; s < 256; ++s) lengths[s] = 9;
     for (; s < 280; ++s) lengths[s] = 7;
     for (; s < 288; ++s) lengths[s] = 8;
-    build(lit_, lengths, 288);
+    build(codes_->lit, lengths, 288);
     for (int d = 0; d < kMaxDist; ++d) lengths[d] = 5;
-    build(dist_, lengths, kMaxDist);
+    build(codes_->dist, lengths, kMaxDist);
     mode_ = Mode::Codes;
     return InflateResult::Ok;
   }
@@ -190,7 +189,8 @@ InflateResult InflateStream::dynamicTables() {
     if (!take(3, v)) return InflateResult::Broken;
     lengths[kOrder[i]] = (uint8_t)v;
   }
-  Huffman lencode;
+  // The code of the code lengths is kept where the distance code goes: that is built from them last.
+  Huffman& lencode = codes_->dist;
   if (!build(lencode, lengths, 19)) return InflateResult::Broken;
   uint32_t index = 0;
   while (index < nlen + ndist) {
@@ -218,15 +218,16 @@ InflateResult InflateStream::dynamicTables() {
     while (repeat--) lengths[index++] = value;
   }
   if (lengths[256] == 0) return InflateResult::Broken;   // no end-of-block code
-  if (!build(lit_, lengths, (int)nlen) || !build(dist_, lengths + nlen, (int)ndist)) return InflateResult::Broken;
+  if (!build(codes_->lit, lengths, (int)nlen) || !build(codes_->dist, lengths + nlen, (int)ndist)) return InflateResult::Broken;
   mode_ = Mode::Codes;
   return InflateResult::Ok;
 }
 
-InflateResult InflateStream::more(std::string& out, size_t want) {
+InflateResult InflateStream::more(std::string& out, size_t want, uint64_t inputLimit) {
   out_ = &out;
   const uint64_t goal = produced_ + want;
   while (produced_ < goal) {
+    if (consumed() > inputLimit) return InflateResult::Broken;
     switch (mode_) {
       case Mode::Done: return InflateResult::Ok;
       case Mode::Raw: {
@@ -258,7 +259,7 @@ InflateResult InflateStream::more(std::string& out, size_t want) {
         break;
       }
       case Mode::Codes: {
-        const int symbol = decode(lit_);
+        const int symbol = decode(codes_->lit);
         if (symbol < 0) return InflateResult::Broken;
         if (symbol < 256) {
           if (produced_ >= size_) return InflateResult::TooLarge;
@@ -274,7 +275,7 @@ InflateResult InflateStream::more(std::string& out, size_t want) {
         uint32_t extra;
         if (!take(kLenExtra[l], extra)) return InflateResult::Broken;
         const size_t len = kLenBase[l] + extra;
-        const int d = decode(dist_);
+        const int d = decode(codes_->dist);
         if (d < 0 || d >= kMaxDist) return InflateResult::Broken;
         if (!take(kDistExtra[d], extra)) return InflateResult::Broken;
         const size_t dist = kDistBase[d] + extra;
