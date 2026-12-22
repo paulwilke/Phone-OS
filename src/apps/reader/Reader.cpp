@@ -51,6 +51,29 @@ void Reader::poll(uint32_t nowMs) {
     close();
     services_.log("Reader: school time began, the book was closed");
   }
+  if (book_ && waiting_) {
+    // The next step on the way to a part far into a chapter.
+    ++waitPasses_;
+    const bool failed = waitFailed_;
+    const bool fallback = waitFallback_;
+    bool shown = show(waitChapter_, waitDirection_);
+    skipped_ = skipped_ || (shown && !waiting_ && failed);
+    if (!waiting_) {
+      if (shown)
+        services_.log("Reader: reached after " + std::to_string(waitPasses_) + " passes of the loop, " +
+                      std::to_string(services_.uptimeMs() - waitStartMs_) + " ms");
+      if (!shown && fallback && error_ != BookError::Unreadable) {
+        wantOffset_ = 0;
+        shown = show(0, 1);
+        skipped_ = shown;
+      }
+      if (!shown && !waiting_ && fallback) {
+        if (error_ == BookError::None) error_ = BookError::Empty;
+        services_.log(std::string("Reader: a book could not be opened: ") + errorName(error_));
+        book_.reset();
+      }
+    }
+  }
   if (!book_) findTitle();
   if (shelf_.dirty() && nowMs - savedMs_ >= kSaveEveryMs) {
     shelf_.save();
@@ -115,19 +138,69 @@ bool Reader::open(const std::string& name) {
   wantOffset_ = chapter == entry->chapter ? entry->offset : 0;
   wantLast_ = false;
   shelf_.touch(*entry);   // sorts the shelf: `entry` points elsewhere from here on
-  if (!load(chapter)) {
+  // Where it was left, or the next chapter that can be read; else from the start.
+  bool shown = show(chapter, 1);
+  if (waiting_) {
+    waitFallback_ = true;
+    return true;
+  }
+  if (!shown && chapter > 0 && error_ != BookError::Unreadable) {
+    // Nothing from its place on can be read: from the start, saying that a part is left out.
     wantOffset_ = 0;
-    bool found = false;
-    for (size_t c = 0; c < book_->chapterCount() && !found; ++c) found = load(c);
-    if (!found) {
-      if (error_ == BookError::None) error_ = BookError::Empty;
-      services_.log(std::string("Reader: a book could not be opened: ") + errorName(error_));
-      book_.reset();
-      return false;
+    shown = show(0, 1);
+    skipped_ = shown;
+    if (waiting_) return true;
+  }
+  if (!shown) {
+    if (error_ == BookError::None) error_ = BookError::Empty;
+    services_.log(std::string("Reader: a book could not be opened: ") + errorName(error_));
+    book_.reset();
+    return false;
+  }
+  return true;
+}
+
+bool Reader::show(size_t chapter, int direction) {
+  const bool resuming = waiting_;
+  waiting_ = false;
+  error_ = BookError::None;
+  skipped_ = false;
+  bool failed = false;
+  for (;;) {
+    if (!book_->prepare(chapter, kStepBytes)) {
+      if (!resuming) {
+        waitStartMs_ = services_.uptimeMs();
+        waitPasses_ = 0;
+      }
+      waiting_ = true;
+      waitChapter_ = chapter;
+      waitDirection_ = direction;
+      waitFailed_ = waitFailed_ || failed;
+      return true;
+    }
+    if (load(chapter)) {
+      skipped_ = failed;
+      waitFailed_ = false;
+      waitFallback_ = false;
+      ensureLayout();
+      return true;
+    }
+    if (error_ == BookError::Unreadable) break;   // the card did not answer: stay, and say so
+    if (error_ != BookError::None) failed = true;
+    if (direction == 0) break;
+    if (direction > 0) {
+      if (chapter + 1 >= book_->chapterCount()) break;
+      ++chapter;
+      wantOffset_ = 0;
+      wantLast_ = false;
+    } else {
+      if (chapter == 0) break;
+      --chapter;
+      wantLast_ = true;
     }
   }
-  error_ = BookError::None;
-  return true;
+  waitFailed_ = false;
+  return false;
 }
 
 void Reader::close() {
@@ -138,40 +211,34 @@ void Reader::close() {
   flow_.shrink_to_fit();
   layout_.clear();
   laidOut_ = false;
-  staying_ = false;
+  waiting_ = false;
+  waitFailed_ = false;
+  waitFallback_ = false;
+  skipped_ = false;
   shelf_.save();
   savedMs_ = nowMs_;
 }
 
-// Reads a chapter; false (and the chapter before stays, at its page) when it cannot be read or has no text. The
-// lines of the chapter before are given back first, so that they are not in memory with the new chapter's text;
-// the chapter before is laid out again when it stays.
+// Reads a chapter; false (and the page shown stays as it is) when it cannot be read or has no text. A chapter is
+// a part of a long one at most (Epub.h), so its text and the lines of the one shown fit together.
 bool Reader::load(size_t chapter) {
-  if (laidOut_) {
-    stayOffset_ = layout_.pageStart(page_);
-    staying_ = true;
-    laidOut_ = false;
-  }
-  layout_.clear();
+  const uint32_t started = services_.uptimeMs();
   std::string flow;
   const BookError e = book_->chapter(chapter, flow);
   if (e != BookError::None || flow.empty()) {
     if (e != BookError::None) {
       error_ = e;
-      services_.log(std::string("Reader: a chapter could not be read: ") + errorName(e));
-    }
-    if (staying_) {
-      wantOffset_ = stayOffset_;
-      wantLast_ = false;
+      services_.log("Reader: chapter " + std::to_string(chapter + 1) + " could not be read: " + errorName(e));
     }
     return false;
   }
+  layout_.clear();
   flow_ = std::move(flow);
   chapter_ = chapter;
   laidOut_ = false;
-  staying_ = false;
   page_ = 0;
-  error_ = BookError::None;   // an error of another chapter is over
+  readMs_ = services_.uptimeMs() - started;
+  logLayout_ = true;
   return true;
 }
 
@@ -182,7 +249,8 @@ Layout::Hyphenate Reader::hyphenator() const {
 }
 
 void Reader::ensureLayout() {
-  if (laidOut_ || !book_ || width_ <= 0 || height_ <= 0) return;
+  if (laidOut_ || !book_ || waiting_ || width_ <= 0 || height_ <= 0) return;
+  const uint32_t started = services_.uptimeMs();
   Layout::Style style;
   style.body = &ui::font(bodyFont(shelf_.textSize()));
   style.heading = &ui::font(ui::FontSize::Tile);
@@ -192,65 +260,68 @@ void Reader::ensureLayout() {
   laidOut_ = true;
   page_ = wantLast_ ? layout_.pageCount() - 1 : layout_.pageOf(wantOffset_);
   wantLast_ = false;
+  if (logLayout_) {
+    // How long a chapter takes on the device: read over USB from system.log (open point 52).
+    services_.log("Reader: chapter " + std::to_string(chapter_ + 1) + " of " + std::to_string(book_->chapterCount()) +
+                  ": " + std::to_string(flow_.size()) + " bytes of text read in " + std::to_string(readMs_) +
+                  " ms, laid out in " + std::to_string(services_.uptimeMs() - started) + " ms, " +
+                  std::to_string(layout_.pageCount()) + " pages");
+    logLayout_ = false;
+  }
   remember();
 }
 
 void Reader::setArea(int width, int height) {
   if (width == width_ && height == height_) return;
-  if (laidOut_) wantOffset_ = layout_.pageStart(page_);
+  if (laidOut_ && !waiting_) wantOffset_ = layout_.pageStart(page_);   // waiting: the place being reached stays
   width_ = width;
   height_ = height;
   laidOut_ = false;
 }
 
 void Reader::setTextSize(int size) {
-  if (laidOut_) wantOffset_ = layout_.pageStart(page_);
+  if (laidOut_ && !waiting_) wantOffset_ = layout_.pageStart(page_);
   shelf_.setTextSize(size);
   laidOut_ = false;
 }
 
 bool Reader::next() {
-  if (!book_) return false;
+  if (!book_ || waiting_) return false;
   ensureLayout();
   if (page_ + 1 < layout_.pageCount()) {
     ++page_;
+    clearError();   // what the page says is about this turn, not an older one
     remember();
     return true;
   }
-  error_ = BookError::None;   // what stops the turn below is this turn's error, not an older one
-  for (size_t c = chapter_ + 1; c < book_->chapterCount(); ++c) {
-    wantOffset_ = 0;
-    if (load(c)) {
-      ensureLayout();
-      return true;
-    }
-    if (error_ != BookError::None) return false;
+  if (chapter_ + 1 >= book_->chapterCount()) {
+    clearError();
+    return false;
   }
-  return false;
+  wantOffset_ = 0;
+  wantLast_ = false;
+  return show(chapter_ + 1, 1);
 }
 
 bool Reader::previous() {
-  if (!book_) return false;
+  if (!book_ || waiting_) return false;
   ensureLayout();
   if (page_ > 0) {
     --page_;
+    clearError();
     remember();
     return true;
   }
-  error_ = BookError::None;
-  for (size_t c = chapter_; c-- > 0;) {
-    if (load(c)) {
-      wantLast_ = true;
-      ensureLayout();
-      return true;
-    }
-    if (error_ != BookError::None) return false;
+  if (chapter_ == 0) {
+    clearError();
+    return false;
   }
-  return false;
+  wantLast_ = true;
+  return show(chapter_ - 1, -1);
 }
 
 bool Reader::atEnd() {
-  if (!book_) return false;
+  if (!book_ || waiting_) return false;
   ensureLayout();
   if (page_ + 1 < layout_.pageCount()) return false;
   // Chapters after this one may all be empty (an index page without text is rare, but the end is the end).
@@ -258,11 +329,10 @@ bool Reader::atEnd() {
 }
 
 bool Reader::goToChapter(size_t chapter) {
-  if (!book_ || chapter >= book_->chapterCount()) return false;
+  if (!book_ || waiting_ || chapter >= book_->chapterCount()) return false;
   wantOffset_ = 0;
-  if (!load(chapter)) return false;
-  ensureLayout();
-  return true;
+  wantLast_ = false;
+  return show(chapter, 1);
 }
 
 std::string Reader::chapterTitle() const { return book_ ? book_->chapterTitle(chapter_) : std::string(); }
@@ -270,7 +340,8 @@ std::string Reader::chapterTitle() const { return book_ ? book_->chapterTitle(ch
 std::vector<std::string> Reader::contents() const {
   std::vector<std::string> out;
   if (!book_) return out;
-  for (size_t c = 0; c < book_->chapterCount(); ++c) out.push_back(book_->chapterTitle(c));
+  for (size_t c = 0; c < book_->chapterCount(); ++c)
+    out.push_back(book_->startsChapter(c) ? book_->chapterTitle(c) : std::string());
   return out;
 }
 
@@ -301,7 +372,7 @@ size_t Reader::page() {
 }
 
 void Reader::remember() {
-  if (!book_ || !laidOut_) return;
+  if (!book_ || !laidOut_ || waiting_) return;
   ShelfBook* entry = shelf_.find(name_);
   if (!entry) return;
   const uint32_t offset = layout_.pageStart(page_);

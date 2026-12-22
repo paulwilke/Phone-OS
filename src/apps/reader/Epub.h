@@ -11,16 +11,26 @@
 #include <string>
 #include <vector>
 
+#include "apps/reader/Flow.h"
+#include "apps/reader/Inflate.h"
 #include "apps/reader/Zip.h"
 
 namespace apps {
 namespace reader {
 
+// A chapter is read in parts: unpacked and converted a piece at a time, the flow of one part kept (kPart to
+// twice that of the XHTML each), so that a whole novel in one XHTML file reads like one of many chapters, with the
+// memory of a part. The parts are cut where the XHTML reaches part * size / parts, at the next paragraph of the
+// flow, so they are the same at every reading. The stream stays where the last part ended: the next part costs
+// only itself. To go back, the stream goes on from the nearest of a few copies made on the way (kMarks a
+// chapter), or from the chapter's start.
 class Epub {
 public:
-  // One XHTML file, unpacked. With its flow, the lines and the chapter before, a chapter of this size takes up to
-  // about four times as much memory at its peak: a quarter of the 8 MB of PSRAM (docs/apps/reader.md).
-  static constexpr size_t kMaxChapter = 512u * 1024u;
+  // One XHTML file, unpacked: the largest a chapter may be (a whole Bible is about 5 MB). What it costs is the time
+  // to reach a part far into it the first time (prepare()), never more memory.
+  static constexpr uint64_t kMaxChapter = 8u * 1024u * 1024u;
+  static constexpr size_t kPart = 128u * 1024u;
+  static constexpr size_t kMarks = 8;
   static constexpr size_t kMaxPackage = 1024u * 1024u;        // the container, the package, the contents
 
   enum class Error : uint8_t {
@@ -46,14 +56,39 @@ public:
   const std::string& language() const { return language_; }   // dc:language, "de", "cs-CZ", ...; may be empty
   const std::vector<Chapter>& chapters() const { return chapters_; }
 
-  // A chapter as a flow, into `out` (replaced).
+  // The parts of a chapter: its size over kPart, at least one.
+  size_t parts(size_t chapter) const;
+  // Where part `part` starts in the chapter's XHTML; parts(chapter) gives its size.
+  uint64_t partStart(size_t chapter, size_t part) const;
+  // Unpacks and converts at most about `budget` bytes of XHTML towards part `part` of `chapter`. True once
+  // reading the part costs no more than the part itself, or when it cannot be read (part() then says why).
+  bool prepare(size_t chapter, size_t part, uint64_t budget);
+  // A part of a chapter as a flow, into `out` (replaced).
+  Error part(size_t chapter, size_t part, std::string& out);
+  // A whole chapter as a flow, into `out` (replaced): all its parts.
   Error chapter(size_t index, std::string& out);
 
 private:
+  // A place in the stream of a chapter: at the start of part `part`.
+  struct Cursor {
+    InflateStream inflate;
+    flow::XhtmlFlow flow;
+    std::string raw;      // XHTML unpacked and not converted yet
+    uint64_t at = 0;      // XHTML converted
+    size_t part = 0;
+  };
+
   Error package();
   void contents(const std::string& path, bool nav);
+  Error start(size_t chapter);
+  Error seek(size_t chapter, size_t part);
+  // Reads the part the cursor is at, into `sink` (nullptr: away), and stops at the start of the next.
+  Error step(std::string* sink);
 
   Zip zip_;
+  size_t live_ = SIZE_MAX;   // the chapter the cursor is in
+  Cursor cursor_;
+  std::vector<Cursor> marks_;
   std::string title_;
   std::string language_;
   std::vector<Chapter> chapters_;

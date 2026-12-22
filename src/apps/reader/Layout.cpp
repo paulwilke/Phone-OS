@@ -116,6 +116,7 @@ void Layout::build(const std::string& flow, const Style& style, Hyphenate hyphen
   pages_.clear();
   pendingGap_ = 0;
   hyphenRun_ = 0;
+  spaceSearchBytes_ = 0;
   size_t begin = 0;
   while (begin < flow.size()) {
     size_t end = flow.find('\n', begin);
@@ -172,6 +173,10 @@ void Layout::segment(size_t begin, size_t end, bool heading, bool verse) {
   const uint8_t justify = heading || verse ? 0 : kJustify;
 
   size_t pos = begin;
+  // The next space at or after `pos`: searched again only once `pos` has passed it, so that a long run without
+  // spaces is read once, not once for every line.
+  size_t nextSpace = 0;
+  bool spaceKnown = false;
   while (pos < end) {
     // A line: words from `pos` while they fit.
     const bool goesOn = verse && pos != begin;
@@ -183,8 +188,14 @@ void Layout::segment(size_t begin, size_t end, bool heading, bool verse) {
     size_t lineEnd = pos;
     bool done = false;
     while (!done) {
-      size_t wordEnd = text.find(' ', pos);
-      if (wordEnd == std::string_view::npos) wordEnd = end;
+      if (!spaceKnown || nextSpace < pos) {
+        nextSpace = text.find(' ', pos);
+        if (nextSpace == std::string_view::npos) nextSpace = text.size();
+        spaceSearchBytes_ += nextSpace - pos;
+        if (nextSpace > end) nextSpace = end;
+        spaceKnown = true;
+      }
+      const size_t wordEnd = nextSpace;
       const int gap = words ? space : 0;
       const int w = measureCapped(font, text.substr(pos, wordEnd - pos), width - x - gap);
       if (x + gap + w <= width) {
@@ -208,8 +219,24 @@ void Layout::segment(size_t begin, size_t end, bool heading, bool verse) {
         // longer than kWordWindow is looked at only from the line's start to a little past what fits.
         size_t wordStart = pos;
         while (wordStart > begin && text[wordStart - 1] != ' ' && pos - wordStart < kWordWindow) --wordStart;
-        const bool cutStart = wordStart > begin && text[wordStart - 1] != ' ';
-        if (cutStart) wordStart = pos;
+        bool cutStart = wordStart > begin && text[wordStart - 1] != ' ';
+        if (cutStart) {
+          // The window starts inside the run (words joined by no-break spaces): it starts instead where the
+          // letters of the word the line begins in start, so that this word is still hyphenated; only a run of
+          // letters too long for a word stays cut.
+          size_t runStart = pos;
+          size_t letters = 0;
+          while (runStart > begin && letters <= kMaxHyphenRun) {
+            size_t prev = runStart - 1;
+            while (prev > begin && (static_cast<uint8_t>(text[prev]) & 0xC0) == 0x80) --prev;
+            size_t at = prev;
+            if (!isLetter(ui::text::decode(text, at))) break;
+            runStart = prev;
+            ++letters;
+          }
+          cutStart = letters > kMaxHyphenRun;
+          wordStart = cutStart ? pos : runStart;
+        }
         size_t windowEnd = wordEnd;
         bool cutEnd = false;
         if (wordEnd - wordStart > kWordWindow) {

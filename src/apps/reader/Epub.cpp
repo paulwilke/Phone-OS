@@ -39,6 +39,9 @@ bool encryptsText(const std::string& x) {
 }  // namespace
 
 Epub::Error Epub::open(ByteSource& source) {
+  live_ = SIZE_MAX;
+  marks_.clear();
+  cursor_ = Cursor();
   title_.clear();
   language_.clear();
   chapters_.clear();
@@ -197,18 +200,144 @@ void Epub::contents(const std::string& path, bool nav) {
   }
 }
 
+size_t Epub::parts(size_t chapter) const {
+  if (chapter >= chapters_.size()) return 0;
+  const size_t n = (size_t)(chapters_[chapter].size / kPart);
+  return n ? n : 1;
+}
+
+uint64_t Epub::partStart(size_t chapter, size_t part) const {
+  const size_t n = parts(chapter);
+  if (part == 0 || n == 0) return 0;
+  const uint64_t size = chapters_[chapter].size;
+  return part >= n ? size : size * part / n;
+}
+
+Epub::Error Epub::start(size_t chapter) {
+  live_ = SIZE_MAX;
+  marks_.clear();
+  cursor_ = Cursor();
+  const Zip::Entry* entry = zip_.find(chapters_[chapter].path);
+  if (!entry) return Error::Broken;
+  const Error e = fromZip(zip_.stream(*entry, cursor_.inflate, kMaxChapter));
+  if (e != Error::None) return e;
+  live_ = chapter;
+  return Error::None;
+}
+
+// The cursor at the start of the part, or before it as near as a copy or the chapter's start allows.
+Epub::Error Epub::seek(size_t chapter, size_t part) {
+  if (live_ != chapter) return start(chapter);
+  if (cursor_.part == part) return Error::None;
+  const Cursor* best = nullptr;
+  for (const Cursor& m : marks_)
+    if (m.part <= part && (!best || m.part > best->part)) best = &m;
+  if (cursor_.part < part && (!best || best->part <= cursor_.part)) return Error::None;   // on from here
+  if (best) {
+    cursor_ = *best;
+    return Error::None;
+  }
+  std::vector<Cursor> keep = std::move(marks_);   // from the start again; the copies further on still hold
+  const Error e = start(chapter);
+  if (e == Error::None) marks_ = std::move(keep);
+  return e;
+}
+
+Epub::Error Epub::step(std::string* sink) {
+  const size_t n = parts(live_);
+  const uint64_t end = partStart(live_, cursor_.part + 1);
+  std::string away;
+  std::string& out = sink ? *sink : away;
+  Cursor& c = cursor_;
+  while (c.at < end) {
+    if (c.raw.empty()) {
+      const uint64_t want = end - c.at < InflateStream::kInputBlock ? end - c.at : InflateStream::kInputBlock;
+      const InflateResult r = c.inflate.more(c.raw, (size_t)want);
+      if (r == InflateResult::TooLarge) return Error::Broken;
+      if (r == InflateResult::Broken) return c.inflate.unreadable() ? Error::Unreadable : Error::Broken;
+      if (c.raw.empty()) return Error::Broken;   // the data ends before the size the directory gives
+    }
+    const size_t k = (size_t)(end - c.at < c.raw.size() ? end - c.at : c.raw.size());
+    c.flow.feed(std::string_view(c.raw.data(), k));
+    c.raw.erase(0, k);
+    c.at += k;
+    c.flow.take(out);
+    if (!sink) away.clear();
+  }
+  if (c.part + 1 == n) {
+    // The last part: the stream must end here, with nothing after the size the directory gives.
+    std::string after;
+    if (c.inflate.more(after, 1) != InflateResult::Ok || !after.empty() || !c.raw.empty() || !c.inflate.finished())
+      return Error::Broken;
+    out += c.flow.finish();
+  }
+  ++c.part;
+  // A copy now and then, to come back to: kMarks a chapter at most.
+  const size_t every = (n + kMarks - 1) / kMarks;
+  if (c.part < n && c.part % every == 0) {
+    bool have = false;
+    for (const Cursor& m : marks_) have = have || m.part == c.part;
+    if (!have) {
+      Cursor copy;
+      copy.inflate = c.inflate.mark();
+      copy.flow = c.flow;
+      copy.raw = c.raw;
+      copy.at = c.at;
+      copy.part = c.part;
+      marks_.push_back(std::move(copy));
+    }
+  }
+  return Error::None;
+}
+
+bool Epub::prepare(size_t chapter, size_t part, uint64_t budget) {
+  if (chapter >= chapters_.size() || part >= parts(chapter)) return true;
+  if (seek(chapter, part) != Error::None) {
+    live_ = SIZE_MAX;
+    return true;   // part() reads it again and says why
+  }
+  uint64_t spent = 0;
+  while (cursor_.part < part) {
+    if (spent >= budget) return false;
+    const uint64_t from = cursor_.at;
+    if (step(nullptr) != Error::None) {
+      live_ = SIZE_MAX;
+      return true;
+    }
+    spent += cursor_.at - from;
+  }
+  return true;
+}
+
+Epub::Error Epub::part(size_t chapter, size_t part, std::string& out) {
+  out.clear();
+  if (chapter >= chapters_.size()) return Error::NoChapters;
+  if (part >= parts(chapter)) return Error::NoChapters;
+  Error e = seek(chapter, part);
+  while (e == Error::None && cursor_.part < part) e = step(nullptr);
+  if (e == Error::None) e = step(&out);
+  if (e != Error::None) {
+    live_ = SIZE_MAX;   // read again from the start next time (a card that failed once may answer)
+    marks_.clear();
+    out.clear();
+    return e;
+  }
+  if (out.capacity() > out.size() + out.size() / 4 + 4096) out.shrink_to_fit();   // a chapter of pictures has little text
+  return Error::None;
+}
+
 Epub::Error Epub::chapter(size_t index, std::string& out) {
   out.clear();
   if (index >= chapters_.size()) return Error::NoChapters;
-  const Zip::Entry* entry = zip_.find(chapters_[index].path);
-  if (!entry) return Error::Broken;
-  std::string x;
-  const Error e = fromZip(zip_.read(*entry, x, kMaxChapter));
-  if (e != Error::None) return e;
-  out = flow::fromXhtml(x);
-  x.clear();
-  x.shrink_to_fit();
-  if (out.capacity() > out.size() + out.size() / 4 + 4096) out.shrink_to_fit();   // a chapter of pictures has little text
+  std::string piece;
+  for (size_t p = 0; p < parts(index); ++p) {
+    const Error e = part(index, p, piece);
+    if (e != Error::None) {
+      out.clear();
+      return e;
+    }
+    out += piece;
+  }
   return Error::None;
 }
 

@@ -38,6 +38,8 @@ public:
   virtual LocalTime now() = 0;
   // A line for system.log; the app's name comes first by convention ("Recorder: ...").
   virtual void log(const std::string& line) = 0;
+  // Milliseconds since the start, to say in the log how long a piece of work took; 0 where nothing counts them.
+  virtual uint32_t uptimeMs() { return 0; }
 };
 
 // The app's own folder on the card. Names are plain file names (letters, digits, . _ -), never paths: the app

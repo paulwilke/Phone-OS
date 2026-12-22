@@ -347,6 +347,59 @@ void test_layout_time_grows_linearly_with_the_text() {
   }
 }
 
+// Words joined by no-break spaces into a chain longer than the window a word is looked at in: a line that ends
+// inside a word ends with a hyphen, however far into the chain the word starts. The counter-check: a run of letters
+// too long for a word is cut at the column's edge.
+void test_words_deep_in_a_chain_of_no_break_spaces_are_still_hyphenated() {
+  const std::string nbsp = "\xc2\xa0";
+  const char* words[] = {"Holzhacker", "Teuerung", "Gedanken", "herumwaelzte", "Knaebchen", "Maedchen",
+                         "Donaudampfschifffahrtsgesellschaftskapitaen", "schaffen",
+                         "Rindfleischetikettierungsueberwachungsaufgabenuebertragungsgesetz", "einmal",
+                         "Kindern", "Walde"};
+  std::string flow;
+  for (int i = 0; i < 300; ++i) flow += std::string(i ? nbsp : "") + words[i % 12];
+  flow += "\n";
+  auto isLetterByte = [](char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); };
+  for (ui::FontSize size : {ui::FontSize::Text, ui::FontSize::BookLarge, ui::FontSize::BookSmall}) {
+    Layout::Style st = style(228);
+    st.body = &ui::font(size);
+    Layout layout;
+    layout.build(flow, st, german());
+    int cuts = 0;
+    int hyphens = 0;
+    for (size_t i = 0; i + 1 < layout.lines().size(); ++i) {
+      const Layout::Line& l = layout.lines()[i];
+      if (l.flags & Layout::kHyphen) ++hyphens;
+      else if (isLetterByte(flow[l.end - 1]) && isLetterByte(flow[layout.lines()[i + 1].start])) ++cuts;
+    }
+    char what[80];
+    snprintf(what, sizeof(what), "%d cuts, %d hyphens", cuts, hyphens);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(0, cuts, what);
+    TEST_ASSERT_TRUE_MESSAGE(hyphens > 10, what);
+    assertEveryLineFits(layout, 228);
+  }
+  // The counter-check: letters alone, longer than any word.
+  const std::string letters = std::string(2000, 'x') + "\n";
+  Layout layout;
+  layout.build(letters, style(228), german());
+  for (const Layout::Line& l : layout.lines()) TEST_ASSERT_FALSE(l.flags & Layout::kHyphen);
+  TEST_ASSERT_TRUE(layout.lines().size() > 10);
+}
+
+// Each byte is read about once in looking for the next space, however many lines a run without one fills: the
+// search does not start again at every line (on the device, the square of a long run is minutes).
+void test_the_next_space_is_looked_for_once_in_a_long_run() {
+  std::string run;
+  while (run.size() < 128 * 1024) run += "Holzhacker";
+  const std::string flow = "Ein Wort " + run + " und noch eins\n" + kProse;
+  for (int width : {30, 228}) {
+    Layout layout;
+    layout.build(flow, style(width), german());
+    TEST_ASSERT_TRUE(layout.lines().size() > 400);
+    TEST_ASSERT_TRUE_MESSAGE(layout.spaceSearchBytes() <= 2 * flow.size(), std::to_string(layout.spaceSearchBytes()).c_str());
+  }
+}
+
 void test_a_word_wider_than_the_column_is_cut() {
   const std::string flow = "Xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n";
   Layout layout;
@@ -412,6 +465,8 @@ int main(int, char**) {
   RUN_TEST(test_a_tight_line_does_not_break_the_next_word_a_loose_one_does);
   RUN_TEST(test_verse_is_never_hyphenated_even_where_prose_would_be);
   RUN_TEST(test_layout_time_grows_linearly_with_the_text);
+  RUN_TEST(test_words_deep_in_a_chain_of_no_break_spaces_are_still_hyphenated);
+  RUN_TEST(test_the_next_space_is_looked_for_once_in_a_long_run);
   RUN_TEST(test_a_word_wider_than_the_column_is_cut);
   RUN_TEST(test_a_heading_is_never_left_alone_at_the_foot_of_a_page);
   RUN_TEST(test_pages_are_found_again_by_offset_after_a_size_change);

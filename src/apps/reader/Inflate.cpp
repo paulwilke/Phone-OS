@@ -1,7 +1,5 @@
 #include "apps/reader/Inflate.h"
 
-#include <cstdint>
-
 namespace apps {
 namespace reader {
 
@@ -19,67 +17,103 @@ constexpr uint16_t kDistBase[30] = {1,   2,   3,   4,   5,   7,    9,    13,   1
                                     193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577};
 constexpr uint8_t kDistExtra[30] = {0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13};
 
-// A canonical Huffman code: how many codes of each length, and the symbols in code order.
-struct Huffman {
-  uint16_t count[kMaxBits + 1];
-  uint16_t symbol[288];   // the fixed code has 288 literal/length symbols, two of them unused
-};
-
-class Bits {
+// A string as a source, for inflate() on bytes already in memory.
+class ViewSource : public ByteSource {
 public:
-  explicit Bits(std::string_view in) : in_(in) {}
-
-  // `n` bits, first bit in the lowest place; false when the input ends.
-  bool take(int n, uint32_t& value) {
-    while (have_ < n) {
-      if (pos_ >= in_.size()) return false;
-      buffer_ |= (uint32_t)(uint8_t)in_[pos_++] << have_;
-      have_ += 8;
-    }
-    value = buffer_ & ((1u << n) - 1);
-    buffer_ >>= n;
-    have_ -= n;
+  explicit ViewSource(std::string_view bytes) : bytes_(bytes) {}
+  int64_t size() override { return (int64_t)bytes_.size(); }
+  bool read(uint64_t offset, size_t n, std::string& out) override {
+    if (offset > bytes_.size() || bytes_.size() - offset < n) return false;
+    out.assign(bytes_.data() + offset, n);
     return true;
-  }
-  // A stored block starts at the next byte.
-  void align() {
-    buffer_ = 0;
-    have_ = 0;
-  }
-  bool bytes(size_t n, std::string_view& out) {
-    if (in_.size() - pos_ < n) return false;
-    out = in_.substr(pos_, n);
-    pos_ += n;
-    return true;
-  }
-
-  // One symbol of `h`, read a bit at a time: Huffman codes are stored first bit first.
-  int decode(const Huffman& h) {
-    int code = 0, first = 0, index = 0;
-    for (int len = 1; len <= kMaxBits; ++len) {
-      uint32_t bit;
-      if (!take(1, bit)) return -1;
-      code |= (int)bit;
-      const int count = h.count[len];
-      if (code - count < first) return h.symbol[index + (code - first)];
-      index += count;
-      first += count;
-      first <<= 1;
-      code <<= 1;
-    }
-    return -1;   // a code no length gives: the table was incomplete
   }
 
 private:
-  std::string_view in_;
-  size_t pos_ = 0;
-  uint32_t buffer_ = 0;
-  int have_ = 0;
+  std::string_view bytes_;
 };
+
+}  // namespace
+
+void InflateStream::begin(ByteSource& source, uint64_t offset, uint64_t packed, uint64_t size, bool stored) {
+  *this = InflateStream();
+  source_ = &source;
+  offset_ = offset;
+  packed_ = packed;
+  size_ = size;
+  mode_ = stored ? Mode::Raw : Mode::Header;
+}
+
+InflateStream InflateStream::mark() const {
+  InflateStream copy;
+  copy.source_ = source_;
+  copy.offset_ = offset_;
+  copy.packed_ = packed_;
+  copy.size_ = size_;
+  copy.inputStart_ = inputStart_ + inputPos_;   // the read-ahead is left out and read again
+  copy.bits_ = bits_;
+  copy.have_ = have_;
+  copy.mode_ = mode_;
+  copy.last_ = last_;
+  copy.storedLeft_ = storedLeft_;
+  copy.produced_ = produced_;
+  copy.window_ = window_.size() > kWindow ? window_.substr(window_.size() - kWindow) : window_;
+  copy.lit_ = lit_;
+  copy.dist_ = dist_;
+  return copy;
+}
+
+bool InflateStream::byte(uint8_t& value) {
+  if (inputPos_ >= input_.size()) {
+    const uint64_t next = inputStart_ + input_.size();
+    if (!source_ || next >= packed_) return false;
+    const size_t n = (size_t)(packed_ - next < kInputBlock ? packed_ - next : kInputBlock);
+    std::string block;
+    if (!source_->read(offset_ + next, n, block) || block.size() != n) {
+      unreadable_ = true;
+      return false;
+    }
+    input_ = std::move(block);
+    inputStart_ = next;
+    inputPos_ = 0;
+  }
+  value = (uint8_t)input_[inputPos_++];
+  return true;
+}
+
+// `n` bits, first bit in the lowest place; false when the input ends.
+bool InflateStream::take(int n, uint32_t& value) {
+  while (have_ < n) {
+    uint8_t b;
+    if (!byte(b)) return false;
+    bits_ |= (uint32_t)b << have_;
+    have_ += 8;
+  }
+  value = n == 0 ? 0 : bits_ & ((1u << n) - 1);
+  bits_ = n == 32 ? 0 : bits_ >> n;
+  have_ -= n;
+  return true;
+}
+
+// One symbol of `h`, read a bit at a time: Huffman codes are stored first bit first.
+int InflateStream::decode(const Huffman& h) {
+  int code = 0, first = 0, index = 0;
+  for (int len = 1; len <= kMaxBits; ++len) {
+    uint32_t bit;
+    if (!take(1, bit)) return -1;
+    code |= (int)bit;
+    const int count = h.count[len];
+    if (code - count < first) return h.symbol[index + (code - first)];
+    index += count;
+    first += count;
+    first <<= 1;
+    code <<= 1;
+  }
+  return -1;   // a code no length gives: the table was incomplete
+}
 
 // Builds `h` from the code lengths; false for a set of lengths that oversubscribes the code space. An incomplete
 // code is allowed (RFC 1951 permits it for a single distance code); a missing code is caught when decoded.
-bool build(Huffman& h, const uint8_t* lengths, int n) {
+bool InflateStream::build(Huffman& h, const uint8_t* lengths, int n) {
   for (int len = 0; len <= kMaxBits; ++len) h.count[len] = 0;
   for (int s = 0; s < n; ++s) h.count[lengths[s]]++;
   if (h.count[0] == n) return true;   // no codes: only an error if one is used
@@ -97,42 +131,36 @@ bool build(Huffman& h, const uint8_t* lengths, int n) {
   return true;
 }
 
-class Inflater {
-public:
-  Inflater(std::string_view in, std::string& out, size_t limit) : bits_(in), out_(out), limit_(limit) {}
+void InflateStream::emit(char c) {
+  out_->push_back(c);
+  window_.push_back(c);
+  ++produced_;
+  if (window_.size() >= 2 * kWindow) window_.erase(0, window_.size() - kWindow);
+}
 
-  InflateResult run() {
-    out_.clear();
-    uint32_t last = 0;
-    do {
-      uint32_t type;
-      if (!bits_.take(1, last) || !bits_.take(2, type)) return InflateResult::Broken;
-      InflateResult r = InflateResult::Broken;
-      if (type == 0) r = stored();
-      else if (type == 1) r = fixed();
-      else if (type == 2) r = dynamic();
-      if (r != InflateResult::Ok) return r;
-    } while (!last);
+InflateResult InflateStream::header() {
+  if (last_) {
+    mode_ = Mode::Done;
     return InflateResult::Ok;
   }
-
-private:
-  InflateResult stored() {
-    bits_.align();
-    std::string_view head;
-    if (!bits_.bytes(4, head)) return InflateResult::Broken;
-    const uint32_t len = (uint8_t)head[0] | (uint32_t)(uint8_t)head[1] << 8;
-    const uint32_t nlen = (uint8_t)head[2] | (uint32_t)(uint8_t)head[3] << 8;
+  uint32_t last, type;
+  if (!take(1, last) || !take(2, type)) return InflateResult::Broken;
+  last_ = last != 0;
+  if (type == 0) {
+    bits_ = 0;   // a stored block starts at the next byte
+    have_ = 0;
+    uint8_t h[4];
+    for (uint8_t& b : h)
+      if (!byte(b)) return InflateResult::Broken;
+    const uint32_t len = h[0] | (uint32_t)h[1] << 8;
+    const uint32_t nlen = h[2] | (uint32_t)h[3] << 8;
     if ((len ^ 0xFFFF) != nlen) return InflateResult::Broken;
-    std::string_view data;
-    if (!bits_.bytes(len, data)) return InflateResult::Broken;
-    if (out_.size() + len > limit_) return InflateResult::TooLarge;
-    out_.append(data.data(), data.size());
+    storedLeft_ = len;
+    mode_ = Mode::Stored;
     return InflateResult::Ok;
   }
-
-  InflateResult fixed() {
-    uint8_t lengths[288 + kMaxDist];
+  if (type == 1) {
+    uint8_t lengths[288];
     int s = 0;
     for (; s < 144; ++s) lengths[s] = 8;
     for (; s < 256; ++s) lengths[s] = 9;
@@ -141,93 +169,136 @@ private:
     build(lit_, lengths, 288);
     for (int d = 0; d < kMaxDist; ++d) lengths[d] = 5;
     build(dist_, lengths, kMaxDist);
-    return codes();
+    mode_ = Mode::Codes;
+    return InflateResult::Ok;
   }
+  if (type == 2) return dynamicTables();
+  return InflateResult::Broken;
+}
 
-  InflateResult dynamic() {
-    static constexpr uint8_t kOrder[19] = {16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15};
-    uint32_t nlen, ndist, ncode;
-    if (!bits_.take(5, nlen) || !bits_.take(5, ndist) || !bits_.take(4, ncode)) return InflateResult::Broken;
-    nlen += 257;
-    ndist += 1;
-    ncode += 4;
-    if (nlen > kMaxLitLen || ndist > kMaxDist) return InflateResult::Broken;
-    uint8_t lengths[kMaxLitLen + kMaxDist] = {};
-    for (uint32_t i = 0; i < ncode; ++i) {
-      uint32_t v;
-      if (!bits_.take(3, v)) return InflateResult::Broken;
-      lengths[kOrder[i]] = (uint8_t)v;
-    }
-    Huffman lencode;
-    if (!build(lencode, lengths, 19)) return InflateResult::Broken;
-    uint32_t index = 0;
-    while (index < nlen + ndist) {
-      const int symbol = bits_.decode(lencode);
-      if (symbol < 0) return InflateResult::Broken;
-      if (symbol < 16) {
-        lengths[index++] = (uint8_t)symbol;
-        continue;
-      }
-      uint8_t value = 0;
-      uint32_t repeat;
-      if (symbol == 16) {
-        if (index == 0) return InflateResult::Broken;
-        value = lengths[index - 1];
-        if (!bits_.take(2, repeat)) return InflateResult::Broken;
-        repeat += 3;
-      } else if (symbol == 17) {
-        if (!bits_.take(3, repeat)) return InflateResult::Broken;
-        repeat += 3;
-      } else {
-        if (!bits_.take(7, repeat)) return InflateResult::Broken;
-        repeat += 11;
-      }
-      if (index + repeat > nlen + ndist) return InflateResult::Broken;
-      while (repeat--) lengths[index++] = value;
-    }
-    if (lengths[256] == 0) return InflateResult::Broken;   // no end-of-block code
-    if (!build(lit_, lengths, (int)nlen) || !build(dist_, lengths + nlen, (int)ndist)) return InflateResult::Broken;
-    return codes();
+InflateResult InflateStream::dynamicTables() {
+  static constexpr uint8_t kOrder[19] = {16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15};
+  uint32_t nlen, ndist, ncode;
+  if (!take(5, nlen) || !take(5, ndist) || !take(4, ncode)) return InflateResult::Broken;
+  nlen += 257;
+  ndist += 1;
+  ncode += 4;
+  if (nlen > kMaxLitLen || ndist > kMaxDist) return InflateResult::Broken;
+  uint8_t lengths[kMaxLitLen + kMaxDist] = {};
+  for (uint32_t i = 0; i < ncode; ++i) {
+    uint32_t v;
+    if (!take(3, v)) return InflateResult::Broken;
+    lengths[kOrder[i]] = (uint8_t)v;
   }
+  Huffman lencode;
+  if (!build(lencode, lengths, 19)) return InflateResult::Broken;
+  uint32_t index = 0;
+  while (index < nlen + ndist) {
+    const int symbol = decode(lencode);
+    if (symbol < 0) return InflateResult::Broken;
+    if (symbol < 16) {
+      lengths[index++] = (uint8_t)symbol;
+      continue;
+    }
+    uint8_t value = 0;
+    uint32_t repeat;
+    if (symbol == 16) {
+      if (index == 0) return InflateResult::Broken;
+      value = lengths[index - 1];
+      if (!take(2, repeat)) return InflateResult::Broken;
+      repeat += 3;
+    } else if (symbol == 17) {
+      if (!take(3, repeat)) return InflateResult::Broken;
+      repeat += 3;
+    } else {
+      if (!take(7, repeat)) return InflateResult::Broken;
+      repeat += 11;
+    }
+    if (index + repeat > nlen + ndist) return InflateResult::Broken;
+    while (repeat--) lengths[index++] = value;
+  }
+  if (lengths[256] == 0) return InflateResult::Broken;   // no end-of-block code
+  if (!build(lit_, lengths, (int)nlen) || !build(dist_, lengths + nlen, (int)ndist)) return InflateResult::Broken;
+  mode_ = Mode::Codes;
+  return InflateResult::Ok;
+}
 
-  InflateResult codes() {
-    for (;;) {
-      const int symbol = bits_.decode(lit_);
-      if (symbol < 0) return InflateResult::Broken;
-      if (symbol < 256) {
-        if (out_.size() >= limit_) return InflateResult::TooLarge;
-        out_.push_back((char)symbol);
-        continue;
+InflateResult InflateStream::more(std::string& out, size_t want) {
+  out_ = &out;
+  const uint64_t goal = produced_ + want;
+  while (produced_ < goal) {
+    switch (mode_) {
+      case Mode::Done: return InflateResult::Ok;
+      case Mode::Raw: {
+        // A stored entry: the bytes themselves, as many as the size says.
+        if (produced_ >= size_) {
+          mode_ = Mode::Done;
+          return InflateResult::Ok;
+        }
+        uint8_t b;
+        if (!byte(b)) return InflateResult::Broken;
+        emit((char)b);
+        break;
       }
-      if (symbol == 256) return InflateResult::Ok;
-      const int l = symbol - 257;
-      if (l >= 29) return InflateResult::Broken;
-      uint32_t extra;
-      if (!bits_.take(kLenExtra[l], extra)) return InflateResult::Broken;
-      const size_t len = kLenBase[l] + extra;
-      const int d = bits_.decode(dist_);
-      if (d < 0 || d >= kMaxDist) return InflateResult::Broken;
-      if (!bits_.take(kDistExtra[d], extra)) return InflateResult::Broken;
-      const size_t dist = kDistBase[d] + extra;
-      if (dist > out_.size()) return InflateResult::Broken;
-      if (out_.size() + len > limit_) return InflateResult::TooLarge;
-      // The copy may overlap what it writes (a distance shorter than the length repeats a pattern).
-      size_t from = out_.size() - dist;
-      for (size_t i = 0; i < len; ++i) out_.push_back(out_[from + i]);
+      case Mode::Header: {
+        const InflateResult r = header();
+        if (r != InflateResult::Ok) return r;
+        break;
+      }
+      case Mode::Stored: {
+        if (storedLeft_ == 0) {
+          mode_ = Mode::Header;
+          break;
+        }
+        if (produced_ >= size_) return InflateResult::TooLarge;
+        uint8_t b;
+        if (!byte(b)) return InflateResult::Broken;
+        emit((char)b);
+        --storedLeft_;
+        break;
+      }
+      case Mode::Codes: {
+        const int symbol = decode(lit_);
+        if (symbol < 0) return InflateResult::Broken;
+        if (symbol < 256) {
+          if (produced_ >= size_) return InflateResult::TooLarge;
+          emit((char)symbol);
+          break;
+        }
+        if (symbol == 256) {
+          mode_ = Mode::Header;
+          break;
+        }
+        const int l = symbol - 257;
+        if (l >= 29) return InflateResult::Broken;
+        uint32_t extra;
+        if (!take(kLenExtra[l], extra)) return InflateResult::Broken;
+        const size_t len = kLenBase[l] + extra;
+        const int d = decode(dist_);
+        if (d < 0 || d >= kMaxDist) return InflateResult::Broken;
+        if (!take(kDistExtra[d], extra)) return InflateResult::Broken;
+        const size_t dist = kDistBase[d] + extra;
+        if (dist > window_.size()) return InflateResult::Broken;
+        if (produced_ + len > size_) return InflateResult::TooLarge;
+        // The copy may overlap what it writes (a distance shorter than the length repeats a pattern).
+        for (size_t i = 0; i < len; ++i) emit(window_[window_.size() - dist]);
+        break;
+      }
     }
   }
-
-  Bits bits_;
-  std::string& out_;
-  size_t limit_;
-  Huffman lit_;
-  Huffman dist_;
-};
-
-}  // namespace
+  return InflateResult::Ok;
+}
 
 InflateResult inflate(std::string_view in, std::string& out, size_t limit) {
-  return Inflater(in, out, limit).run();
+  out.clear();
+  ViewSource source(in);
+  InflateStream stream;
+  stream.begin(source, 0, in.size(), limit, false);
+  for (;;) {
+    const InflateResult r = stream.more(out, InflateStream::kInputBlock * 4);
+    if (r != InflateResult::Ok) return r;
+    if (stream.finished()) return InflateResult::Ok;
+  }
 }
 
 }  // namespace reader

@@ -11,17 +11,11 @@
 #include <string_view>
 #include <vector>
 
+#include "apps/reader/ByteSource.h"
+#include "apps/reader/Inflate.h"
+
 namespace apps {
 namespace reader {
-
-// Bytes of a file at an offset: a book in the reader's folder on the card, or a string in a test.
-class ByteSource {
-public:
-  virtual ~ByteSource() = default;
-  virtual int64_t size() = 0;   // -1: unreadable
-  // Exactly `n` bytes at `offset` into `out` (replaced); false when they are not there.
-  virtual bool read(uint64_t offset, size_t n, std::string& out) = 0;
-};
 
 class Zip {
 public:
@@ -55,6 +49,8 @@ public:
   // by the sizes the directory gives, checked against the file and against `limit` first: a damaged directory costs
   // no more memory than an entry of `limit` bytes could.
   Error read(const Entry& entry, std::string& out, size_t limit);
+  // The same checks, then `stream` set up to unpack the entry a piece at a time (its size at most `limit`).
+  Error stream(const Entry& entry, InflateStream& stream, uint64_t limit);
 
 private:
   ByteSource* source_ = nullptr;

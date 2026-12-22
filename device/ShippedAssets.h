@@ -477,6 +477,8 @@ reader.error.not-epub = "This book cannot be read."
 reader.error.protected = "This book is copy-protected and cannot be opened."
 reader.error.empty = "This book has no text."
 reader.error.too-large = "A chapter of this book is too large."
+reader.error.skipped = "A part of this book could not be read and is left out."
+reader.opening = "Opening the book ..."
 )phone_os_toml");
 
 constexpr std::string_view kWebEn(R"phone_os_toml(# English — the page of the parents (web interface and configuration form). The device's own words are in ../en.toml.
@@ -1202,6 +1204,8 @@ reader.error.not-epub = "Tuto knihu nelze přečíst."
 reader.error.protected = "Tato kniha je chráněna proti kopírování a nelze ji otevřít."
 reader.error.empty = "Tato kniha neobsahuje text."
 reader.error.too-large = "Kapitola této knihy je příliš velká."
+reader.error.skipped = "Část této knihy nešla přečíst a je vynechána."
+reader.opening = "Kniha se otevírá ..."
 )phone_os_toml");
 
 constexpr std::string_view kWebCs(R"phone_os_toml(# Čeština — stránka pro rodiče (webové rozhraní a konfigurační formulář). Slova telefonu jsou v ../cs.toml.
@@ -1932,6 +1936,8 @@ reader.error.not-epub = "Dieses Buch lässt sich nicht lesen."
 reader.error.protected = "Dieses Buch hat einen Kopierschutz und lässt sich nicht öffnen."
 reader.error.empty = "Dieses Buch enthält keinen Text."
 reader.error.too-large = "Ein Kapitel dieses Buchs ist zu groß."
+reader.error.skipped = "Ein Teil dieses Buchs ließ sich nicht lesen und wird übersprungen."
+reader.opening = "Das Buch wird geöffnet ..."
 )phone_os_toml");
 
 constexpr std::string_view kWebDe(R"phone_os_toml(# Deutsch — die Seite der Eltern (Webseite und Konfigurationsformular). Die Wörter des Geräts stehen in ../de.toml.
@@ -2660,6 +2666,8 @@ reader.error.not-epub = "Ce livre ne peut pas être lu."
 reader.error.protected = "Ce livre est protégé contre la copie et ne peut pas être ouvert."
 reader.error.empty = "Ce livre ne contient pas de texte."
 reader.error.too-large = "Un chapitre de ce livre est trop long."
+reader.error.skipped = "Une partie de ce livre n'a pas pu être lue et est sautée."
+reader.opening = "Ouverture du livre ..."
 )phone_os_toml");
 
 constexpr std::string_view kWebFr(R"phone_os_toml(# Français — la page des parents (interface web et formulaire de configuration). Les mots de l'appareil sont dans ../fr.toml.
@@ -3383,6 +3391,8 @@ reader.error.not-epub = "Túto knihu nemožno prečítať."
 reader.error.protected = "Táto kniha je chránená proti kopírovaniu a nedá sa otvoriť."
 reader.error.empty = "Táto kniha neobsahuje text."
 reader.error.too-large = "Kapitola tejto knihy je príliš veľká."
+reader.error.skipped = "Časť tejto knihy sa nedala prečítať a je vynechaná."
+reader.opening = "Kniha sa otvára ..."
 )phone_os_toml");
 
 constexpr std::string_view kWebSk(R"phone_os_toml(# Slovenčina — stránka rodičov (webové rozhranie a konfiguračný formulár). Slová zariadenia sú v ../sk.toml.

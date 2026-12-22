@@ -28,13 +28,26 @@ struct FakeServices : Services {
   std::vector<std::string> lines;
   Conditions conditions() override { return c; }
   LocalTime now() override { return {true, 2026, 12, 21, 15, 0, 0}; }
+  uint32_t ms = 0;
+  uint32_t uptimeMs() override { return ms += 3; }
   void log(const std::string& line) override { lines.push_back(line); }
-  bool logged(const std::string& part) const {
-    for (const std::string& l : lines)
-      if (l.find(part) != std::string::npos) return true;
-    return false;
+  bool logged(const std::string& part) const { return count(part) > 0; }
+  int count(const std::string& part) const {
+    int n = 0;
+    for (const std::string& l : lines) n += l.find(part) != std::string::npos;
+    return n;
   }
 };
+
+// About `bytes` of XHTML paragraphs, numbered: a novel in one file.
+std::string novel(size_t bytes) {
+  std::string out;
+  for (int i = 0; out.size() < bytes; ++i)
+    out += "<p>Absatz " + std::to_string(i) +
+           ": Es war einmal ein armer Holzhacker, der wohnte mit seiner Frau und seinen zwei Kindern vor einem "
+           "grossen Walde. Er hatte wenig zu beissen und zu brechen.</p>";
+  return out;
+}
 
 std::string prose(int paragraphs) {
   std::string t = "Ein Titel\n\n";
@@ -67,6 +80,12 @@ struct Rig {
     std::string s;
     store.read("/books/reader.pos", s, 100000);
     return s;
+  }
+  // The line of a book in the state file.
+  std::string line(const std::string& name) {
+    const std::string s = state();
+    const size_t at = s.find("book\t" + name + "\t");
+    return at == std::string::npos ? std::string() : s.substr(at, s.find('\n', at) - at);
   }
 };
 
@@ -167,20 +186,22 @@ void test_a_state_file_that_cannot_be_read_is_never_written_over() {
   const std::string saved = r.state();
   TEST_ASSERT_TRUE(saved.find("lang.txt") != std::string::npos);
   // Another start of the device, on a card that refuses every read of it for a while.
+  r.store.put("/books/mitte.txt", prose(40));
   Reader fresh(r.folder, r.services);
   fresh.setArea(228, 200);
   r.store.failNextReads(3);
   fresh.enter();
   TEST_ASSERT_EQUAL_INT(Shelf::kDefaultSize, fresh.textSize());
   fresh.setTextSize(0);
-  TEST_ASSERT_TRUE(fresh.open("kurz.txt"));
-  fresh.next();
+  TEST_ASSERT_TRUE(fresh.open("mitte.txt"));
+  for (int i = 0; i < 3; ++i) fresh.next();
   fresh.leave();
   for (int i = 0; i < 10; ++i) fresh.poll(Reader::kSaveEveryMs * (i + 2));
   TEST_ASSERT_EQUAL_STRING(saved.c_str(), r.state().c_str());   // nothing written over
-  // The card answers again: the next visit has the places and the size.
+  // The card answers again: the next visit has the places and the size, and the place read meanwhile.
   fresh.enter();
   TEST_ASSERT_EQUAL_INT(2, fresh.textSize());
+  TEST_ASSERT_TRUE(fresh.shelf().find("mitte.txt")->offset > 0);
   TEST_ASSERT_TRUE(fresh.open("lang.txt"));
   TEST_ASSERT_EQUAL_size_t(page, fresh.page());
   // The counter-check: without a state file the shelf saves.
@@ -195,6 +216,96 @@ void test_a_state_file_that_cannot_be_read_is_never_written_over() {
   std::string written;
   TEST_ASSERT_TRUE(store.read("/books/reader.pos", written, 100000));
   TEST_ASSERT_TRUE(written.find("kurz.txt") != std::string::npos);
+}
+
+// A listing that comes back short (a refused directory read ends it early, and it still counts as an answer)
+// costs no place: the state file is asked for itself before it counts as missing, and a book that was missing
+// from one listing has its place again at the next.
+void test_a_short_listing_costs_no_place() {
+  Rig r;
+  r.reader.enter();
+  TEST_ASSERT_TRUE(r.reader.open("lang.txt"));
+  for (int i = 0; i < 6; ++i) r.reader.next();
+  r.reader.leave();
+  const std::string before = r.line("lang.txt");
+  TEST_ASSERT_FALSE(before.empty());
+  // Another start of the device: its first listing is empty.
+  Reader fresh(r.folder, r.services);
+  fresh.setArea(228, 200);
+  r.store.shortNextLists(1);
+  fresh.enter();
+  TEST_ASSERT_EQUAL_size_t(0, fresh.shelf().books().size());
+  fresh.leave();
+  fresh.enter();
+  for (int i = 0; i < 5; ++i) fresh.poll(Reader::kSaveEveryMs * (i + 2));
+  fresh.leave();
+  TEST_ASSERT_EQUAL_STRING(before.c_str(), r.line("lang.txt").c_str());
+  TEST_ASSERT_TRUE(fresh.shelf().find("lang.txt")->offset > 0);
+  // The state file alone missing from the listing, and its size refused too: its text is asked for.
+  Reader third(r.folder, r.services);
+  third.setArea(228, 200);
+  r.store.hideFromNextList("reader.pos");
+  r.store.refuseNextSizes(1);
+  third.enter();
+  TEST_ASSERT_TRUE(third.shelf().find("lang.txt")->offset > 0);
+  // A running device: one listing misses the book read, a book is read meanwhile, then the listing is whole.
+  r.store.hideFromNextList("lang.txt");
+  third.leave();
+  third.enter();
+  TEST_ASSERT_NULL(third.shelf().find("lang.txt"));
+  TEST_ASSERT_TRUE(third.open("kurz.txt"));
+  third.next();
+  third.leave();   // saved: lang.txt is still on the card under its name and size, and keeps its line
+  third.enter();
+  TEST_ASSERT_TRUE(third.shelf().find("lang.txt")->offset > 0);
+  third.leave();
+  TEST_ASSERT_TRUE(r.state().find("lang.txt") != std::string::npos);
+  TEST_ASSERT_TRUE(r.state().find("kurz.txt") != std::string::npos);
+  // A book taken off the card loses its line at the next save (the counter-check of the above).
+  r.store.remove("/books/lang.txt");
+  third.enter();
+  TEST_ASSERT_TRUE(third.open("kurz.txt"));
+  third.next();
+  third.leave();
+  TEST_ASSERT_TRUE(r.state().find("lang.txt") == std::string::npos);
+}
+
+// A state file that can never be read (a bad block) is not written over at once, and the log says so once; after
+// Shelf::kUnreadableVisits visits it is written anew from what the shelf holds, so that places are kept again.
+void test_a_state_file_that_never_reads_is_written_anew_after_some_visits() {
+  Rig r;
+  r.reader.enter();
+  TEST_ASSERT_TRUE(r.reader.open("lang.txt"));
+  r.reader.leave();
+  const std::string before = r.state();
+  const std::string path = "/books/reader.pos";
+  auto onCard = [&] {
+    r.store.refuseReads("");
+    const std::string s = r.state();
+    r.store.refuseReads(path);
+    return s;
+  };
+  r.store.refuseReads(path);
+  Reader fresh(r.folder, r.services);
+  fresh.setArea(228, 200);
+  for (int visit = 1; visit < Shelf::kUnreadableVisits; ++visit) {
+    fresh.enter();
+    TEST_ASSERT_TRUE(fresh.open("kurz.txt"));
+    fresh.next();
+    fresh.leave();
+    TEST_ASSERT_EQUAL_STRING(before.c_str(), onCard().c_str());
+  }
+  TEST_ASSERT_EQUAL_INT(1, r.services.count("Reader: the file of the places (books/reader.pos) cannot be read"));
+  fresh.enter();
+  TEST_ASSERT_TRUE(fresh.open("kurz.txt"));
+  fresh.leave();
+  TEST_ASSERT_EQUAL_INT(1, r.services.count("is written anew"));
+  r.store.refuseReads("");
+  TEST_ASSERT_TRUE(r.state().find("kurz.txt") != std::string::npos);
+  Reader later(r.folder, r.services);
+  later.setArea(228, 200);
+  later.enter();
+  TEST_ASSERT_TRUE(later.shelf().find("kurz.txt")->lastRead > 0);
 }
 
 // A full card refuses the save: leaving and coming back (a call) keeps the place and the size from memory, which
@@ -230,7 +341,7 @@ void test_a_refused_save_loses_nothing_while_the_device_runs() {
   r.store.failLists(false);
   r.store.failAllWrites(false);
   r.reader.leave();
-  Shelf onCard(r.folder);
+  Shelf onCard(r.folder, r.services);
   onCard.scan();
   TEST_ASSERT_EQUAL_INT(0, onCard.textSize());
   TEST_ASSERT_TRUE(onCard.find("lang.txt")->offset > 0);
@@ -375,10 +486,10 @@ void test_going_back_into_a_chapter_shows_its_last_page() {
   TEST_ASSERT_EQUAL_size_t(r.reader.layout().pageCount() - 1, r.reader.page());
 }
 
-// A chapter that cannot be read leaves the reader where it was, on the same page, and its error is over once
-// another chapter is read: it does not stop the turning of pages later (a chapter of pictures alone is passed
-// over). The book: a long chapter, a damaged one, a short one, one of pictures, a last one.
-void test_a_chapter_that_cannot_be_read_neither_moves_the_page_nor_stops_later_turns() {
+// A chapter that cannot be read is passed over with a notice: the next turn goes on behind it and says that a part
+// was left out, and the turn after says nothing any more. A card that does not answer leaves the page as it is,
+// with its error. The book: a long chapter, a damaged one, a short one, one of pictures, a last one.
+void test_a_chapter_that_cannot_be_read_is_passed_over_with_a_notice() {
   Rig r;
   std::string longText;
   for (int i = 0; i < 30; ++i) longText += "<p>Absatz " + std::to_string(i) + ": Es war einmal ein armer Holzhacker, der wohnte vor einem grossen Walde.</p>";
@@ -389,18 +500,167 @@ void test_a_chapter_that_cannot_be_read_neither_moves_the_page_nor_stops_later_t
                                                               {{}, damaged}));
   r.reader.enter();
   TEST_ASSERT_TRUE(r.reader.open("luecke.epub"));
-  for (int i = 0; i < 3; ++i) TEST_ASSERT_TRUE(r.reader.next());
-  TEST_ASSERT_EQUAL_size_t(3, r.reader.page());
-  TEST_ASSERT_FALSE(r.reader.goToChapter(1));
-  TEST_ASSERT_TRUE(r.reader.lastError() != BookError::None);
-  TEST_ASSERT_EQUAL_size_t(0, r.reader.chapter());
-  TEST_ASSERT_EQUAL_size_t(3, r.reader.page());   // still on its page
-  TEST_ASSERT_TRUE(r.reader.goToChapter(2));
-  TEST_ASSERT_EQUAL(BookError::None, r.reader.lastError());
-  TEST_ASSERT_FALSE(r.reader.goToChapter(1));   // an error while in chapter 2
-  TEST_ASSERT_TRUE(r.reader.next());            // the next turn is not stopped by it
+  while (r.reader.chapter() == 0 && r.reader.next()) {
+  }
+  TEST_ASSERT_EQUAL_size_t(2, r.reader.chapter());   // past the damaged one
+  TEST_ASSERT_TRUE(r.reader.skipped());
+  TEST_ASSERT_EQUAL(BookError::NotEpub, r.reader.lastError());
+  TEST_ASSERT_TRUE(r.services.logged("Reader: chapter 2 could not be read"));
+  TEST_ASSERT_TRUE(r.reader.next());                  // past the pictures, which are no error
   TEST_ASSERT_EQUAL_size_t(4, r.reader.chapter());
+  TEST_ASSERT_FALSE(r.reader.skipped());
   TEST_ASSERT_EQUAL(BookError::None, r.reader.lastError());
+  // Back: over the damaged chapter again, to the last page of the first.
+  TEST_ASSERT_TRUE(r.reader.goToChapter(2));
+  TEST_ASSERT_TRUE(r.reader.previous());
+  TEST_ASSERT_EQUAL_size_t(0, r.reader.chapter());
+  TEST_ASSERT_EQUAL_size_t(r.reader.layout().pageCount() - 1, r.reader.page());
+  TEST_ASSERT_TRUE(r.reader.skipped());
+  // From the contents, straight to the damaged chapter: the one after it, with the notice.
+  TEST_ASSERT_TRUE(r.reader.goToChapter(1));
+  TEST_ASSERT_EQUAL_size_t(2, r.reader.chapter());
+  TEST_ASSERT_TRUE(r.reader.skipped());
+  // A card that does not answer: the page stays, with the error, and nothing is passed over.
+  TEST_ASSERT_TRUE(r.reader.goToChapter(0));
+  TEST_ASSERT_TRUE(r.reader.next());
+  const size_t page = r.reader.page();
+  r.store.failNextReads(1000);
+  TEST_ASSERT_FALSE(r.reader.goToChapter(4));
+  TEST_ASSERT_EQUAL(BookError::Unreadable, r.reader.lastError());
+  TEST_ASSERT_FALSE(r.reader.skipped());
+  TEST_ASSERT_EQUAL_size_t(0, r.reader.chapter());
+  TEST_ASSERT_EQUAL_size_t(page, r.reader.page());
+  // Reads refused (the getting ready and the reading each try once), the chapter after it readable: the reader
+  // still stays, it does not pass over a chapter that the card may give at the next try.
+  r.store.failNextReads(2);
+  TEST_ASSERT_FALSE(r.reader.goToChapter(2));
+  TEST_ASSERT_EQUAL(BookError::Unreadable, r.reader.lastError());
+  TEST_ASSERT_EQUAL_size_t(0, r.reader.chapter());
+  TEST_ASSERT_TRUE(r.reader.goToChapter(2));   // the next try
+  TEST_ASSERT_FALSE(r.reader.skipped());
+  r.store.failNextReads(0);
+  // A book whose place is in the damaged chapter opens behind it, with the notice.
+  r.reader.goToChapter(2);
+  r.reader.close();
+  ShelfBook* b = r.reader.shelf().find("luecke.epub");
+  TEST_ASSERT_NOT_NULL(b);
+  b->chapter = 1;
+  b->offset = 0;
+  TEST_ASSERT_TRUE(r.reader.open("luecke.epub"));
+  TEST_ASSERT_EQUAL_size_t(2, r.reader.chapter());
+  TEST_ASSERT_TRUE(r.reader.skipped());
+  // A place in a damaged last chapter: nothing from there on can be read, the book opens at its start.
+  r.store.put("/books/ende.epub", ziptest::epubWithChapters({longText, "<p>Kurz.</p>", "<p>kaputt</p>"},
+                                                            {{}, {}, damaged}));
+  r.reader.close();
+  r.reader.leave();
+  r.reader.enter();
+  ShelfBook* e = r.reader.shelf().find("ende.epub");
+  TEST_ASSERT_NOT_NULL(e);
+  e->chapter = 2;
+  TEST_ASSERT_TRUE(r.reader.open("ende.epub"));
+  TEST_ASSERT_EQUAL_size_t(0, r.reader.chapter());
+  TEST_ASSERT_TRUE(r.reader.skipped());
+}
+
+// A novel in one XHTML file of 600 KB between a cover and a colophon opens on the cover and reads through all of
+// it, a part at a time (each part a chapter here, the contents naming the chapter once). Every chapter shown logs
+// one line with its times, for reading over USB.
+void test_a_novel_in_one_file_reads_through_in_parts() {
+  Rig r;
+  r.store.put("/books/roman.epub",
+              ziptest::epubWithChapters({"<p>Titelbild</p>", novel(600 * 1024), "<p>Kolophon.</p>"},
+                                        {{}, [] { ziptest::ZipEntryOptions o; o.deflate = true; return o; }(), {}},
+                                        true, {"Titel", "Der Roman", "Kolophon"}));
+  r.reader.enter();
+  TEST_ASSERT_TRUE(r.reader.open("roman.epub"));
+  TEST_ASSERT_EQUAL_size_t(0, r.reader.chapter());
+  const size_t chapters = r.reader.chapterCount();
+  TEST_ASSERT_TRUE(chapters >= 6);   // cover, 4 or more parts, colophon
+  const std::vector<std::string> contents = r.reader.contents();
+  TEST_ASSERT_EQUAL_size_t(chapters, contents.size());
+  TEST_ASSERT_EQUAL_STRING("Der Roman", contents[1].c_str());
+  for (size_t c = 2; c + 1 < chapters; ++c) TEST_ASSERT_EQUAL_STRING("", contents[c].c_str());
+  TEST_ASSERT_EQUAL_STRING("Kolophon", contents[chapters - 1].c_str());
+  TEST_ASSERT_EQUAL_INT(1, r.services.count("Reader: chapter 1 of "));
+  r.reader.setTextSize(2);   // laid out again: no second line
+  r.reader.layout();
+  TEST_ASSERT_EQUAL_INT(1, r.services.count("Reader: chapter 1 of "));
+  TEST_ASSERT_TRUE(r.services.logged(" bytes of text read in "));
+  TEST_ASSERT_TRUE(r.services.logged(" ms, laid out in "));
+  uint16_t read = 0;
+  std::string seen;
+  int turns = 0;
+  while (r.reader.next()) {
+    TEST_ASSERT_FALSE(r.reader.skipped());
+    TEST_ASSERT_TRUE(r.reader.perMille() >= read);
+    read = r.reader.perMille();
+    if (r.reader.page() == 0) seen += std::to_string(r.reader.chapter()) + " ";
+    ++turns;
+  }
+  TEST_ASSERT_EQUAL_size_t(chapters - 1, r.reader.chapter());
+  TEST_ASSERT_TRUE(r.reader.atEnd());
+  TEST_ASSERT_TRUE(turns > 500);
+  std::string all;
+  for (size_t c = 1; c < chapters; ++c) all += std::to_string(c) + " ";
+  TEST_ASSERT_EQUAL_STRING(all.c_str(), seen.c_str());
+  for (size_t c = 1; c <= chapters; ++c)
+    TEST_ASSERT_EQUAL_INT(1, r.services.count("Reader: chapter " + std::to_string(c) + " of " + std::to_string(chapters) + ": "));
+  TEST_ASSERT_TRUE(r.reader.layout().lines().size() > 0);
+}
+
+// A place far into a long chapter is reached over several passes of the loop, the page saying so meanwhile; a turn
+// waits. A place near the start needs no wait.
+void test_a_place_far_into_a_long_chapter_is_reached_over_several_passes() {
+  Rig r;
+  r.store.put("/books/bibel.epub", ziptest::epubWithChapters({novel(3 * 1024 * 1024)}));
+  r.reader.enter();
+  TEST_ASSERT_TRUE(r.reader.open("bibel.epub"));
+  TEST_ASSERT_FALSE(r.reader.waiting());
+  const size_t last = r.reader.chapterCount() - 1;
+  TEST_ASSERT_TRUE(last >= 20);
+  for (int i = 0; i < 3; ++i) r.reader.next();
+  TEST_ASSERT_TRUE(r.reader.goToChapter(last));
+  TEST_ASSERT_TRUE(r.reader.waiting());
+  r.reader.setArea(200, 180);   // a new size meanwhile: the place being reached (the start) stays
+  TEST_ASSERT_FALSE(r.reader.next());
+  TEST_ASSERT_FALSE(r.reader.atEnd());
+  int passes = 0;
+  while (r.reader.waiting() && passes < 100) {
+    r.poll();
+    ++passes;
+  }
+  TEST_ASSERT_FALSE(r.reader.waiting());
+  TEST_ASSERT_TRUE(passes >= 4);   // 3 MB in steps of Reader::kStepBytes
+  TEST_ASSERT_EQUAL_size_t(last, r.reader.chapter());
+  TEST_ASSERT_EQUAL_size_t(0, r.reader.page());
+  TEST_ASSERT_TRUE(r.services.logged("Reader: reached after "));
+  r.reader.setArea(228, 200);   // as the fresh reader below
+  for (int i = 0; i < 3; ++i) r.reader.next();
+  const size_t page = r.reader.page();
+  // Another start of the device: the book opens there again, over several passes.
+  r.reader.leave();
+  Reader fresh(r.folder, r.services);
+  fresh.setArea(228, 200);
+  fresh.enter();
+  TEST_ASSERT_TRUE(fresh.open("bibel.epub"));
+  TEST_ASSERT_TRUE(fresh.waiting());
+  for (int i = 0; i < 100 && fresh.waiting(); ++i) fresh.poll(1000 + i * 100);
+  TEST_ASSERT_EQUAL_size_t(last, fresh.chapter());
+  TEST_ASSERT_EQUAL_size_t(page, fresh.page());
+  // The card stops answering on the way: the book is closed with the reason, not opened elsewhere.
+  fresh.leave();
+  Reader third(r.folder, r.services);
+  third.setArea(228, 200);
+  third.enter();
+  TEST_ASSERT_TRUE(third.open("bibel.epub"));
+  TEST_ASSERT_TRUE(third.waiting());
+  r.store.failNextReads(1000000);
+  for (int i = 0; i < 100 && third.waiting(); ++i) third.poll(1000 + i * 100);
+  TEST_ASSERT_FALSE(third.isOpen());
+  TEST_ASSERT_EQUAL(BookError::Unreadable, third.lastError());
+  TEST_ASSERT_TRUE(r.services.logged("Reader: a book could not be opened: the card gave no bytes"));
+  r.store.failNextReads(0);
 }
 
 void test_the_place_is_kept_when_the_page_is_left_and_on_another_reader() {
@@ -414,7 +674,7 @@ void test_the_place_is_kept_when_the_page_is_left_and_on_another_reader() {
   r.reader.leave();   // a call, the lock, the home key
   TEST_ASSERT_FALSE(r.reader.isOpen());
   {
-    Shelf onCard(r.folder);
+    Shelf onCard(r.folder, r.services);
     onCard.scan();
     TEST_ASSERT_EQUAL_UINT16(read, onCard.find("lang.txt")->perMille);
     TEST_ASSERT_TRUE(onCard.find("lang.txt")->offset > 0);
@@ -443,7 +703,7 @@ void test_the_place_is_saved_every_minute_while_reading() {
   r.reader.next();
   r.poll();
   auto savedOffset = [&r]() {
-    Shelf onCard(r.folder);
+    Shelf onCard(r.folder, r.services);
     onCard.scan();
     return onCard.find("lang.txt")->offset;
   };
@@ -521,13 +781,17 @@ int main(int, char**) {
   RUN_TEST(test_a_replaced_file_forgets_its_place);
   RUN_TEST(test_a_damaged_state_file_is_ignored);
   RUN_TEST(test_a_state_file_that_cannot_be_read_is_never_written_over);
+  RUN_TEST(test_a_short_listing_costs_no_place);
+  RUN_TEST(test_a_state_file_that_never_reads_is_written_anew_after_some_visits);
   RUN_TEST(test_a_refused_save_loses_nothing_while_the_device_runs);
   RUN_TEST(test_an_epub_is_marked_on_the_card_before_it_is_opened_for_its_title);
   RUN_TEST(test_a_long_text_file_is_read_in_parts_that_lose_nothing);
   RUN_TEST(test_a_long_utf16_text_file_is_read_in_parts_that_lose_nothing);
   RUN_TEST(test_pages_turn_through_the_chapters_of_an_epub);
   RUN_TEST(test_going_back_into_a_chapter_shows_its_last_page);
-  RUN_TEST(test_a_chapter_that_cannot_be_read_neither_moves_the_page_nor_stops_later_turns);
+  RUN_TEST(test_a_chapter_that_cannot_be_read_is_passed_over_with_a_notice);
+  RUN_TEST(test_a_novel_in_one_file_reads_through_in_parts);
+  RUN_TEST(test_a_place_far_into_a_long_chapter_is_reached_over_several_passes);
   RUN_TEST(test_the_place_is_kept_when_the_page_is_left_and_on_another_reader);
   RUN_TEST(test_the_place_is_saved_every_minute_while_reading);
   RUN_TEST(test_a_larger_text_keeps_the_place);
