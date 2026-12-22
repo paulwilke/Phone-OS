@@ -13,6 +13,7 @@
 #include <apps/reader/Reader.h>
 #include <apps/reader/Shelf.h>
 #include <fakes/FakeConfigStore.h>
+#include <ui/Fonts.h>
 #include <ui/Text.h>
 
 using namespace apps;
@@ -790,20 +791,31 @@ void test_books_with_the_same_title_say_their_file_names() {
     for (const std::string& l : Shelf::labels(books)) all += l + "|";
     return all;
   };
-  // gedichte.txt begins with "Erlkönig", the title of erlkoenig.txt too.
-  TEST_ASSERT_EQUAL_STRING("Erlkönig (erlkoenig)|Erlkönig (gedichte)|Max und Moritz|",
+  // gedichte.txt begins with "Erlkönig", the title of erlkoenig.txt too: the file not named after it gives its name.
+  TEST_ASSERT_EQUAL_STRING("Erlkönig|Gedichte|Max und Moritz|",
                            labels({book("erlkoenig.txt", "Erlkönig"), book("gedichte.txt", "Erlkönig"),
                                    book("max.epub", "Max und Moritz")}).c_str());
-  // Case aside, the Czech and Slovak capitals too (Š, Ň, Ď).
-  TEST_ASSERT_EQUAL_STRING("DÁŠEŇKA (velka)|Dášeňka (mala)|ĎURKO (a)|ďurko (b)|",
-                           labels({book("velka.txt", "DÁŠEŇKA"), book("mala.txt", "Dášeňka"), book("a.txt", "ĎURKO"),
-                                   book("b.txt", "ďurko")}).c_str());
-  // Only the extension tells them apart: the whole file name.
+  // Named after the title: case, accents, spaces and dashes aside, an umlaut as "oe" or as "o". The other's name
+  // starts with a capital, "-" and "_" are spaces.
+  TEST_ASSERT_EQUAL_STRING("Gesammelte werke|Erlkönig|",
+                           labels({book("gesammelte-werke.txt", "Erlkönig"), book("Erlkonig.epub", "Erlkönig")}).c_str());
+  TEST_ASSERT_EQUAL_STRING("Max und Moritz|Max|",
+                           labels({book("max-und-moritz.epub", "Max und Moritz"), book("max.txt", "Max und Moritz")}).c_str());
+  TEST_ASSERT_EQUAL_STRING("Große Straße|Lesebuch|",
+                           labels({book("grosse_strasse.txt", "Große Straße"), book("lesebuch.txt", "Große Straße")}).c_str());
+  TEST_ASSERT_EQUAL_STRING("DÁŠEŇKA|Čítanka pro děti|",
+                           labels({book("dasenka.txt", "DÁŠEŇKA"), book("čítanka_pro-děti.txt", "Dášeňka")}).c_str());
+  // Both named after it, or both not: their names would be the same again, so title and file name.
   TEST_ASSERT_EQUAL_STRING("Max und Moritz (Max.txt)|Max und Moritz (max.epub)|",
                            labels({book("Max.txt", "Max und Moritz"), book("max.epub", "Max und Moritz")}).c_str());
+  TEST_ASSERT_EQUAL_STRING("Erlkönig (erlkoenig.txt)|Erlkönig (erlkoenig.epub)|",
+                           labels({book("erlkoenig.txt", "Erlkönig"), book("erlkoenig.epub", "Erlkönig")}).c_str());
+  // A file's name that is another book's title: both say their titles and file names.
+  TEST_ASSERT_EQUAL_STRING("Erlkönig (gedichte)|Gedichte (anthologie)|Erlkönig|",
+                           labels({book("gedichte.txt", "Erlkönig"), book("anthologie.epub", "Gedichte"),
+                                   book("erlkoenig.txt", "Erlkönig")}).c_str());
   // A book without a title, shown by its file name, that another book has as its title.
-  TEST_ASSERT_EQUAL_STRING("erlkönig.txt|Erlkönig (gedichte)|",
-                           labels({book("erlkönig.txt", ""), book("gedichte.txt", "Erlkönig")}).c_str());
+  TEST_ASSERT_EQUAL_STRING("erlkönig|Gedichte|", labels({book("erlkönig.txt", ""), book("gedichte.txt", "Erlkönig")}).c_str());
   TEST_ASSERT_EQUAL_STRING("anfang.txt|anfang.epub|kleines buch|",
                            labels({book("anfang.txt", ""), book("anfang.epub", ""), book("kleines_buch.txt", "")}).c_str());
   // Titles that only look alike stay as they are: a title is the same only letter for letter, case aside.
@@ -1170,6 +1182,28 @@ void test_a_larger_text_keeps_the_place() {
   TEST_ASSERT_EQUAL_INT(2, r.reader.textSize());   // there are three sizes
 }
 
+// The small size's lines stand two pixels further apart than its font has them, 22 pixels instead of 20; the
+// other sizes keep their fonts' line heights. One long paragraph fills each page with whole lines; 210 pixels hold 10
+// lines of 21 but 9 of 22.
+void test_the_small_size_has_its_lines_two_pixels_further_apart() {
+  Rig r;
+  std::string para;
+  for (int i = 0; i < 80; ++i) para += "Es war einmal ein armer Holzhacker, der wohnte vor einem grossen Walde. ";
+  r.store.put("/books/absatz.txt", para + "\n");
+  r.reader.setArea(228, 210);
+  r.reader.enter();
+  TEST_ASSERT_TRUE(r.reader.open("absatz.txt"));
+  const int heights[] = {ui::font(ui::FontSize::BookSmall).lineHeight() + 2, ui::font(ui::FontSize::Text).lineHeight(),
+                         ui::font(ui::FontSize::BookLarge).lineHeight()};
+  TEST_ASSERT_EQUAL_INT(22, heights[0]);
+  for (int size = 0; size < 3; ++size) {
+    r.reader.setTextSize(size);
+    const Layout& l = r.reader.layout();
+    TEST_ASSERT_TRUE(l.pageCount() > 2);
+    TEST_ASSERT_EQUAL_size_t(210 / heights[size], l.endLine(1) - l.firstLine(1));
+  }
+}
+
 void test_school_time_closes_the_book_and_refuses_one() {
   Rig r;
   r.reader.enter();
@@ -1243,6 +1277,7 @@ int main(int, char**) {
   RUN_TEST(test_the_place_is_kept_when_the_page_is_left_and_on_another_reader);
   RUN_TEST(test_the_place_is_saved_every_minute_while_reading);
   RUN_TEST(test_a_larger_text_keeps_the_place);
+  RUN_TEST(test_the_small_size_has_its_lines_two_pixels_further_apart);
   RUN_TEST(test_school_time_closes_the_book_and_refuses_one);
   RUN_TEST(test_books_that_cannot_be_read_say_why_and_leave_the_shelf);
   return UNITY_END();

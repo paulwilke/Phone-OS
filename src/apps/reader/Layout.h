@@ -46,6 +46,7 @@ public:
     const ui::Font* heading = nullptr;
     int width = 0;    // of the text column
     int height = 0;   // of a page
+    int leading = 0;  // pixels the body's lines stand further apart than its font says
   };
 
   struct Line {

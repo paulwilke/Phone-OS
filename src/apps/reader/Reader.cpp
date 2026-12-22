@@ -26,6 +26,11 @@ ui::FontSize bodyFont(int size) {
   return size <= 0 ? ui::FontSize::BookSmall : size == 1 ? ui::FontSize::Text : ui::FontSize::BookLarge;
 }
 
+// The small size's lines two pixels further apart than its font has them, 22 instead of 20 (the owner on the
+// device, 2026-12-22: "a little close together"). A page has 11 lines instead of 12; one pixel kept 12 and spread
+// them too little to see.
+int bodyLeading(int size) { return size <= 0 ? 2 : 0; }
+
 }  // namespace
 
 void Reader::enter() {
@@ -296,6 +301,7 @@ void Reader::ensureLayout() {
   style.heading = &ui::font(ui::FontSize::Tile);
   style.width = width_;
   style.height = height_;
+  style.leading = bodyLeading(shelf_.textSize());
   layout_.build(flow_, style, hyphenator());
   laidOut_ = true;
   page_ = wantLast_ ? layout_.pageCount() - 1 : layout_.pageOf(wantOffset_);

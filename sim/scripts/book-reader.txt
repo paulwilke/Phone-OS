@@ -11,20 +11,20 @@ see reader.title
 check books 4
 check book none
 
-# A text file: its first short line is its title. A page down and up again.
+# A text file: its first short line is its title. A page on with the space bar and back with Shift.
 say Erlkönig
 key down select
 advance 1s
 check book Erlkönig
 check book-page 1
 say Wer reitet so
-key down
+key space
 advance 1s
 check book-page 2
-key up
+key shift
 advance 1s
 check book-page 1
-key down down
+key space space
 advance 1s
 check book-page 3
 
@@ -98,7 +98,7 @@ check book Erlkönig
 # School time from 15:00 closes the book while it is read; the device then locks as it always does, and the page
 # refuses a book.
 advance 8m
-key down
+key space
 advance 10m
 check school yes
 check book none
