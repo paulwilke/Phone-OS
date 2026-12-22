@@ -13,8 +13,10 @@
 
 namespace ziptest {
 
-// Raw DEFLATE, one final block with the fixed codes, every byte a literal.
-inline std::string deflateFixed(const std::string& data) {
+// Raw DEFLATE, one final block with the fixed codes, every byte a literal; with `distance`, every run of at least
+// three bytes that repeats those `distance` bytes before it is a back reference (as far back as 32 KB, which is
+// what a reader must keep of what it unpacked).
+inline std::string deflateFixed(const std::string& data, size_t distance = 0) {
   std::string out;
   uint32_t bits = 0;
   int count = 0;
@@ -31,11 +33,39 @@ inline std::string deflateFixed(const std::string& data) {
   auto code = [&](uint32_t value, int n) {   // a Huffman code goes MSB first
     for (int i = n - 1; i >= 0; --i) put((value >> i) & 1u, 1);
   };
+  auto literalOrLength = [&](uint32_t v) {
+    if (v < 144) code(0x30 + v, 8);
+    else if (v < 256) code(0x190 + (v - 144), 9);
+    else if (v < 280) code(v - 256, 7);
+    else code(0xC0 + (v - 280), 8);
+  };
+  static const uint16_t kLengthBase[] = {3,  4,  5,  6,  7,  8,  9,  10, 11,  13,  15,  17,  19,  23, 27,
+                                         31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258};
+  static const uint8_t kLengthExtra[] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2,
+                                         2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0};
+  static const uint16_t kDistanceBase[] = {1,   2,   3,   4,   5,   7,    9,    13,   17,   25,   33,   49,   65,    97,    129,
+                                           193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577};
+  static const uint8_t kDistanceExtra[] = {0, 0, 0, 0, 1, 1, 2, 2,  3,  3,  4,  4,  5,  5,  6,
+                                           6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13};
   put(1, 1);   // final block
   put(1, 2);   // fixed codes
-  for (unsigned char c : data) {
-    if (c < 144) code(0x30 + c, 8);
-    else code(0x190 + (c - 144), 9);
+  for (size_t i = 0; i < data.size();) {
+    size_t length = 0;
+    if (distance && distance <= 32768 && i >= distance)
+      while (length < 258 && i + length < data.size() && data[i + length] == data[i + length - distance]) ++length;
+    if (length < 3) {
+      literalOrLength((unsigned char)data[i++]);
+      continue;
+    }
+    int l = 28;
+    while (kLengthBase[l] > length) --l;
+    literalOrLength(257 + l);
+    put((uint32_t)(length - kLengthBase[l]), kLengthExtra[l]);
+    int d = 29;
+    while (kDistanceBase[d] > distance) --d;
+    code((uint32_t)d, 5);
+    put((uint32_t)(distance - kDistanceBase[d]), kDistanceExtra[d]);
+    i += length;
   }
   code(0, 7);   // end of block
   if (count) out += (char)bits;
@@ -49,6 +79,7 @@ struct ZipEntryOptions {
   // Sizes the directory gives instead of the true ones (a damaged or crafted directory); -1: the true ones.
   int64_t directoryPacked = -1;
   int64_t directorySize = -1;
+  size_t repeatDistance = 0;   // with `deflate`: back references to this far before (deflateFixed())
 };
 
 class ZipBuilder {
@@ -57,7 +88,7 @@ public:
 
   ZipBuilder& add(const std::string& name, const std::string& data, Options options = {}) {
     const bool deflate = options.deflate;
-    const std::string packed = deflate ? deflateFixed(data) : data;
+    const std::string packed = deflate ? deflateFixed(data, options.repeatDistance) : data;
     Item item{name, (uint16_t)(options.method != 0xFFFF ? options.method : deflate ? 8 : 0), options.encrypted,
               (uint32_t)packed.size(), (uint32_t)data.size(), (uint32_t)body_.size(),
               options.directoryPacked >= 0 ? (uint32_t)options.directoryPacked : (uint32_t)packed.size(),
@@ -194,8 +225,11 @@ inline std::string smallEpub(int chapters = 2, bool deflate = true, const std::s
 }
 
 // An EPUB 3 whose chapters have the given bodies (the XHTML inside <body>), each stored with its own options.
+// `wrap` false: each body is the whole file, not the inside of <body>. With `titles`, a nav document names the
+// chapters.
 inline std::string epubWithChapters(const std::vector<std::string>& bodies,
-                                    const std::vector<ZipEntryOptions>& options = {}) {
+                                    const std::vector<ZipEntryOptions>& options = {}, bool wrap = true,
+                                    const std::vector<std::string>& titles = {}) {
   ZipBuilder zip;
   zip.add("mimetype", "application/epub+zip");
   zip.add("META-INF/container.xml",
@@ -203,11 +237,16 @@ inline std::string epubWithChapters(const std::vector<std::string>& bodies,
           "<rootfiles><rootfile full-path=\"content.opf\" media-type=\"application/oebps-package+xml\"/></rootfiles>"
           "</container>");
   std::string manifest, spine;
+  std::string nav = "<nav epub:type=\"toc\"><ol>";
+  if (!titles.empty())
+    manifest += "<item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/>";
   for (size_t i = 0; i < bodies.size(); ++i) {
     const std::string n = std::to_string(i + 1);
     manifest += "<item id=\"c" + n + "\" href=\"c" + n + ".xhtml\" media-type=\"application/xhtml+xml\"/>";
     spine += "<itemref idref=\"c" + n + "\"/>";
-    zip.add("c" + n + ".xhtml", "<html xmlns=\"http://www.w3.org/1999/xhtml\"><body>" + bodies[i] + "</body></html>",
+    if (i < titles.size()) nav += "<li><a href=\"c" + n + ".xhtml\">" + titles[i] + "</a></li>";
+    zip.add("c" + n + ".xhtml",
+            wrap ? "<html xmlns=\"http://www.w3.org/1999/xhtml\"><body>" + bodies[i] + "</body></html>" : bodies[i],
             i < options.size() ? options[i] : ZipEntryOptions{});
   }
   zip.add("content.opf",
@@ -215,6 +254,8 @@ inline std::string epubWithChapters(const std::vector<std::string>& bodies,
           "<metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>Kapitel</dc:title>"
           "<dc:language>de</dc:language></metadata><manifest>" + manifest + "</manifest><spine>" + spine +
               "</spine></package>");
+  if (!titles.empty())
+    zip.add("nav.xhtml", "<html xmlns:epub=\"http://www.idpf.org/2007/ops\"><body>" + nav + "</ol></nav></body></html>");
   return zip.build();
 }
 

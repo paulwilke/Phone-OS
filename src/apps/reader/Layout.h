@@ -62,6 +62,9 @@ public:
   void clear();
 
   size_t pageCount() const { return pages_.size(); }
+  // Bytes the last build() read in looking for the next space: about the flow's size, never the square of a run
+  // without spaces (its tests hold it to that).
+  uint64_t spaceSearchBytes() const { return spaceSearchBytes_; }
   // The byte offset in the flow where a page starts.
   uint32_t pageStart(size_t page) const;
   // The page that holds `offset` (the last page that starts at or before it).
@@ -93,6 +96,7 @@ private:
   Hyphenate hyphenate_;
   std::vector<Line> lines_;
   std::vector<size_t> pages_;
+  uint64_t spaceSearchBytes_ = 0;
   uint16_t pendingGap_ = 0;
   int hyphenRun_ = 0;   // lines in a row that end in a break inside a word
 };

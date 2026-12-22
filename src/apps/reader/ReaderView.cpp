@@ -38,6 +38,7 @@ void ReaderView::leave() {
 
 std::string ReaderView::notice() {
   if (reader_.schoolTime()) return t_.get("reader.school-time");
+  if (reader_.skipped()) return t_.get("reader.error.skipped");
   switch (reader_.lastError()) {
     case BookError::Unreadable: return t_.get("reader.error.unreadable");
     case BookError::NotEpub: return t_.get("reader.error.not-epub");
@@ -128,10 +129,34 @@ void ReaderView::draw(ui::Display& display, const ui::Rect& area) {
 void ReaderView::drawBook(ui::Display& display, const ui::Rect& area) {
   const ui::Rect col = column(area);
   reader_.setArea(col.w, col.h);
-  const Layout& layout = reader_.layout();
-  layout.drawPage(display, reader_.page(), col.x, col.y);
-  // The line under the page: where in the book, and how far.
   const ui::Font& small = ui::font(ui::FontSize::Small);
+  if (reader_.waiting()) {
+    // A part far into a long chapter is being reached, a step every pass of the loop.
+    const std::string line = t_.get("reader.opening");
+    int y = col.y + col.h / 3;
+    for (std::string_view part : ui::text::wrap(small, line, col.w)) {
+      ui::text::drawCentered(display, small, col, y, part);
+      y += small.lineHeight();
+    }
+  } else {
+    const Layout& layout = reader_.layout();
+    layout.drawPage(display, reader_.page(), col.x, col.y);
+  }
+  // What went wrong with the last turn, over the foot of the page, until the next turn.
+  const std::string said = reader_.waiting() ? std::string() : notice();
+  if (!said.empty()) {
+    const std::vector<std::string_view> lines = ui::text::wrap(small, said, col.w - 2 * kInset);
+    const int h = (int)lines.size() * small.lineHeight() + 2 * kInset;
+    const int top = col.y + col.h - h;
+    display.fillRect({col.x - 2, top - 2, col.w + 4, h + 2}, false);
+    display.fillRect({col.x - 2, top - 2, col.w + 4, 1}, true);
+    int y = top + kInset;
+    for (std::string_view part : lines) {
+      ui::text::draw(display, small, col.x + kInset, y, part);
+      y += small.lineHeight();
+    }
+  }
+  // The line under the page: where in the book, and how far.
   const int y = area.y + area.h - small.lineHeight();
   display.fillRect({col.x, y - 2, col.w, 1}, true);
   const std::string right = percent(reader_.perMille());

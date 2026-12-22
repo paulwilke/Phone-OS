@@ -67,8 +67,7 @@ const Zip::Entry* Zip::find(std::string_view name) const {
   return nullptr;
 }
 
-Zip::Error Zip::read(const Entry& entry, std::string& out, size_t limit) {
-  out.clear();
+Zip::Error Zip::stream(const Entry& entry, InflateStream& stream, uint64_t limit) {
   if (!source_) return Error::Unreadable;
   if (entry.encrypted || (entry.method != 0 && entry.method != 8)) return Error::Unsupported;
   if (entry.size > limit) return Error::TooLarge;
@@ -84,23 +83,24 @@ Zip::Error Zip::read(const Entry& entry, std::string& out, size_t limit) {
   // The local header has its own name and extra lengths, which may differ from the directory's.
   const uint64_t data = (uint64_t)entry.local + 30 + u16(head, 26) + u16(head, 28);
   if (data + entry.packed > (uint64_t)fileSize) return Error::Broken;
-  std::string packed;
-  if (!source_->read(data, entry.packed, packed)) return Error::Unreadable;
-  if (entry.method == 0) {
-    if (packed.size() != entry.size) return Error::Broken;
-    out = std::move(packed);
-    return Error::None;
-  }
-  out.reserve(entry.size);
   // Unpacked to the size the directory gives, which is within `limit`: data that goes on beyond it is damaged.
-  switch (inflate(packed, out, entry.size)) {
-    case InflateResult::Ok: return out.size() == entry.size ? Error::None : Error::Broken;
-    case InflateResult::TooLarge:
-    case InflateResult::Broken: break;
-  }
+  stream.begin(*source_, data, entry.packed, entry.size, entry.method == 0);
+  return Error::None;
+}
+
+Zip::Error Zip::read(const Entry& entry, std::string& out, size_t limit) {
+  out.clear();
+  InflateStream s;
+  const Error e = stream(entry, s, limit);
+  if (e != Error::None) return e;
+  out.reserve(entry.size);
+  InflateResult r = InflateResult::Ok;
+  while (r == InflateResult::Ok && !s.finished() && out.size() <= entry.size)
+    r = s.more(out, entry.size - out.size() + 1);
+  if (r == InflateResult::Ok && s.finished() && out.size() == entry.size) return Error::None;
   out.clear();
   out.shrink_to_fit();
-  return Error::Broken;
+  return s.unreadable() ? Error::Unreadable : Error::Broken;
 }
 
 }  // namespace reader

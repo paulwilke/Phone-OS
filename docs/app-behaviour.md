@@ -604,7 +604,11 @@ Not part of the core: an app built into the firmware behind `apps::Services` ([a
 | RDR-16 | A refused save or listing loses no place and no size while the device runs | `test_a_refused_save_loses_nothing_while_the_device_runs` | — | done |
 | RDR-17 | An EPUB is marked on the card before it is opened for its title | `test_an_epub_is_marked_on_the_card_before_it_is_opened_for_its_title` | — | done |
 | RDR-18 | A UTF-16 text file is read in parts that lose nothing | `test_a_long_utf16_text_file_is_read_in_parts_that_lose_nothing` | — | done |
-| RDR-19 | A chapter that cannot be read keeps the page, and its error ends with the next chapter read | `test_a_chapter_that_cannot_be_read_neither_moves_the_page_nor_stops_later_turns` | — | done |
+| RDR-19 | A chapter that cannot be read is passed over and the book's page says so until the next turn; a card that does not answer keeps the page | `test_a_chapter_that_cannot_be_read_is_passed_over_with_a_notice` | — | done |
+| RDR-20 | A short listing costs no place: the state file is asked for itself, and a book one listing misses keeps its line | `test_a_short_listing_costs_no_place` | — | done |
+| RDR-21 | A state file that never reads is logged once and written anew after three visits | `test_a_state_file_that_never_reads_is_written_anew_after_some_visits` | — | done |
+| RDR-22 | A novel in one XHTML file reads through in parts, the contents naming it once, one log line with its times per chapter | `test_a_novel_in_one_file_reads_through_in_parts` | — | done |
+| RDR-23 | A place far into a long chapter is reached over several passes of the loop, a turn and a new size waiting meanwhile; a card that stops answering closes the book with the reason | `test_a_place_far_into_a_long_chapter_is_reached_over_several_passes` | — | done |
 
 ## Not ported
 

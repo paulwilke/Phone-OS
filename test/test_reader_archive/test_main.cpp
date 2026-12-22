@@ -4,7 +4,9 @@
 
 #include <unity.h>
 
+#include <algorithm>
 #include <string>
+#include <vector>
 
 #include <ZipBuilder.h>
 #include <apps/reader/Epub.h>
@@ -198,33 +200,173 @@ void test_zip_bounds_what_it_reads_by_the_file_and_the_sizes() {
   TEST_ASSERT_EQUAL(Zip::Error::None, zip.read(*zip.find("picture"), out, 1 << 20));
 }
 
-// A chapter larger than Epub::kMaxChapter is refused with its own error; one just under it is read.
-void test_epub_refuses_a_chapter_beyond_its_limit() {
-  auto paragraphs = [](size_t bytes) {
+namespace {
+
+// About `bytes` of XHTML: a block of `block` bytes of paragraphs of words from a simple generator, repeated, so
+// that a DEFLATE stream with back references `block` bytes back (ZipEntryOptions::repeatDistance) packs it.
+std::string novel(size_t bytes, size_t block) {
+  static const char* words[] = {"Holzhacker", "Walde", "Frau", "Kinder", "Brot", "Teuerung", "Gedanken", "Sorgen",
+                                "und", "der", "die", "das", "einmal", "abends", "Bette", "seufzte", "sprach"};
+  std::string one;
+  uint32_t seed = 12345;
+  while (one.size() < block) {
+    one += "<p>";
+    for (int w = 0; w < 25; ++w) {
+      seed = seed * 1103515245u + 12345u;
+      one += words[(seed >> 16) % 17];
+      one += w == 24 ? "." : " ";
+    }
+    one += "</p>";
+  }
+  one.resize(block);   // a block may end inside a tag: the next one goes on from there
+  std::string out;
+  while (out.size() < bytes) out += one;
+  return out + "<p>Ende.</p>";
+}
+
+std::string page(const std::string& body) {
+  return "<html xmlns=\"http://www.w3.org/1999/xhtml\"><body>" + body + "</body></html>";
+}
+
+}  // namespace
+
+// A chapter of 600 KB (a novel in one XHTML file, as some converters write it) is read in parts of about
+// Epub::kPart: they join to exactly the flow of the whole, in order or not, stored or packed with back references
+// far back, and the card is read in small pieces only.
+void test_epub_reads_a_long_chapter_in_parts_that_join_to_the_whole() {
+  const std::string body = novel(600 * 1024, 31000);
+  const std::string whole = flow::fromXhtml(page(body));
+  for (bool deflate : {true, false}) {
+    ZipBuilder::Options o;
+    o.deflate = deflate;
+    o.repeatDistance = 31000;
+    StringSource source(ziptest::epubWithChapters({"<p>Titelbild</p>", body, "<p>Ende.</p>"}, {{}, o, {}}));
+    Epub epub;
+    TEST_ASSERT_EQUAL(Epub::Error::None, epub.open(source));
+    source.largestRead = 0;   // the directory is read whole; the chapter in pieces
+    TEST_ASSERT_EQUAL_size_t(1, epub.parts(0));
+    const size_t n = epub.parts(1);
+    TEST_ASSERT_EQUAL_size_t(epub.chapters()[1].size / Epub::kPart, n);
+    TEST_ASSERT_TRUE(n >= 4);
+    std::vector<std::string> parts(n);
+    std::string joined;
+    for (size_t p = 0; p < n; ++p) {
+      TEST_ASSERT_EQUAL(Epub::Error::None, epub.part(1, p, parts[p]));
+      TEST_ASSERT_TRUE(parts[p].size() > Epub::kPart / 2);
+      TEST_ASSERT_TRUE(parts[p].size() < 2 * Epub::kPart);   // a part's text, never the chapter's
+      if (p > 0) TEST_ASSERT_EQUAL_CHAR('\n', joined.back());   // a part ends with its paragraph
+      joined += parts[p];
+    }
+    TEST_ASSERT_TRUE(joined == whole);
+    TEST_ASSERT_TRUE(source.largestRead <= InflateStream::kInputBlock);
+    // Out of order: the same parts.
+    std::string again;
+    for (size_t p : {n - 1, (size_t)1, (size_t)0, n - 2, (size_t)2}) {
+      TEST_ASSERT_EQUAL(Epub::Error::None, epub.part(1, p, again));
+      TEST_ASSERT_TRUE(again == parts[p]);
+    }
+    std::string all;
+    TEST_ASSERT_EQUAL(Epub::Error::None, epub.chapter(1, all));
+    TEST_ASSERT_TRUE(all == whole);
+    TEST_ASSERT_EQUAL(Epub::Error::None, epub.chapter(2, all));
+    TEST_ASSERT_EQUAL_STRING("Ende.\n", all.c_str());
+  }
+  // A file that ends in the middle of its text (no closing tags): the last part has that text too.
+  const std::string cut = page(body) + "<p>Letzte Worte ohne Ende";
+  ZipBuilder::Options o;
+  o.deflate = true;
+  StringSource source(ziptest::epubWithChapters({cut}, {o}, false));
+  Epub epub;
+  TEST_ASSERT_EQUAL(Epub::Error::None, epub.open(source));
+  std::string all;
+  TEST_ASSERT_EQUAL(Epub::Error::None, epub.chapter(0, all));
+  TEST_ASSERT_TRUE(all == flow::fromXhtml(cut));
+  TEST_ASSERT_TRUE(all.size() > 22 && all.compare(all.size() - 23, 23, "Letzte Worte ohne Ende\n") == 0);
+}
+
+// A part far into a long chapter is reached a step at a time (prepare() within a budget), after which reading it
+// costs about the part alone; going back costs no more than the way from the nearest copy kept on the way.
+void test_epub_reaches_a_far_part_step_by_step_and_goes_back_cheaply() {
+  ZipBuilder::Options stored;
+  const std::string body = novel(2 * 1024 * 1024, 31000);
+  StringSource source(ziptest::epubWithChapters({body}, {stored}));
+  Epub epub;
+  TEST_ASSERT_EQUAL(Epub::Error::None, epub.open(source));
+  const size_t n = epub.parts(0);
+  TEST_ASSERT_EQUAL_size_t(16, n);
+  int passes = 0;
+  while (!epub.prepare(0, n - 1, 256 * 1024)) ++passes;
+  TEST_ASSERT_TRUE(passes >= 6 && passes <= 8);   // 2 MB in steps of 256 KB
+  const int blocksOfAPart = (int)(Epub::kPart / InflateStream::kInputBlock) + 2;
+  int before = source.reads;
+  std::string out;
+  TEST_ASSERT_EQUAL(Epub::Error::None, epub.part(0, n - 1, out));
+  TEST_ASSERT_TRUE(source.reads - before <= blocksOfAPart);
+  TEST_ASSERT_TRUE(out.find("Ende.") != std::string::npos);
+  // Back to part n - 3: from the copy kept at part n - 4 (one every n / kMarks parts), not from the start.
+  before = source.reads;
+  TEST_ASSERT_TRUE(epub.prepare(0, n - 3, 1));
+  TEST_ASSERT_EQUAL(Epub::Error::None, epub.part(0, n - 3, out));
+  TEST_ASSERT_TRUE(source.reads - before <= 2 * blocksOfAPart);
+  const std::string partBack = out;
+  // Back before every copy (from the start again), then forward: the copies further on still hold.
+  TEST_ASSERT_EQUAL(Epub::Error::None, epub.part(0, 1, out));
+  before = source.reads;
+  TEST_ASSERT_EQUAL(Epub::Error::None, epub.part(0, n - 3, out));
+  TEST_ASSERT_TRUE(source.reads - before <= 2 * blocksOfAPart);
+  TEST_ASSERT_TRUE(out == partBack);
+  // The same text as on the way through.
+  Epub fresh;
+  StringSource second(ziptest::epubWithChapters({body}, {stored}));
+  TEST_ASSERT_EQUAL(Epub::Error::None, fresh.open(second));
+  std::string expected;
+  for (size_t p = 0; p <= n - 3; ++p) TEST_ASSERT_EQUAL(Epub::Error::None, fresh.part(0, p, expected));
+  TEST_ASSERT_TRUE(out == expected);
+}
+
+// A stream holds no more than its window and a block of input, however long it is, and gives the same bytes in
+// pieces of any size as in one.
+void test_inflate_stream_holds_a_bounded_amount() {
+  std::string data;
+  for (int i = 0; data.size() < 700 * 1024; ++i) data += "Absatz " + std::to_string(i) + ": " + text();
+  for (size_t distance : {(size_t)0, (size_t)31000}) {
+    const std::string packed = ziptest::deflateFixed(data, distance);
+    StringSource source(packed);
+    InflateStream stream;
+    stream.begin(source, 0, packed.size(), data.size(), false);
     std::string out;
-    while (out.size() < bytes) out += "<p>Es war einmal ein armer Holzhacker, der wohnte vor einem grossen Walde.</p>";
-    return out;
-  };
-  ZipBuilder::Options deflate;
-  deflate.deflate = true;
+    size_t most = 0;
+    for (size_t want = 1; !stream.finished(); want = want * 3 % 70001 + 1) {
+      TEST_ASSERT_EQUAL(InflateResult::Ok, stream.more(out, want));
+      most = std::max(most, stream.held());
+    }
+    TEST_ASSERT_TRUE(out == data);
+    TEST_ASSERT_TRUE(most <= 2 * InflateStream::kWindow + InflateStream::kInputBlock);
+    TEST_ASSERT_TRUE(most >= InflateStream::kWindow);
+  }
+}
+
+// A chapter larger than Epub::kMaxChapter is refused with its own error. A chapter of 100 KB markup with one line
+// of text keeps room for that line, not for its markup.
+void test_epub_refuses_a_chapter_beyond_its_limit() {
   std::string pictures;
   while (pictures.size() < 100000) pictures += "<div class=\"figure\"><img src=\"bild.png\" alt=\"\"/></div>";
   pictures += "<p>Ein Bild.</p>";
-  StringSource source(ziptest::epubWithChapters(
-      {paragraphs(Epub::kMaxChapter - 4096), paragraphs(Epub::kMaxChapter + 1), pictures}, {deflate, deflate, deflate}));
+  ZipBuilder::Options deflate;
+  deflate.deflate = true;
+  ZipBuilder::Options huge = deflate;
+  huge.directorySize = (int64_t)Epub::kMaxChapter + 1;
+  StringSource source(ziptest::epubWithChapters({"<p>Kurz.</p>", pictures}, {huge, deflate}));
   Epub epub;
   TEST_ASSERT_EQUAL(Epub::Error::None, epub.open(source));
   std::string flow;
-  TEST_ASSERT_EQUAL(Epub::Error::None, epub.chapter(0, flow));
-  TEST_ASSERT_TRUE(flow.size() > 100000);
-  TEST_ASSERT_TRUE(flow.capacity() <= Epub::kMaxChapter);   // never more room than its source
-  TEST_ASSERT_EQUAL(Epub::Error::TooLarge, epub.chapter(1, flow));
-  // A chapter of 100 KB markup with one line of text keeps room for that line, not for its markup.
-  TEST_ASSERT_EQUAL(Epub::Error::None, epub.chapter(2, flow));
+  TEST_ASSERT_EQUAL(Epub::Error::TooLarge, epub.part(0, 0, flow));
+  TEST_ASSERT_TRUE(flow.empty());
+  TEST_ASSERT_EQUAL(Epub::Error::None, epub.part(1, 0, flow));
   TEST_ASSERT_TRUE(flow.size() < 100);
   TEST_ASSERT_TRUE(flow.capacity() < 8192);
-  // A quarter of the PSRAM at its peak, about four times the chapter (docs/apps/reader.md): at most 512 KB.
-  TEST_ASSERT_TRUE(Epub::kMaxChapter <= 512u * 1024u);
+  // A whole Bible in one file is readable.
+  TEST_ASSERT_TRUE(Epub::kMaxChapter >= 8u * 1024u * 1024u);
 }
 
 // ---- EPUB ------------------------------------------------------------------------------------------------
@@ -316,6 +458,9 @@ int main(int, char**) {
   RUN_TEST(test_zip_refuses_zip64_encryption_and_other_methods);
   RUN_TEST(test_zip_keeps_to_the_limit);
   RUN_TEST(test_zip_bounds_what_it_reads_by_the_file_and_the_sizes);
+  RUN_TEST(test_inflate_stream_holds_a_bounded_amount);
+  RUN_TEST(test_epub_reads_a_long_chapter_in_parts_that_join_to_the_whole);
+  RUN_TEST(test_epub_reaches_a_far_part_step_by_step_and_goes_back_cheaply);
   RUN_TEST(test_epub_refuses_a_chapter_beyond_its_limit);
   RUN_TEST(test_epub_reads_title_language_chapters_and_their_titles);
   RUN_TEST(test_epub_titles_from_an_ncx_and_a_spine_that_skips_extras);

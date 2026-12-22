@@ -12,6 +12,7 @@
 // Pictures, tables, styles and links are dropped: the screen has one weight of one face.
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
 
@@ -25,6 +26,40 @@ constexpr uint32_t kSoftHyphen = 0xAD;
 
 // A chapter's XHTML as a flow.
 std::string fromXhtml(std::string_view xhtml);
+
+class Writer;
+
+// The same, a piece of the document at a time: feed() the bytes in any pieces, take() the paragraphs that are
+// complete, finish() at the end. The flow is the same as fromXhtml() of the whole document, however it is cut.
+// A copy goes on from the same point (Epub.h keeps a few, to go back to a part of a long chapter).
+class XhtmlFlow {
+public:
+  XhtmlFlow();
+  ~XhtmlFlow();
+  XhtmlFlow(const XhtmlFlow& other);
+  XhtmlFlow& operator=(const XhtmlFlow& other);
+
+  void reserve(size_t bytes);
+  void feed(std::string_view bytes);
+  // The paragraphs complete so far, appended to `to` and taken out.
+  void take(std::string& to);
+  // The rest of the flow, after the last byte of the document.
+  std::string finish();
+  // Bytes of whole paragraphs written so far, taken out or not.
+  uint64_t written() const;
+
+private:
+  // Text that may end in the middle of a character or an entity waits for the next piece.
+  static constexpr size_t kHold = 16;
+  void process(bool final);
+  static bool complete(std::string_view x, size_t pos);
+
+  std::unique_ptr<Writer> w_;
+  std::string pending_;   // bytes fed and not taken yet: an unfinished tag, or the held text
+  int skip_ = 0;          // inside <head>, <script>, <style>, <svg>: nothing of it is text of the book
+  int pre_ = 0;
+  uint64_t taken_ = 0;
+};
 
 // How a text file is read: its encoding and how its line ends are meant.
 struct TextStyle {

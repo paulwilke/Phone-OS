@@ -57,20 +57,35 @@ bool FolderSource::read(uint64_t offset, size_t n, std::string& out) {
   return true;
 }
 
-BookError EpubBook::open() { return fromEpub(epub_.open(source_)); }
+BookError EpubBook::open() {
+  sections_.clear();
+  const BookError e = fromEpub(epub_.open(source_));
+  if (e != BookError::None) return e;
+  for (size_t c = 0; c < epub_.chapters().size(); ++c)
+    for (size_t p = 0; p < epub_.parts(c); ++p) sections_.push_back({c, p});
+  return BookError::None;
+}
 
 uint64_t EpubBook::weight(size_t chapter) const {
+  if (chapter >= sections_.size()) return 0;
+  const Section& s = sections_[chapter];
   // At least one: an empty title page still counts as a step through the book.
-  return chapter < epub_.chapters().size() ? epub_.chapters()[chapter].size + 1 : 0;
+  return epub_.partStart(s.chapter, s.part + 1) - epub_.partStart(s.chapter, s.part) + 1;
 }
 
 std::string EpubBook::chapterTitle(size_t chapter) const {
-  return chapter < epub_.chapters().size() ? epub_.chapters()[chapter].title : std::string();
+  return chapter < sections_.size() ? epub_.chapters()[sections_[chapter].chapter].title : std::string();
+}
+
+bool EpubBook::prepare(size_t chapter, uint64_t budget) {
+  if (chapter >= sections_.size()) return true;
+  return epub_.prepare(sections_[chapter].chapter, sections_[chapter].part, budget);
 }
 
 BookError EpubBook::chapter(size_t index, std::string& flow) {
+  flow.clear();
   if (index >= chapterCount()) return BookError::Empty;
-  return fromEpub(epub_.chapter(index, flow));
+  return fromEpub(epub_.part(sections_[index].chapter, sections_[index].part, flow));
 }
 
 BookError TextBook::open() {

@@ -15,6 +15,9 @@
 //   failNextReads(n)     the next n readAt() calls fail (a card that refuses a read now and then)
 //   refuseNextSizes(n)   the next n fileSize() calls answer "no such file" (the card's refused open)
 //   failLists(bool)      every list fails (a card that does not answer)
+//   shortNextLists(n)    the next n lists succeed with nothing in them (a refused directory read)
+//   hideFromNextList(name)  the next list that has `name` leaves it out
+//   refuseReads(path)    every read of that file fails (a bad block); "" ends it
 //   put(path, data)      sets a file without any checks, for the start of a test
 // Reading back: scratchFileCount() (hidden scratch files in the store).
 
@@ -32,6 +35,7 @@ class FakeConfigStore : public ConfigStore {
 public:
   bool read(const std::string& path, std::string& out, size_t maxBytes) override {
     out.clear();
+    if (!refused_.empty() && key(path) == key(refused_)) return false;
     const File* f = file(path);
     if (!f) return false;
     out = f->data.substr(0, maxBytes);
@@ -46,6 +50,7 @@ public:
   }
   bool readAt(const std::string& path, uint64_t offset, std::string& out, size_t maxBytes) override {
     out.clear();
+    if (!refused_.empty() && key(path) == key(refused_)) return false;
     if (failReads_ > 0) {
       --failReads_;
       return false;
@@ -113,6 +118,10 @@ public:
   bool list(const std::string& dir, std::vector<FileEntry>& out) override {
     out.clear();
     if (failLists_ || !safepath::valid(dir.c_str())) return false;
+    if (shortLists_ > 0) {
+      --shortLists_;
+      return true;
+    }
     std::string base = dir;
     if (base.back() != '/') base += '/';
     if (base != "/" && !dirs_.count(key(base.substr(0, base.size() - 1)))) return false;
@@ -132,6 +141,12 @@ public:
         out.push_back({original.substr(base.size()), 0, true});
       }
     }
+    for (size_t i = 0; i < out.size() && !hidden_.empty(); ++i) {
+      if (key(out[i].name) == key(hidden_)) {
+        out.erase(out.begin() + (long)i);
+        hidden_.clear();
+      }
+    }
     return true;
   }
 
@@ -142,6 +157,9 @@ public:
   void failNextReads(int count) { failReads_ = count; }
   void refuseNextSizes(int count) { refusedSizes_ = count; }
   void failLists(bool fail) { failLists_ = fail; }
+  void shortNextLists(int count) { shortLists_ = count; }
+  void hideFromNextList(const std::string& name) { hidden_ = name; }
+  void refuseReads(const std::string& path) { refused_ = path; }
   void put(const std::string& path, const std::string& data) {
     makeParent(path);
     files_[key(path)] = {path, data};
@@ -191,6 +209,9 @@ private:
   int failReads_ = 0;
   int refusedSizes_ = 0;
   bool failLists_ = false;
+  int shortLists_ = 0;
+  std::string hidden_;
+  std::string refused_;
   int64_t free_ = -1;
   int appends_ = 0;
 };

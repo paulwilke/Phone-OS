@@ -6,7 +6,8 @@
 // write: a line per book with its name, its size, the chapter and the byte offset of the page it was left at, how
 // far it was read, when it was read last (a counter, not a time: the clock may be unknown) and its title, so that a
 // book does not have to be opened again to show the shelf. A book whose size changed starts again at the
-// beginning: it is not the same book any more. Lines of books that are no longer in the folder are dropped.
+// beginning: it is not the same book any more. The line of a book the folder no longer has is dropped when the
+// book is gone from the card (asked by name: a listing that a card cut short does not drop it).
 //
 //   reader 1
 //   size 1
@@ -40,16 +41,23 @@ public:
   static constexpr int kSizes = 3;          // small, medium, large
   static constexpr int kDefaultSize = 1;
 
-  explicit Shelf(Folder& folder) : folder_(folder) {}
+  // After this many visits at which the state file could not be read it is written anew from what the shelf
+  // holds: a file that can never be read (a bad block) must not stop the places from being saved for good.
+  static constexpr int kUnreadableVisits = 3;
+
+  Shelf(Folder& folder, Services& services) : folder_(folder), services_(services) {}
 
   // Reads the folder, and the state file the first time. The books come in the order of the shelf: the one read last
   // first, then the ones never read by title, without regard to case.
   //
   // What the shelf holds is never thrown away by a card that does not answer: a listing that fails leaves the shelf
   // as it is; once the state file has been read, a later scan takes the places from memory (they are as new as the
-  // file or newer, when a save was refused), and the file is read again only while it could not be read. A state
-  // file that the folder lists but that cannot be read (tried three times) is never written over: save() refuses
-  // until a scan has read it, so a refused read costs the places of this visit at most, never the saved ones.
+  // file or newer, when a save was refused), and the file is read again only while it could not be read. Whether
+  // there is a state file is asked of the card by its name, not taken from the listing, which a card may cut short;
+  // and a book missing from a listing keeps its place in memory for when it is listed again. A state file that
+  // cannot be read (tried three times) is never written over: save() refuses until a scan has read it, so a refused
+  // read costs the places of this visit at most, never the saved ones; after kUnreadableVisits such visits it is
+  // written anew, and the log says so.
   void scan();
   std::vector<ShelfBook>& books() { return books_; }
   ShelfBook* find(const std::string& name);
@@ -72,9 +80,15 @@ public:
 private:
   void sort();
   bool load(std::vector<ShelfBook>& saved);
+  // The books' records in memory, the newest of each name.
+  void remember();
 
   Folder& folder_;
+  Services& services_;
   std::vector<ShelfBook> books_;
+  // Every book's record, the ones a listing left out too: from the state file, and as they changed since.
+  std::vector<ShelfBook> known_;
+  int unreadableVisits_ = 0;
   int size_ = kDefaultSize;
   uint32_t counter_ = 0;
   bool dirty_ = false;

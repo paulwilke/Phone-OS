@@ -49,6 +49,7 @@ public:
   }
 
   void log(const std::string& line) override { core_.log(line.c_str()); }
+  uint32_t uptimeMs() override { return (uint32_t)core_.uptimeMillis(); }
 
 private:
   void refresh() {

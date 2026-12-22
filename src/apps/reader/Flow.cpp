@@ -1,5 +1,8 @@
 #include "apps/reader/Flow.h"
 
+#include <algorithm>
+#include <vector>
+
 #include "apps/reader/Xml.h"
 #include "ui/Text.h"
 
@@ -9,10 +12,17 @@ namespace flow {
 
 namespace {
 
+}  // namespace
+
 // Builds a flow paragraph by paragraph and keeps its rules: no space at a line's ends, no runs of spaces, at most
-// one empty paragraph in a row, none at the start.
+// one empty paragraph in a row, none at the start and none at the end. The finished paragraphs may be taken out
+// while it writes (an empty paragraph is written only with the paragraph after it).
 class Writer {
 public:
+  // A paragraph this long is ended at its next space, and one twice as long anywhere: a chapter that is one
+  // paragraph (a converter that wrote no <p>) still comes in parts that fit the memory.
+  static constexpr size_t kLongParagraph = 64 * 1024;
+
   // The flow is no longer than its source without the markup: room for that much once, not a string that doubles.
   void reserve(size_t bytes) { out_.reserve(bytes); }
   void character(uint32_t cp) {
@@ -28,6 +38,7 @@ public:
       default: break;
     }
     if (cp < 0x20 || cp == 0x7F || (cp >= 0x80 && cp < 0xA0)) return;
+    if (line_.size() >= 2 * kLongParagraph || (space_ && line_.size() >= kLongParagraph)) endParagraph();
     // Look-alikes the fonts have, for characters they lack.
     switch (cp) {
       case 0x2010: case 0x2011: case 0x2012: case 0x2212: cp = '-'; break;
@@ -73,25 +84,28 @@ public:
       blank();
       return;
     }
+    if (blankBefore_) out_ += '\n';
+    blankBefore_ = false;
     if (heading_) out_ += kHeading;
     out_ += line_;
     out_ += '\n';
     line_.clear();
+    wrote_ = true;
   }
 
   void blank() {
     endParagraph();
-    if (out_.empty() || (out_.size() >= 2 && out_[out_.size() - 1] == '\n' && out_[out_.size() - 2] == '\n') ||
-        out_ == "\n")
-      return;
-    out_ += '\n';
+    if (wrote_) blankBefore_ = true;
   }
 
   std::string finish() {
     endParagraph();
-    while (!out_.empty() && out_.size() >= 2 && out_[out_.size() - 2] == '\n') out_.pop_back();   // no trailing blank
+    blankBefore_ = false;   // no trailing blank
     return std::move(out_);
   }
+
+  // The paragraphs written so far, to be taken out.
+  std::string& out() { return out_; }
 
 private:
   static bool onlySpaces(const std::string& s) {
@@ -106,7 +120,11 @@ private:
   std::string line_;
   bool space_ = false;
   bool heading_ = false;
+  bool wrote_ = false;         // a paragraph was written
+  bool blankBefore_ = false;   // an empty paragraph comes before the next one
 };
+
+namespace {
 
 char lower(char c) { return c >= 'A' && c <= 'Z' ? (char)(c - 'A' + 'a') : c; }
 
@@ -128,55 +146,102 @@ constexpr uint16_t kWindows1252[32] = {0x20AC, 0,      0x201A, 0x0192, 0x201E, 0
 
 }  // namespace
 
-std::string fromXhtml(std::string_view x) {
-  Writer w;
-  w.reserve(x.size());
-  int skip = 0;   // inside <head>, <script>, <style>, <svg>: nothing of it is text of the book
-  int pre = 0;
+XhtmlFlow::XhtmlFlow() : w_(new Writer) {}
+XhtmlFlow::~XhtmlFlow() = default;
+XhtmlFlow::XhtmlFlow(const XhtmlFlow& other) : w_(new Writer) { *this = other; }
+XhtmlFlow& XhtmlFlow::operator=(const XhtmlFlow& other) {
+  if (this == &other) return *this;
+  *w_ = *other.w_;
+  pending_ = other.pending_;
+  skip_ = other.skip_;
+  pre_ = other.pre_;
+  taken_ = other.taken_;
+  return *this;
+}
+
+void XhtmlFlow::reserve(size_t bytes) { w_->reserve(bytes); }
+
+void XhtmlFlow::feed(std::string_view bytes) {
+  pending_.append(bytes.data(), bytes.size());
+  process(false);
+}
+
+std::string XhtmlFlow::finish() {
+  process(true);
+  std::string out = w_->finish();
+  taken_ += out.size();
+  return out;
+}
+
+void XhtmlFlow::take(std::string& to) {
+  std::string& out = w_->out();
+  taken_ += out.size();
+  to.append(out);
+  out.clear();
+}
+
+uint64_t XhtmlFlow::written() const { return taken_ + w_->out().size(); }
+
+// Takes the complete pieces of `pending_` (text up to a tag, whole tags, comments and sections), and at the end of
+// the document all of it. Text without a tag after it is taken but for its last bytes, which may be the start of a
+// character or an entity: so the flow is the same however the document is cut into pieces.
+void XhtmlFlow::process(bool final) {
+  Writer& w = *w_;
+  const std::string_view x = pending_;
   size_t pos = 0;
   while (pos < x.size()) {
     if (x[pos] != '<') {
-      const size_t start = pos;
-      while (pos < x.size() && x[pos] != '<') ++pos;
-      if (skip) continue;
-      // Characters and entities go to the writer one by one, spaces too: it joins white space across tags
-      // ("a <b>b</b> c"). In preformatted text the line ends are the author's.
-      for (size_t i = start; i < pos;) {
-        if (pre && x[i] == '\n') {
-          w.lineBreak();
-          ++i;
-        } else if (x[i] == '&') {
-          size_t at = i;
-          const uint32_t cp = xml::entity(x, at);
-          if (cp) {
-            w.character(cp);
-            i = at;
-          } else {
-            w.character('&');
+      size_t stop = x.find('<', pos);
+      if (stop == std::string_view::npos) {
+        if (!final && x.size() - pos <= kHold) break;
+        stop = final ? x.size() : x.size() - kHold;
+      }
+      size_t i = pos;
+      if (skip_) {
+        i = stop;
+      } else {
+        // Characters and entities go to the writer one by one, spaces too: it joins white space across tags
+        // ("a <b>b</b> c"). In preformatted text the line ends are the author's.
+        while (i < stop) {
+          if (pre_ && x[i] == '\n') {
+            w.lineBreak();
             ++i;
+          } else if (x[i] == '&') {
+            size_t at = i;
+            const uint32_t cp = xml::entity(x, at);
+            if (cp) {
+              w.character(cp);
+              i = at;
+            } else {
+              w.character('&');
+              ++i;
+            }
+          } else {
+            w.character(ui::text::decode(x, i));
           }
-        } else {
-          w.character(ui::text::decode(x, i));
         }
       }
+      pos = i;
       continue;
     }
+    // A tag, a comment or a section: only when it is whole.
+    if (!final && !complete(x, pos)) break;
     xml::Tag t;
     std::string_view cdata;
     if (!xml::scan(x, pos, t, &cdata)) {
-      if (!skip && !cdata.empty()) w.text(cdata);
+      if (!skip_ && !cdata.empty()) w.text(cdata);
       continue;
     }
     if (oneOf(t, {"head", "script", "style", "svg", "math", "object"})) {
       if (t.selfClosing) continue;
       if (t.closing) {
-        if (skip) --skip;
+        if (skip_) --skip_;
       } else {
-        ++skip;
+        ++skip_;
       }
       continue;
     }
-    if (skip) continue;
+    if (skip_) continue;
     if (headingTag(t)) {
       w.heading(!t.closing && !t.selfClosing);
     } else if (xml::is(t, "br")) {
@@ -186,9 +251,9 @@ std::string fromXhtml(std::string_view x) {
     } else if (xml::is(t, "pre")) {
       w.endParagraph();
       if (t.closing) {
-        if (pre) --pre;
+        if (pre_) --pre_;
       } else if (!t.selfClosing) {
-        ++pre;
+        ++pre_;
       }
     } else if (xml::is(t, "li")) {
       w.endParagraph();
@@ -201,7 +266,34 @@ std::string fromXhtml(std::string_view x) {
       w.endParagraph();
     }
   }
-  return w.finish();
+  pending_.erase(0, pos);
+}
+
+// True when the tag, comment or section at `pos` ends within `x`.
+bool XhtmlFlow::complete(std::string_view x, size_t pos) {
+  const std::string_view rest = x.substr(pos);
+  if (rest.size() < 9) return false;   // too short to tell a comment or a section from a tag
+  if (rest.substr(0, 4) == "<!--") return x.find("-->", pos + 4) != std::string_view::npos;
+  if (rest.substr(0, 9) == "<![CDATA[") return x.find("]]>", pos + 9) != std::string_view::npos;
+  if (rest[1] == '?' || rest[1] == '!') return x.find('>', pos) != std::string_view::npos;
+  char quote = 0;
+  for (size_t q = pos + 1; q < x.size(); ++q) {
+    if (quote) {
+      if (x[q] == quote) quote = 0;
+    } else if (x[q] == '"' || x[q] == '\'') {
+      quote = x[q];
+    } else if (x[q] == '>') {
+      return true;
+    }
+  }
+  return false;
+}
+
+std::string fromXhtml(std::string_view x) {
+  XhtmlFlow f;
+  f.reserve(x.size());
+  f.feed(x);
+  return f.finish();
 }
 
 bool validUtf8(std::string_view text, bool sampleMayEndInside) {
@@ -258,27 +350,52 @@ TextStyle textStyleOf(std::string_view raw) {
   if (style.utf16 != TextStyle::Utf16::No) decoded = utf8FromUtf16(raw, style.utf16 == TextStyle::Utf16::BigEndian);
   const std::string_view sample = style.utf16 != TextStyle::Utf16::No ? std::string_view(decoded) : raw;
   style.windows1252 = !validUtf8(sample, true);
-  // A text broken at a fixed width (as Project Gutenberg's are): most lines between 50 and 80 characters, the
-  // paragraphs apart by blank lines. Verse is shorter, a file with a line per paragraph has longer lines.
-  int lines = 0, filled = 0, blank = 0, longer = 0;
+  // A text broken at a fixed width (as Project Gutenberg's are): most lines nearly as long as the longest ones,
+  // between 50 and 120 characters, the paragraphs apart by blank lines and of several lines each. Verse is
+  // shorter or uneven; a file with a line per paragraph has longer lines, mostly one between two blank lines.
+  // Lengths are in characters: a Czech line of 78 has about 90 bytes.
+  std::vector<size_t> lengths;
+  int blank = 0, groups = 0;
+  bool inGroup = false;
   size_t start = 0;
   while (start < sample.size()) {
     size_t end = sample.find('\n', start);
     if (end == std::string_view::npos) break;   // the last line may be cut by the sample
-    size_t len = end - start;
-    if (len && sample[end - 1] == '\r') --len;
-    if (len == 0) {
-      ++blank;
+    size_t stop = end;
+    if (stop > start && sample[stop - 1] == '\r') --stop;
+    size_t chars = 0;
+    if (style.windows1252) {
+      chars = stop - start;
     } else {
-      ++lines;
-      if (len >= 50 && len <= 82) ++filled;
-      if (len > 82) ++longer;
+      for (size_t i = start; i < stop; ++i) chars += ((uint8_t)sample[i] & 0xC0) != 0x80;
+    }
+    if (chars == 0) {
+      ++blank;
+      inGroup = false;
+    } else {
+      lengths.push_back(chars);
+      if (!inGroup) ++groups;
+      inGroup = true;
     }
     start = end + 1;
   }
-  style.unwrap = lines >= 20 && filled * 10 >= lines * 6 && blank > 0;
-  // Longer than a line that was broken at a fixed width, and so longer than a line on the page at every size.
-  style.lineIsParagraph = !style.unwrap && longer * 2 > lines;
+  const int lines = (int)lengths.size();
+  int longer = 0;
+  for (size_t len : lengths) longer += len > 82;
+  // The width the text was broken at: the length that a tenth of the lines reach.
+  size_t width = 0;
+  if (lines) {
+    std::vector<size_t> sorted = lengths;
+    std::sort(sorted.begin(), sorted.end());
+    width = sorted[(sorted.size() * 9) / 10];
+  }
+  int filled = 0;
+  for (size_t len : lengths) filled += len * 4 >= width * 3 && len <= width + width / 10;
+  const bool severalLines = groups > 0 && lines >= 2 * groups;   // a paragraph has two lines or more on average
+  style.unwrap = lines >= 20 && blank > 0 && severalLines && width >= 50 && width <= 120 && filled * 10 >= lines * 6;
+  // Longer than a line that was broken at a fixed width, and so longer than a line on the page at every size; but
+  // not where blank lines part paragraphs of several lines.
+  style.lineIsParagraph = !style.unwrap && longer * 2 > lines && !(blank > 0 && severalLines);
   return style;
 }
 

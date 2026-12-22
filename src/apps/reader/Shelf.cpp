@@ -157,27 +157,62 @@ bool Shelf::load(std::vector<ShelfBook>& saved) {
   return true;
 }
 
+void Shelf::remember() {
+  for (const ShelfBook& b : books_) {
+    bool found = false;
+    for (ShelfBook& k : known_) {
+      if (k.name != b.name) continue;
+      k = b;
+      found = true;
+      break;
+    }
+    if (!found) known_.push_back(b);
+  }
+}
+
 void Shelf::scan() {
   std::vector<Folder::Entry> entries;
   if (!folder_.list(entries)) return;   // no answer (or no folder yet): the shelf stays as it is
-  std::vector<ShelfBook> saved;
   if (loaded_) {
-    saved = std::move(books_);
+    remember();
   } else {
     bool listed = false;
     for (const Folder::Entry& e : entries) listed = listed || e.name == kStateFile;
-    loaded_ = !listed;   // no file yet: nothing to lose
-    for (int attempt = 0; listed && attempt < 3 && !loaded_; ++attempt) {
+    // A listing may be short: the card is asked for the file itself, its size and then its text, before it counts
+    // as missing.
+    std::vector<ShelfBook> saved;
+    bool read = false;
+    const bool there = listed || folder_.size(kStateFile) >= 0 || (read = load(saved));
+    for (int attempt = 0; there && attempt < 3 && !read; ++attempt) {
       saved.clear();
       size_ = kDefaultSize;
       counter_ = 0;
-      loaded_ = load(saved);
+      read = load(saved);
     }
-    if (!loaded_) {
-      saved.clear();
+    loaded_ = read || !there;   // no file yet: nothing to lose
+    if (loaded_) {
+      // The file's places, and those of books read in this run that it does not have yet.
+      for (ShelfBook& k : known_) {
+        bool inFile = false;
+        for (const ShelfBook& s : saved) inFile = inFile || s.name == k.name;
+        if (!inFile) saved.push_back(std::move(k));
+      }
+      known_ = std::move(saved);
+      unreadableVisits_ = 0;
+    } else {
       size_ = kDefaultSize;
+      ++unreadableVisits_;
+      if (unreadableVisits_ == 1) services_.log("Reader: the file of the places (books/reader.pos) cannot be read");
+      if (unreadableVisits_ >= kUnreadableVisits) {
+        // It never could be read: what the shelf holds from now on is written over it at the next save.
+        services_.log("Reader: the file of the places could not be read at three visits and is written anew");
+        loaded_ = true;
+        dirty_ = true;
+      }
+      remember();   // the places of this visit, if any
     }
   }
+  const std::vector<ShelfBook>& saved = known_;
   books_.clear();
   for (const Folder::Entry& e : entries) {
     const bool epub = isEpubName(e.name);
@@ -212,10 +247,19 @@ void Shelf::sort() {
 
 bool Shelf::save() {
   if (!dirty_) return true;
+  remember();                   // kept in memory, to be written once the file can be
   if (!loaded_) return false;   // the card has a state file that could not be read: it is not written over
   std::string text = "reader 1\nsize " + std::to_string(size_) + "\n";
-  for (const ShelfBook& b : books_) {
+  std::vector<ShelfBook> kept;
+  for (ShelfBook& b : known_) {
     if (!b.titleKnown && b.lastRead == 0) continue;
+    if (kept.size() >= kMaxBooks) break;
+    // A book the last listing did not show is kept while the card still has it under its name and size.
+    if (!find(b.name) && folder_.size(b.name) != b.bytes) continue;
+    kept.push_back(std::move(b));
+  }
+  known_ = std::move(kept);
+  for (const ShelfBook& b : known_) {
     text += "book\t" + b.name + "\t" + std::to_string(b.bytes) + "\t" + std::to_string(b.chapter) + "\t" +
             std::to_string(b.offset) + "\t" + std::to_string(b.perMille) + "\t" + std::to_string(b.lastRead) + "\t" +
             clean(b.title) + "\n";

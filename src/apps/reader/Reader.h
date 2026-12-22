@@ -26,8 +26,11 @@ namespace reader {
 class Reader {
 public:
   static constexpr uint32_t kSaveEveryMs = 60000;
+  // The work of one pass of the loop on the way to a part far into a long chapter: so much XHTML unpacked and
+  // converted, a fraction of a second on the device, so that a call still rings while a book opens.
+  static constexpr uint64_t kStepBytes = 512 * 1024;
 
-  Reader(Folder& folder, Services& services) : folder_(folder), services_(services), shelf_(folder) {}
+  Reader(Folder& folder, Services& services) : folder_(folder), services_(services), shelf_(folder, services) {}
 
   // The interface's language ("de"): text files say nothing about theirs, and are hyphenated in this one.
   void setInterfaceLanguage(const std::string& code) { interfaceLanguage_ = code; }
@@ -48,14 +51,22 @@ public:
   void close();
   bool isOpen() const { return book_ != nullptr; }
   BookError lastError() const { return error_; }
-  void clearError() { error_ = BookError::None; }
+  // The last turn went past a part of the book that could not be read (lastError() says why).
+  bool skipped() const { return skipped_; }
+  void clearError() {
+    error_ = BookError::None;
+    skipped_ = false;
+  }
+  // A part far into a long chapter is being reached, a step every pass of the loop; nothing to show yet.
+  bool waiting() const { return waiting_; }
 
   // The text column the pages are laid out for. A change lays the chapter out again at the same place.
   void setArea(int width, int height);
   int textSize() const { return shelf_.textSize(); }
   void setTextSize(int size);
 
-  // Turns a page, into the next or previous chapter at its ends. False when there is none.
+  // Turns a page, into the next or previous chapter at its ends, past chapters that cannot be read (skipped() then
+  // says so). False when there is none, while waiting(), and when the card did not answer (lastError()).
   bool next();
   bool previous();
   bool atEnd();   // the last page of the last chapter
@@ -72,6 +83,9 @@ public:
   size_t page();
 
 private:
+  // Shows `chapter` at wantOffset_ (or its last page after a step back), or the first one after it (`direction`
+  // 1) or before it (-1) that can be read; 0: only that one. True when one is shown or is being reached.
+  bool show(size_t chapter, int direction);
   bool load(size_t chapter);
   void ensureLayout();
   void remember();
@@ -99,10 +113,18 @@ private:
   bool laidOut_ = false;
   uint32_t wantOffset_ = 0;
   bool wantLast_ = false;   // after a step back into the chapter before: its last page
-  // The page the reader was on when load() gave the lines of its chapter back: shown again if the next chapter
-  // cannot be read.
-  uint32_t stayOffset_ = 0;
-  bool staying_ = false;
+  bool skipped_ = false;
+  // On the way to a part far into a chapter (show() goes on in poll()).
+  bool waiting_ = false;
+  size_t waitChapter_ = 0;
+  int waitDirection_ = 0;
+  bool waitFailed_ = false;     // a chapter was skipped on the way
+  bool waitFallback_ = false;   // opening a book: when nothing from its place on can be read, from its start
+  uint32_t waitStartMs_ = 0;
+  int waitPasses_ = 0;
+  // How long the chapter shown last took to read, for the log line of its layout.
+  uint32_t readMs_ = 0;
+  bool logLayout_ = false;
   size_t page_ = 0;
   int width_ = 0;
   int height_ = 0;

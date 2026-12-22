@@ -1,12 +1,13 @@
 // The book reader's flow (D-83): XHTML and text files turned into paragraphs, headings and line breaks; the
 // encoding and the line ends of text files found from a sample.
-// allow-non-english: the books under test are German.
+// allow-non-english: the books under test are German and Czech.
 
 #include <unity.h>
 
 #include <algorithm>
 
 #include <string>
+#include <vector>
 
 #include <apps/reader/Flow.h>
 
@@ -20,6 +21,50 @@ const std::string H(1, flow::kHeading);
 const std::string BR(1, flow::kLineBreak);
 
 std::string text(const std::string& t) { return flow::fromText(t, flow::textStyleOf(t)); }
+
+// The XHTML fed in pieces of `piece` bytes, the paragraphs taken out as they come.
+std::string inPieces(const std::string& x, size_t piece) {
+  flow::XhtmlFlow f;
+  std::string out;
+  for (size_t at = 0; at < x.size(); at += piece) {
+    f.feed(std::string_view(x).substr(at, piece));
+    f.take(out);
+  }
+  out += f.finish();
+  return out;
+}
+
+// Paragraphs broken at `columns` characters (not bytes), a blank line between them.
+std::string hardWrapped(const std::vector<std::string>& paragraphs, size_t columns) {
+  std::string out;
+  for (const std::string& p : paragraphs) {
+    std::string line;
+    size_t chars = 0;
+    size_t start = 0;
+    while (start < p.size()) {
+      size_t end = p.find(' ', start);
+      if (end == std::string::npos) end = p.size();
+      const std::string word = p.substr(start, end - start);
+      size_t wordChars = 0;
+      for (char c : word) wordChars += ((uint8_t)c & 0xC0) != 0x80;
+      if (chars && chars + 1 + wordChars > columns) {
+        out += line + "\n";
+        line.clear();
+        chars = 0;
+      }
+      if (chars) {
+        line += ' ';
+        ++chars;
+      }
+      line += word;
+      chars += wordChars;
+      start = end + 1;
+    }
+    out += line + "\n\n";
+  }
+  return out;
+}
+
 }  // namespace
 
 // ---- XHTML -----------------------------------------------------------------------------------------------
@@ -60,6 +105,62 @@ void test_xhtml_survives_broken_markup() {
   const std::string flow = flow::fromXhtml("<p>eins <b>zwei<p>drei < vier <i");
   TEST_ASSERT_TRUE(flow.find("eins zwei") != std::string::npos);
   TEST_ASSERT_TRUE(flow.find("drei") != std::string::npos);
+}
+
+// A chapter read a piece at a time gives the same flow as the whole of it, wherever the pieces are cut: inside a
+// character, an entity, a tag with a '>' in a quoted value, a comment, a CDATA section, a skipped <style>.
+void test_xhtml_in_pieces_is_the_same_as_the_whole() {
+  std::string x = "<?xml version=\"1.0\"?><!DOCTYPE html><html><head><title>T</title><style>p{}</style></head><body>";
+  for (int i = 0; i < 40; ++i) {
+    x += "<h2 class=\"a>b\">Kapitel " + std::to_string(i) + "</h2><p>Gr\xc3\xbc\xc3\x9f" "e &amp; &#x201E;Zitat&#8220; "
+         "<!-- ein <p>Kommentar</p> --><b>fett</b> \xe2\x80\x93 <![CDATA[a < b]]> \xf0\x9f\x98\x80 &nbsp;Ende<br/>"
+         "zweite Zeile</p><pre>vor\n  formatiert</pre><ul><li>eins</li><li>zwei</li></ul><hr/>";
+  }
+  x += "</body></html>";
+  const std::string whole = flow::fromXhtml(x);
+  TEST_ASSERT_TRUE(whole.find("Gr\xc3\xbc\xc3\x9f" "e & \xe2\x80\x9eZitat") != std::string::npos);
+  TEST_ASSERT_TRUE(whole.find("a < b") != std::string::npos);
+  TEST_ASSERT_TRUE(whole.find("Kommentar") == std::string::npos);
+  TEST_ASSERT_TRUE(whole.find("p{}") == std::string::npos);
+  for (size_t piece : {1, 2, 3, 5, 7, 16, 17, 64, 1000}) {
+    const std::string pieces = inPieces(x, piece);
+    TEST_ASSERT_EQUAL_STRING_MESSAGE(whole.c_str(), pieces.c_str(), std::to_string(piece).c_str());
+  }
+  // A document that ends inside a tag or an entity: the same as the whole too.
+  for (const std::string& cut : {std::string("<p>eins</p><p>zw&amp"), std::string("<p>eins</p><p a=\"x>"),
+                                 std::string("<p>eins<!-- nie zu"), std::string("<p>eins</p>\xc3")}) {
+    TEST_ASSERT_EQUAL_STRING(flow::fromXhtml(cut).c_str(), inPieces(cut, 1).c_str());
+  }
+}
+
+// A chapter that is one paragraph (a converter that wrote no <p>) comes in paragraphs of at most 64 KB, ended at
+// a space; one without any space at twice that. Nothing is lost on the way.
+void test_xhtml_a_huge_paragraph_is_parted() {
+  std::string words;
+  while (words.size() < 300 * 1024) words += "Holzhacker und Walde ";
+  const std::string flow = flow::fromXhtml("<body>" + words + "</body>");
+  size_t longest = 0, start = 0, paragraphs = 0;
+  for (size_t end; (end = flow.find('\n', start)) != std::string::npos; start = end + 1, ++paragraphs)
+    longest = std::max(longest, end - start);
+  TEST_ASSERT_TRUE(paragraphs >= 4);
+  TEST_ASSERT_TRUE(longest <= 64 * 1024 + 16);
+  std::string joined = flow;
+  std::replace(joined.begin(), joined.end(), '\n', ' ');
+  words.pop_back();
+  joined.pop_back();
+  TEST_ASSERT_TRUE(joined == words);
+  // Without a space.
+  std::string run;
+  while (run.size() < 300 * 1024) run += "Holzhacker";
+  const std::string runFlow = flow::fromXhtml("<p>" + run + "</p>");
+  start = 0;
+  longest = 0;
+  for (size_t end; (end = runFlow.find('\n', start)) != std::string::npos; start = end + 1)
+    longest = std::max(longest, end - start);
+  TEST_ASSERT_EQUAL_size_t(128 * 1024, longest);
+  std::string runJoined = runFlow;
+  runJoined.erase(std::remove(runJoined.begin(), runJoined.end(), '\n'), runJoined.end());
+  TEST_ASSERT_TRUE(runJoined == run);
 }
 
 // ---- text files ------------------------------------------------------------------------------------------
@@ -131,6 +232,53 @@ void test_text_with_a_paragraph_per_line_is_prose() {
   TEST_ASSERT_EQUAL_INT(0, (int)flow::fromText(headed, flow::textStyleOf(headed)).rfind("Kapitel eins\nAbsatz 0", 0));
 }
 
+// Prose broken at a fixed width with a blank line between its paragraphs is joined into those paragraphs, also
+// where the width in bytes is larger than a line of a page: Czech broken at 78 characters (about 90 bytes) and
+// German broken at 100. Lengths count characters, and blank lines between paragraphs of several lines mean the
+// lines are not paragraphs.
+void test_text_hard_wrapped_at_any_usual_width_in_any_language_is_joined() {
+  const std::string czech =
+      "Byl jednou jeden chudý dřevorubec, který bydlel se svou ženou a dvěma dětmi na kraji velikého lesa. "
+      "Chlapec se jmenoval Jeníček a děvčátko Mařenka. Neměl skoro co do úst a jednou, když přišla do země "
+      "veliká drahota, nemohl už sehnat ani každodenní chléb. Když tak večer v posteli přemýšlel a převaloval "
+      "se starostmi, povzdechl si a řekl své ženě, že neví, čím uživí své ubohé děti, když sami nemají nic.";
+  const std::string german =
+      "Es war einmal ein armer Holzhacker, der wohnte mit seiner Frau und seinen zwei Kindern vor einem grossen "
+      "Walde. Das Knaebchen hiess Haensel und das Maedchen Gretel. Er hatte wenig zu beissen und zu brechen, und "
+      "einmal, als grosse Teuerung ins Land kam, konnte er auch das taegliche Brot nicht mehr schaffen. Wie er sich "
+      "nun abends im Bette Gedanken machte und sich vor Sorgen herumwaelzte, seufzte er und sprach zu seiner Frau.";
+  struct Case { const std::string* text; size_t columns; };
+  for (const Case& c : {Case{&czech, 76}, Case{&czech, 78}, Case{&german, 100}, Case{&german, 72}}) {
+    std::vector<std::string> paragraphs;
+    for (int i = 0; i < 15; ++i) paragraphs.push_back(std::to_string(i) + ". " + *c.text + " " + *c.text);
+    const std::string file = hardWrapped(paragraphs, c.columns);
+    const flow::TextStyle style = flow::textStyleOf(file);
+    const std::string what = std::to_string(c.columns);
+    TEST_ASSERT_TRUE_MESSAGE(style.unwrap, what.c_str());
+    TEST_ASSERT_FALSE_MESSAGE(style.lineIsParagraph, what.c_str());
+    const std::string flow = flow::fromText(file, style);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(15, (int)std::count(flow.begin(), flow.end(), '\n'), what.c_str());
+    TEST_ASSERT_TRUE(flow.find(BR) == std::string::npos);
+  }
+  // Czech broken at 78 characters with no blank lines (paragraphs only indented): its lines are about 90 bytes,
+  // longer than a line on the page in bytes but not in characters, and stay lines, not one paragraph each.
+  std::string all;
+  for (int i = 0; i < 15; ++i) all += std::to_string(i) + ". " + czech + " " + czech + " ";
+  all.pop_back();
+  std::string indented = hardWrapped({all}, 78);
+  indented.pop_back();   // no blank line at all
+  const flow::TextStyle indentedStyle = flow::textStyleOf(indented);
+  TEST_ASSERT_FALSE(indentedStyle.unwrap);
+  TEST_ASSERT_FALSE(indentedStyle.lineIsParagraph);
+  // Broken wider than prose is broken: still its paragraphs, not a paragraph per line.
+  std::vector<std::string> paragraphs;
+  for (int i = 0; i < 15; ++i) paragraphs.push_back(std::to_string(i) + ". " + german + " " + german);
+  const std::string wide = hardWrapped(paragraphs, 130);
+  TEST_ASSERT_FALSE(flow::textStyleOf(wide).lineIsParagraph);
+  const std::string wideFlow = text(wide);
+  TEST_ASSERT_EQUAL_INT(15, (int)std::count(wideFlow.begin(), wideFlow.end(), '\n'));
+}
+
 namespace {
 
 std::string utf16(const std::u16string& s, bool bigEndian, bool bom = true) {
@@ -175,6 +323,8 @@ void test_utf8_validation() {
 
 int main(int, char**) {
   UNITY_BEGIN();
+  RUN_TEST(test_xhtml_in_pieces_is_the_same_as_the_whole);
+  RUN_TEST(test_xhtml_a_huge_paragraph_is_parted);
   RUN_TEST(test_xhtml_paragraphs_headings_and_breaks);
   RUN_TEST(test_xhtml_white_space_joins_across_tags);
   RUN_TEST(test_xhtml_leaves_out_what_is_not_text);
@@ -187,6 +337,7 @@ int main(int, char**) {
   RUN_TEST(test_text_windows_1252_and_crlf);
   RUN_TEST(test_text_a_line_of_spaces_is_a_blank_line);
   RUN_TEST(test_text_with_a_paragraph_per_line_is_prose);
+  RUN_TEST(test_text_hard_wrapped_at_any_usual_width_in_any_language_is_joined);
   RUN_TEST(test_text_in_utf16_with_a_byte_order_mark);
   RUN_TEST(test_utf8_validation);
   return UNITY_END();
