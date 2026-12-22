@@ -191,10 +191,12 @@ void test_a_third_window_on_one_day_that_3_2_accepted_is_refused_and_reported() 
 
 namespace {
 // The card of each run in a folder of its own (mkdtemp), removed afterwards: runs at the same time, of other
-// checkouts too, never share one.
+// checkouts too, never share one. Without one the test fails: it never falls back to a folder of a fixed name.
 std::string freshFolder() {
-  std::string pattern = (std::filesystem::temp_directory_path() / "phone-os-upgrade-3-2-XXXXXX").string();
-  return ::mkdtemp(pattern.data()) ? pattern : std::string();
+  // mkdtemp replaces the six X at the end.
+  std::string pattern = (std::filesystem::temp_directory_path() / ("phone-os-upgrade-3-2-" + std::string(6, 'X'))).string();
+  if (!::mkdtemp(pattern.data())) TEST_FAIL_MESSAGE("no folder of its own for the card");
+  return pattern;
 }
 
 struct Sim {
