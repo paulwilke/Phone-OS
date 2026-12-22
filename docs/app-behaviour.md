@@ -629,13 +629,15 @@ The parents' page sends a book to the reader's folder in pieces ([web/web-interf
 | BUP-10 | A book is deleted only in the books folder | `test_a_book_is_deleted_only_in_the_books_folder` | — | done |
 | BUP-11 | The list shows only books, sorted, and says when it is not all | `test_the_list_shows_only_books_sorted` | — | done |
 | BUP-12 | The book routes need the password and the header | `test_the_book_routes_need_the_password_and_the_header` | — | done |
-| BUP-13 | A book with the longest name is listed, fetched and deleted in the Files tab | `test_a_book_with_the_longest_name_works_in_the_files_tab` | — | done |
+| BUP-13 | A book with the longest name, and the leftover a Mac writes next to it, are listed, fetched and deleted in the Files tab | `test_a_book_with_the_longest_name_works_in_the_files_tab` | — | done |
 | BUP-14 | A folder list too long for one answer comes in pieces that hold every file once | `test_a_long_folder_list_comes_in_pieces` | — | done |
 | BUP-15 | Mac leftovers in the books folder are seen and removed, never taken for books | `test_mac_leftovers_in_the_books_folder_are_seen_and_removed_but_never_books` | — | done |
 | BUP-16 | The last piece sent again after a lost answer is done, logged once, and ends with a new upload or a delete | `test_the_last_piece_again_after_a_lost_answer_is_done` | — | done |
 | BUP-17 | A book deleted while another is sent leaves that upload under its own name | `test_a_delete_during_an_upload_leaves_the_upload_alone` | — | done |
 | BUP-18 | The scratch file of an unfinished upload counts as free space | `test_a_stale_scratch_file_counts_as_free` | — | done |
 | BUP-19 | Replacing a book on the card keeps the old one or the new one through refused renames and a power loss | `test_replacing_a_book_on_the_card_never_loses_both` | — | done |
+| BUP-20 | An old book the card would not let back is on the books list again at the next list, after a remount too, without a restart | `test_a_book_the_card_would_not_let_back_is_on_the_list_again_without_a_restart` | — | done |
+| BUP-21 | A file deleted between two pieces of a folder list hides no other file | `test_a_file_deleted_between_two_pieces_hides_no_other` | — | done |
 
 ## Not ported
 

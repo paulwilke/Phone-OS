@@ -1,5 +1,7 @@
 #include "WebApi.h"
 
+#include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <cstring>
 #include <set>
@@ -547,24 +549,41 @@ void WebApi::listFiles(const http::Request& req, http::Response& res) {
   if (!queryValue(req.query, "path", path, sizeof(path))) snprintf(path, sizeof(path), "/");
   if (!safepath::valid(path)) return jsonError(res, 400, "Not a valid path");
 
-  // from=<index>: the entries from there on. A folder whose list does not fit one answer (a books folder of a few
-  // hundred long names) comes in pieces: an answer that stops early says where the next one starts ("next").
-  uint64_t from = 0;
+  // The entries come sorted by name. A folder whose list does not fit one answer (a books folder of a few hundred
+  // long names) comes in pieces: an answer that stops early names its last entry ("next"), and after=<name> asks
+  // for the entries behind that name. A name, not a place in the list: a file deleted or renamed between two
+  // pieces moves no other entry out of its piece.
+  char after[safepath::kMaxPath + 1] = {};
   char any[sizeof(req.query)];   // any value fits: it is part of the query
-  if (queryValue(req.query, "from", any, sizeof(any)) && !queryNumber(req.query, "from", 10, from))
-    return jsonError(res, 400, "from= is not a number");
+  const bool paged = queryValue(req.query, "after", any, sizeof(any));
+  if (paged && (strlen(any) >= sizeof(after) || !queryValue(req.query, "after", after, sizeof(after))))
+    return jsonError(res, 400, "after= is not a name");
 
   std::vector<FileEntry> entries;
   if (!store_.list(path, entries)) return jsonError(res, 404, "Directory not found");
+  // FAT does not tell upper from lower case: neither does the order (byte order where only case differs).
+  auto before = [](const std::string& a, const std::string& b) {
+    const size_t n = std::min(a.size(), b.size());
+    for (size_t k = 0; k < n; ++k) {
+      const int x = tolower((unsigned char)a[k]), y = tolower((unsigned char)b[k]);
+      if (x != y) return x < y;
+    }
+    return a.size() != b.size() ? a.size() < b.size() : a < b;
+  };
+  std::sort(entries.begin(), entries.end(), [&](const FileEntry& a, const FileEntry& b) { return before(a.name, b.name); });
 
   size_t n = 0;
   auto puts = [&](const char* s) { while (*s && n + 1 < sizeof(resp_)) resp_[n++] = *s++; };
-  constexpr size_t kTail = 32;   // room kept for `],"next":<index>}`
+  constexpr size_t kTail = 16 + 6 * safepath::kMaxPath;   // room kept for `],"next":"<name>"}`
 
   puts("{\"path\":");
   appendJsonStr(resp_, sizeof(resp_), n, path);
   puts(",\"entries\":[");
-  size_t i = from < entries.size() ? (size_t)from : entries.size();
+  size_t i = 0;
+  if (paged) {
+    const std::string last(after);
+    while (i < entries.size() && !before(last, entries[i].name)) ++i;
+  }
   const size_t first = i;
   for (; i < entries.size(); ++i) {
     const FileEntry& e = entries[i];
@@ -580,10 +599,10 @@ void WebApi::listFiles(const http::Request& req, http::Response& res) {
     memcpy(resp_ + n, one, m);
     n += m;
   }
-  if (i < entries.size()) {
-    char tail[kTail];
-    snprintf(tail, sizeof(tail), "],\"next\":%u}", (unsigned)i);
-    puts(tail);
+  if (i < entries.size() && i > first) {
+    puts("],\"next\":");
+    appendJsonStr(resp_, sizeof(resp_), n, entries[i - 1].name);
+    puts("}");
   } else {
     puts("]}");
   }

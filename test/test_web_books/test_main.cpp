@@ -327,7 +327,8 @@ std::string urlEncoded(const std::string& s) {
 }
 
 // A book with the longest name the books folder takes, all of it letters of two bytes, goes through the Files tab:
-// listed, fetched and deleted with its path percent-encoded (each byte three characters in the query).
+// listed, fetched and deleted with its path percent-encoded (each byte three characters in the query). So does
+// the leftover a Mac writes next to it, two bytes longer.
 void test_a_book_with_the_longest_name_works_in_the_files_tab() {
   Fixture f;
   std::string name;
@@ -337,8 +338,14 @@ void test_a_book_with_the_longest_name_works_in_the_files_tab() {
   const std::string path = "/books/" + name;
   TEST_ASSERT_TRUE(safepath::valid(path.c_str()));
   f.store.put(path, "Es war einmal.");
+  const std::string leftover = "/books/._" + name;
+  f.store.put(leftover, "apple double");
   TEST_ASSERT_EQUAL(200, f.call("GET", "/api/files?path=" + urlEncoded("/books"), ""));
   TEST_ASSERT_TRUE(f.has(name.c_str()));
+  TEST_ASSERT_TRUE(f.has(("\"._" + name).c_str()));
+  TEST_ASSERT_EQUAL(200, f.call("DELETE", "/api/file?path=" + urlEncoded(leftover), ""));
+  TEST_ASSERT_EQUAL(-1, f.store.fileSize(leftover));
+  TEST_ASSERT_TRUE(f.log.contains("WEB: file " + leftover + " deleted"));
   TEST_ASSERT_EQUAL(200, f.call("GET", "/api/file?path=" + urlEncoded(path), ""));
   TEST_ASSERT_EQUAL_STRING("Es war einmal.", f.body.c_str());
   TEST_ASSERT_EQUAL(200, f.call("DELETE", "/api/file?path=" + urlEncoded(path), ""));
@@ -346,35 +353,74 @@ void test_a_book_with_the_longest_name_works_in_the_files_tab() {
   TEST_ASSERT_TRUE(f.log.contains("WEB: file " + path + " deleted"));
 }
 
-// A folder whose list does not fit one answer comes in pieces: each answer fits, says where the next starts, and
-// all of them together have every file once. A start that is not a number is refused.
+// The names in an answer of /api/files, and the name its "next" gives ("" when there is none).
+std::vector<std::string> namesIn(const std::string& body) {
+  std::vector<std::string> names;
+  for (size_t at = 0; (at = body.find("\"name\":\"", at)) != std::string::npos;) {
+    at += 8;
+    names.push_back(body.substr(at, body.find('"', at) - at));
+  }
+  return names;
+}
+std::string nextIn(const std::string& body) {
+  const size_t at = body.find("\"next\":\"");
+  if (at == std::string::npos) return "";
+  return body.substr(at + 8, body.find('"', at + 8) - at - 8);
+}
+
+// A folder whose list does not fit one answer comes in pieces: each answer fits and names its last entry, and the
+// pieces after those names together have every file once, sorted by name without regard to case. A name too
+// long for any path is refused.
 void test_a_long_folder_list_comes_in_pieces() {
   Fixture f;
-  for (int i = 0; i < 300; ++i) f.store.put("/books/" + std::string(100, 'b') + std::to_string(1000 + i) + ".epub", "x");
+  for (int i = 0; i < 300; ++i)
+    f.store.put("/books/" + std::string(100, i % 2 ? 'B' : 'b') + std::to_string(1999 - i) + ".epub", "x");
+  f.store.reverseLists(true);   // the card's order is not the names' order
   TEST_ASSERT_EQUAL(200, f.call("GET", "/api/files?path=%2Fbooks", ""));
   TEST_ASSERT_TRUE(f.has("\"next\":"));   // the counter-check: one answer does not hold them
   std::vector<std::string> seen;
-  long long from = 0;
+  std::string after;
   int answers = 0;
-  while (from >= 0 && answers < 100) {
-    TEST_ASSERT_EQUAL(200, f.call("GET", "/api/files?path=%2Fbooks&from=" + std::to_string(from), ""));
+  do {
+    TEST_ASSERT_EQUAL(200, f.call("GET", "/api/files?path=%2Fbooks" + (answers ? "&after=" + urlEncoded(after) : ""), ""));
     ++answers;
     TEST_ASSERT_TRUE(f.body.size() < WebApi::kResponseMax);
-    for (size_t at = 0; (at = f.body.find("\"name\":\"", at)) != std::string::npos;) {
-      at += 8;
-      seen.push_back(f.body.substr(at, f.body.find('"', at) - at));
-    }
-    const long long next = f.number("next");
-    TEST_ASSERT_TRUE(next < 0 || next > from);
-    from = next;
-  }
+    const std::vector<std::string> names = namesIn(f.body);
+    seen.insert(seen.end(), names.begin(), names.end());
+    after = nextIn(f.body);
+    TEST_ASSERT_TRUE(after.empty() || after == names.back());
+  } while (!after.empty() && answers < 100);
   TEST_ASSERT_TRUE(answers >= 3);
-  std::sort(seen.begin(), seen.end());
   TEST_ASSERT_EQUAL_size_t(300, seen.size());
-  TEST_ASSERT_TRUE(std::unique(seen.begin(), seen.end()) == seen.end());
-  TEST_ASSERT_EQUAL(200, f.call("GET", "/api/files?path=%2Fbooks&from=999", ""));
+  for (size_t k = 1; k < seen.size(); ++k)   // in order, B and b alike: 1700 before 1701
+    TEST_ASSERT_TRUE_MESSAGE(seen[k - 1].substr(100) < seen[k].substr(100), seen[k].c_str());
+  TEST_ASSERT_EQUAL(200, f.call("GET", "/api/files?path=%2Fbooks&after=zzz", ""));
   TEST_ASSERT_TRUE(f.has("\"entries\":[]}"));
-  TEST_ASSERT_EQUAL(400, f.call("GET", "/api/files?path=%2Fbooks&from=x", ""));
+  TEST_ASSERT_EQUAL(400, f.call("GET", "/api/files?path=%2Fbooks&after=" + std::string(200, 'a'), ""));
+}
+
+// A file deleted between two pieces, the way another window of the page or the Books tab does, moves no other file
+// out of its piece: the rest of the folder is listed once, every file.
+void test_a_file_deleted_between_two_pieces_hides_no_other() {
+  Fixture f;
+  std::vector<std::string> all;
+  for (int i = 0; i < 200; ++i) {
+    all.push_back(std::string(100, 'b') + std::to_string(1000 + i) + ".epub");
+    f.store.put("/books/" + all.back(), "x");
+  }
+  TEST_ASSERT_EQUAL(200, f.call("GET", "/api/files?path=%2Fbooks", ""));
+  std::vector<std::string> seen = namesIn(f.body);
+  std::string after = nextIn(f.body);
+  TEST_ASSERT_FALSE(after.empty());
+  TEST_ASSERT_EQUAL(200, f.call("POST", "/api/books/delete", all[0]));   // the first book, already listed
+  for (int answers = 0; !after.empty() && answers < 100; ++answers) {
+    TEST_ASSERT_EQUAL(200, f.call("GET", "/api/files?path=%2Fbooks&after=" + urlEncoded(after), ""));
+    const std::vector<std::string> names = namesIn(f.body);
+    seen.insert(seen.end(), names.begin(), names.end());
+    after = nextIn(f.body);
+  }
+  TEST_ASSERT_EQUAL_size_t(200, seen.size());
+  TEST_ASSERT_TRUE(seen == all);
 }
 
 // What a Mac leaves next to each book it copies ("._" and the book's name) is listed in the Files tab and can be
@@ -501,6 +547,32 @@ void test_replacing_a_book_on_the_card_never_loses_both() {
   }
 }
 
+// The card refuses every rename after the old book was set aside, the way back too: the book is not on the books
+// list while the card refuses, and back on it at the next list once the card answers, after a remount too, without
+// a restart.
+void test_a_book_the_card_would_not_let_back_is_on_the_list_again_without_a_restart() {
+  const std::string b = book(10000);
+  SdStack s;
+  s.volume.put("/books/a.txt", "the old one");
+  board::SdConfigStore store(s.card);
+  web::BookUpload up(store);
+  s.volume.failRenamesAfter(1);
+  uint32_t id = 0;
+  TEST_ASSERT_TRUE(up.start("a.txt", b.size(), id) == web::BookUpload::Result::Ok);
+  up.part(id, 0, b.substr(0, 8192), false, 0);
+  TEST_ASSERT_TRUE(up.part(id, 8192, b.substr(8192), true, checksum::crc32(reinterpret_cast<const uint8_t*>(b.data()), b.size())) ==
+                   web::BookUpload::Result::WriteFailed);
+  std::vector<FileEntry> books;
+  TEST_ASSERT_TRUE(up.list(books));
+  TEST_ASSERT_EQUAL_size_t(0, books.size());   // still refused
+  s.volume.failRenames(false);
+  TEST_ASSERT_TRUE(s.card.begin(s.bootLog));
+  TEST_ASSERT_TRUE(up.list(books));
+  TEST_ASSERT_EQUAL_size_t(1, books.size());
+  TEST_ASSERT_EQUAL_STRING("a.txt", books[0].name.c_str());
+  TEST_ASSERT_EQUAL_STRING("the old one", s.volume.file("/books/a.txt").c_str());
+}
+
 void test_the_book_routes_need_the_password_and_the_header() {
   Fixture f;
   f.store.put("/books/a.txt", "a book");
@@ -532,11 +604,13 @@ int main(int, char**) {
   RUN_TEST(test_the_list_shows_only_books_sorted);
   RUN_TEST(test_a_book_with_the_longest_name_works_in_the_files_tab);
   RUN_TEST(test_a_long_folder_list_comes_in_pieces);
+  RUN_TEST(test_a_file_deleted_between_two_pieces_hides_no_other);
   RUN_TEST(test_mac_leftovers_in_the_books_folder_are_seen_and_removed_but_never_books);
   RUN_TEST(test_the_last_piece_again_after_a_lost_answer_is_done);
   RUN_TEST(test_a_delete_during_an_upload_leaves_the_upload_alone);
   RUN_TEST(test_a_stale_scratch_file_counts_as_free);
   RUN_TEST(test_replacing_a_book_on_the_card_never_loses_both);
+  RUN_TEST(test_a_book_the_card_would_not_let_back_is_on_the_list_again_without_a_restart);
   RUN_TEST(test_the_book_routes_need_the_password_and_the_header);
   return UNITY_END();
 }

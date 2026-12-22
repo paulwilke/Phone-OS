@@ -260,7 +260,8 @@ void test_a_rename_over_a_file_sets_the_old_one_aside_until_the_new_one_has_its_
 }
 
 // A card that refuses one rename is asked again; one that keeps refusing gets the old file back and keeps the new
-// data under its first name; one that refuses even that has the old file put back at the next start.
+// data under its first name; one that refuses even that has the old file put back at the next call of the store
+// (the shelf's next listing, after a remount too), or at the next start.
 void test_a_refused_rename_never_loses_the_old_file_or_the_new_data() {
   {
     SdStack s;
@@ -291,9 +292,33 @@ void test_a_refused_rename_never_loses_the_old_file_or_the_new_data() {
     TEST_ASSERT_FALSE(store.rename("/books/upload.part", "/books/a.txt"));
     TEST_ASSERT_EQUAL_STRING("old book", s.volume.file("/books/a.txt.tmp").c_str());
     TEST_ASSERT_EQUAL_STRING("new book", s.volume.file("/books/upload.part").c_str());
+    std::vector<FileEntry> listed;
+    TEST_ASSERT_TRUE(store.list("/books", listed));   // still refused: tried, and tried again later
+    TEST_ASSERT_FALSE(s.volume.has("/books/a.txt"));
     s.volume.failRenames(false);
-    TEST_ASSERT_EQUAL(1, store.recover());
+    TEST_ASSERT_TRUE(s.card.begin(s.bootLog));        // a remount on the way does not forget it
+    TEST_ASSERT_TRUE(store.list("/books", listed));
     TEST_ASSERT_EQUAL_STRING("old book", s.volume.file("/books/a.txt").c_str());
+    TEST_ASSERT_FALSE(s.volume.has("/books/a.txt.tmp"));
+    bool shown = false;
+    for (const FileEntry& e : listed) shown = shown || e.name == "a.txt";
+    TEST_ASSERT_TRUE(shown);
+    TEST_ASSERT_EQUAL(0, store.recover());
+  }
+  {
+    // the name has a file again before the card lets the old one back (a power loss is not needed for that:
+    // a write through the volume itself): the set-aside one is the older and goes
+    SdStack s;
+    s.volume.put("/books/a.txt", "old book");
+    s.volume.put("/books/upload.part", "new book");
+    SdConfigStore store(s.card);
+    s.volume.failRenamesAfter(1);
+    TEST_ASSERT_FALSE(store.rename("/books/upload.part", "/books/a.txt"));
+    s.volume.failRenames(false);
+    s.volume.put("/books/a.txt", "newer book");
+    TEST_ASSERT_EQUAL(8, (int)store.fileSize("/books/upload.part"));   // any call of the store
+    TEST_ASSERT_EQUAL_STRING("newer book", s.volume.file("/books/a.txt").c_str());
+    TEST_ASSERT_FALSE(s.volume.has("/books/a.txt.tmp"));
   }
 }
 

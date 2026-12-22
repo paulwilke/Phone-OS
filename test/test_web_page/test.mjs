@@ -1105,10 +1105,13 @@ const overlayWords = (pg) => pg.dataT.filter((e) => e.attrs['data-t'].startsWith
   const onFetch = (path, opts, reply) => {
     const url = new URL(path, 'http://device');
     if (url.pathname === '/api/files') {
-      const all = tree[url.searchParams.get('path')] || [];
-      const from = Number(url.searchParams.get('from') || 0);
-      const answer = { path: url.searchParams.get('path'), entries: all.slice(from, from + 3) };
-      if (from + 3 < all.length) answer.next = from + 3;
+      // sorted by name; a piece of three, after the name the page sends
+      const all = [...(tree[url.searchParams.get('path')] || [])].sort((a, b) => (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1));
+      const after = url.searchParams.get('after');
+      const from = after === null ? 0 : all.findIndex((e) => e.name.toLowerCase() > after.toLowerCase());
+      const start = from < 0 ? all.length : from;
+      const answer = { path: url.searchParams.get('path'), entries: all.slice(start, start + 3) };
+      if (start + 3 < all.length) answer.next = all[start + 2].name;
       return reply(200, answer);
     }
     if (url.pathname === '/api/file' && opts.method === 'DELETE') return reply(200, { ok: true });
@@ -1124,12 +1127,13 @@ const overlayWords = (pg) => pg.dataT.filter((e) => e.attrs['data-t'].startsWith
   const shown = pg.els['files-tbody'].children.map((tr) => tr.children[0].textContent).filter((x) => /Buch/.test(x));
   assert(shown.length === 7 && shown.every((x) => !x.startsWith('._')), 'all seven books of five pieces are shown, their ._ files hidden: ' + shown.join('|'));
   const asked = pg.calls.filter((c) => c.path.startsWith('/api/files') && decodeURIComponent(c.path).includes('/books')).map((c) => decodeURIComponent(c.path));
-  assert(asked.length === 5 && asked[1].endsWith('&from=3') && asked[4].endsWith('&from=12'), 'the pieces are asked for in order: ' + asked.join(' '));
+  assert(asked.length === 5 && !asked[0].includes('after=') && asked[1].endsWith('&after=._Buch 2.epub') && asked[3].endsWith('&after=Buch 1.epub') && asked[4].endsWith('&after=Buch 4.epub'),
+    'the pieces are asked for after the last name of the one before: ' + asked.join(' '));
   pg.context.confirm = () => true;
   pg.els['files-remove-mac'].listeners.click();
   for (let i = 0; i < 6; i++) await pg.settle();
   const deleted = pg.calls.filter((c) => c.method === 'DELETE').map((c) => decodeURIComponent(c.path.split('path=')[1])).sort();
-  assert(deleted.length === 7 && deleted.every((x) => x.startsWith('/books/._Buch ')), 'the seven ._ files of the books folder are deleted, the last on the fifth piece: ' + deleted.join('|'));
+  assert(deleted.length === 7 && deleted.every((x) => x.startsWith('/books/._Buch ')), 'the seven ._ files of the books folder are deleted, the last on the third piece: ' + deleted.join('|'));
 }
 
 // (q) the backup is a ZIP file of the device, downloaded with the password; a restore sends the chosen file back
@@ -1233,10 +1237,12 @@ console.log('\nTest: a language select whose default is empty offers "same as th
     d.onFetch = (path, o, reply) => {
       const url = new URL(path, 'http://device');
       if (url.pathname === '/api/books') {
+        if (d.listFails && d.books.size > 0) throw new TypeError('Failed to fetch');
         const list = [...d.books].sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, b]) => ({ name, size: b.length }));
         return reply(200, { free: d.free, max: 33554432, books: list, complete: true });
       }
       if (url.pathname === '/api/books/start') {
+        if (d.onStart) d.onStart(o.body);
         d.upload = { id: d.nextId++, name: o.body, size: Number(url.searchParams.get('size')), data: Buffer.alloc(0) };
         d.done = null;
         return reply(200, { ok: true, id: d.upload.id });
@@ -1374,6 +1380,22 @@ console.log('\nTest: a language select whose default is empty offers "same as th
     'status-err notes.pdf: only .txt and .epub files can be read on the phone.|status-msg one.txt is on the phone.|status-msg two.txt is on the phone.',
     'one line per book: ' + results(pg).map((li) => li.textContent).join('|'));
   assert(pg.els['books-status'].hidden === true, 'the progress line is gone at the end');
+  // the next choice starts with lines of its own
+  await add(pg, [fileOf('three.txt', Buffer.from('3'))]);
+  assert(results(pg).map((li) => li.textContent).join('|') === 'three.txt is on the phone.',
+    'the lines of the choice before are gone: ' + results(pg).map((li) => li.textContent).join('|'));
+  d.books.delete('three.txt');
+
+  // the list cannot be read again after the book (weak Wi-Fi): the book is said, and so is the error
+  {
+    const d3 = device();
+    const pg3 = await open(d3);
+    d3.listFails = true;
+    await add(pg3, [fileOf('net.txt', Buffer.from('n'))]);
+    assert(status(pg3) === 'net.txt is on the phone.', 'the book is said: ' + status(pg3));
+    assert(pg3.els['books-status'].hidden === false && pg3.els['books-status'].className === 'status-err' &&
+      pg3.els['books-status'].textContent.includes('Failed to fetch'), 'the error of the list stays: ' + pg3.els['books-status'].textContent);
+  }
 
   // the file choice is off while books are sent, and on again afterwards
   {
@@ -1385,6 +1407,12 @@ console.log('\nTest: a language select whose default is empty offers "same as th
     await new Promise((r) => setTimeout(r, 30));
     await pg2.settle();
     assert(pg2.els['books-input'].disabled === false && d2.books.has('long.txt'), 'the choice is on again when it is done');
+    // off for each book of several, also after the list was read again between them
+    const off = [];
+    d2.onStart = () => off.push(pg2.els['books-input'].disabled);
+    await add(pg2, [fileOf('a.txt', Buffer.from('a')), fileOf('b.txt', Buffer.from('b')), fileOf('c.txt', Buffer.from('c'))]);
+    assert(off.join(',') === 'true,true,true' && pg2.els['books-input'].disabled === false,
+      'the choice stays off through all three books: ' + off.join(','));
   }
 
   // delete: asks, sends the name, reads the list again

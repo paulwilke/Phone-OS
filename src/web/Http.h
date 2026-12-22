@@ -19,7 +19,7 @@ constexpr size_t kMaxBody = 8192;
 struct Request {
   char method[8] = {};
   char path[120] = {};       // without the query
-  char query[512] = {};     // path= with a book's name of 120 bytes, every byte percent-encoded, and more
+  char query[512] = {};     // path= with the longest path (129 bytes), every byte percent-encoded, and more
   char authorization[160] = {};
   char custom[16] = {};      // value of X-Phone-OS, "" when not sent
   char contentType[40] = {};

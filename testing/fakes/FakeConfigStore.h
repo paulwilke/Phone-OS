@@ -18,6 +18,7 @@
 //   failLists(bool)      every list fails (a card that does not answer)
 //   shortNextLists(n)    the next n lists succeed with nothing in them (a refused directory read)
 //   hideFromNextList(name)  the next list that has `name` leaves it out
+//   reverseLists(bool)   lists come in reverse order (a card lists in the order of its directory slots, not by name)
 //   refuseReads(path)    every read of that file fails (a bad block); "" ends it
 //   put(path, data)      sets a file without any checks, for the start of a test
 // Reading back: scratchFileCount() (hidden scratch files in the store).
@@ -157,6 +158,7 @@ public:
         hidden_.clear();
       }
     }
+    if (reverseLists_) std::reverse(out.begin(), out.end());
     return true;
   }
 
@@ -169,6 +171,7 @@ public:
   void refuseNextSizes(int count) { refusedSizes_ = count; }
   void failLists(bool fail) { failLists_ = fail; }
   void shortNextLists(int count) { shortLists_ = count; }
+  void reverseLists(bool reverse) { reverseLists_ = reverse; }
   void hideFromNextList(const std::string& name) { hidden_ = name; }
   void refuseReads(const std::string& path) { refused_ = path; }
   void put(const std::string& path, const std::string& data) {
@@ -222,6 +225,7 @@ private:
   int refusedSizes_ = 0;
   bool failLists_ = false;
   int shortLists_ = 0;
+  bool reverseLists_ = false;
   std::string hidden_;
   std::string refused_;
   int64_t free_ = -1;

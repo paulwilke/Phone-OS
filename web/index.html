@@ -799,17 +799,18 @@ function macLeftover(e) { return (!e.dir && e.name.indexOf('._') === 0) || (e.di
 var UNUSED_32 = ['firmware.txt'];
 
 // The entries of a folder. A list that does not fit one answer of the device (a books folder of a few hundred
-// long names) comes in pieces: each answer that stops early names where the next starts.
+// long names) comes in pieces: each answer that stops early names its last entry, and the next piece is the
+// entries after that name.
 function listFolder(dir) {
   var all = [];
-  function piece(from) {
-    return api('GET', '/api/files?path=' + encodeURIComponent(dir) + (from ? '&from=' + from : '')).then(filesOk)
-      .then(function(r) { return r.json(); }).then(function(d) {
+  function piece(after) {
+    return api('GET', '/api/files?path=' + encodeURIComponent(dir) + (after !== null ? '&after=' + encodeURIComponent(after) : ''))
+      .then(filesOk).then(function(r) { return r.json(); }).then(function(d) {
         all = all.concat(d.entries || []);
-        return typeof d.next === 'number' && d.next > from ? piece(d.next) : all;
+        return typeof d.next === 'string' && d.next !== after ? piece(d.next) : all;
       });
   }
-  return piece(0);
+  return piece(null);
 }
 
 function loadFiles(dir) {
@@ -1187,7 +1188,8 @@ function addBooks(files) {
   booksSay('');
   var finished = function() {
     document.getElementById('books-progress').hidden = true;
-    booksSay('');
+    // the progress goes; an error stays (the list could not be read again after the last book)
+    if (document.getElementById('books-status').className !== 'status-err') booksSay('');
     input.disabled = false;
   };
   return files.reduce(function(p, file) {

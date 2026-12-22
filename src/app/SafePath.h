@@ -32,8 +32,9 @@ constexpr size_t kMaxSegment = 40;
 // The books folder and the longest name of a file in it, in bytes (D-83).
 constexpr const char* kBooksDir = "/books/";
 constexpr size_t kMaxBookName = 120;
-// The longest path any rule allows, a book's: what a buffer that holds a path must take.
-constexpr size_t kMaxPath = sizeof("/books/") - 1 + kMaxBookName;
+// The longest path any rule allows, a Mac's leftover of a book ("._" and the book's name): what a buffer that
+// holds a path must take.
+constexpr size_t kMaxPath = sizeof("/books/._") - 1 + kMaxBookName;
 
 // Suffix of the scratch file a safe write goes through. It belongs to the
 // storage code, not to whoever sends a path, so a path ending in it is refused.

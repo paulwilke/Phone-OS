@@ -146,8 +146,12 @@ void test_the_books_folder_takes_book_names() {
   for (const char* p : {"/books/._", "/books/._.", "/books/.x.epub", "/books/._.hidden"})
     TEST_ASSERT_FALSE_MESSAGE(safepath::valid(p), p);
   TEST_ASSERT_FALSE(safepath::validBookName("._x.txt", 7));
-  // A buffer of kMaxPath holds the longest book path.
-  TEST_ASSERT_EQUAL_size_t(strlen(safepath::kBooksDir) + safepath::kMaxBookName, safepath::kMaxPath);
+  // The leftover of a book with the longest name is two bytes longer, and still seen; a byte more is not.
+  TEST_ASSERT_TRUE(safepath::valid(("/books/._" + std::string(120, 'a')).c_str()));
+  TEST_ASSERT_EQUAL_INT((int)Result::SegmentTooLong, (int)safepath::check(("/books/._" + std::string(121, 'a')).c_str()));
+  TEST_ASSERT_EQUAL_INT((int)Result::SegmentTooLong, (int)safepath::check(("/books/x_" + std::string(120, 'a')).c_str()));
+  // A buffer of kMaxPath holds the longest book path, that leftover's.
+  TEST_ASSERT_EQUAL_size_t(strlen(safepath::kBooksDir) + 2 + safepath::kMaxBookName, safepath::kMaxPath);
 }
 
 int main(int, char**) {
