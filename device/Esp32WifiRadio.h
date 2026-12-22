@@ -7,11 +7,21 @@
 //
 // Built, not measured: the first run on the device is on the owner's list (docs/hardware/bring-up.md).
 //
-// Power save is off (D-86). Arduino 2.0.17 starts the station in modem sleep (WIFI_PS_MIN_MODEM): the radio
-// sleeps between the access point's beacons. On 2026-12-22 the parents' page stalled in the middle of answers
-// and the router then had no ARP entry for the phone, while WiFi.status() still read "connected". Modem sleep
-// is the cheapest of the suspects to rule out; Wi-Fi runs only on request and switches itself off after the
-// idle time, and the processor is kept awake while it runs anyway (power rule 8).
+// Power save is off (D-86), for one more device run only: the stall it was meant to cure came back with "ps none"
+// in the link line, and the memory explains it (below). Arduino 2.0.17's default is modem sleep
+// (WIFI_PS_MIN_MODEM); it comes back once the run with the memory fixes has passed (D-88, open point 54).
+//
+// Static transmit buffers (D-88). Unless useStaticBuffers(true) is called, Arduino 2.0.17 starts the driver with
+// no static transmit buffer and 32 dynamic ones (WiFiGeneric.cpp, wifiLowLevelInit): every frame sent asks for
+// about 1.6 KB of internal DMA-capable RAM, and a frame whose buffer cannot be had is dropped without a word.
+// With static buffers the sdkconfig's values apply: 8 transmit buffers allocated once when the driver starts,
+// 16 cache buffers behind them that prefer the PSRAM, 8 static receive buffers instead of 4. That costs about
+// 19 KB of internal RAM while Wi-Fi is on and is given back when it is switched off (esp_wifi_deinit), and the
+// radio no longer needs internal RAM frame by frame. The flag is read when the driver starts, so it is set
+// before every mode() that starts it.
+//
+// The start writes a "Memory:" line, and a start that fails says so with the memory: what the SDK reports goes
+// to the console at error level only and never reaches the log.
 //
 // The stack's own reports (signed in, signed out with a reason, address gained or lost) arrive on the
 // "arduino_events" task. They are written into a ring of fixed buffers under a spinlock and taken out by the
@@ -27,16 +37,22 @@
 
 #include <board/EventRing.h>
 #include <board/WifiRadio.h>
+#include <hal/EventLog.h>
 
 #include "Esp32Heap.h"
 
 class Esp32WifiRadio : public board::WifiRadio {
 public:
+  // The log is written from begin..., which the controller calls in the loop.
+  explicit Esp32WifiRadio(EventLog& log) : log_(log) {}
+
   void beginStation(const std::string& ssid, const std::string& password) override {
     listen();
+    log_.log("Memory: at the start of the station; " + heapSummary());
     WiFi.persistent(false);
     WiFi.setAutoReconnect(false);  // trying again is the controller's business
-    WiFi.mode(WIFI_STA);
+    WiFi.useStaticBuffers(true);
+    if (!WiFi.mode(WIFI_STA)) log_.log("Wi-Fi: the station could not be started (mode failed); " + heapSummary());
     // After mode(): Arduino keeps the type and applies it at STA_START, and applies it at once when the station
     // runs already, so the order of that event and this call does not matter (WiFiGeneric.cpp, 2.0.17).
     WiFi.setSleep(WIFI_PS_NONE);
@@ -48,16 +64,26 @@ public:
     // chosen once, at sign-in: the ESP32 does not roam, it keeps that access point until the link is lost.
     WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
     WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
-    WiFi.begin(ssid.c_str(), password.empty() ? nullptr : password.c_str());
+    // WL_CONNECT_FAILED is begin()'s answer when the driver refused the configuration or the connect; the
+    // controller sees the link fail, the log sees why it might have. begin() otherwise answers status(), which
+    // can still hold an earlier sign-in's failure until the stack's stop and start events have been handled
+    // (they arrive on another task): no line then, rather than a wrong one.
+    const bool failedBefore = WiFi.status() == WL_CONNECT_FAILED;
+    if (WiFi.begin(ssid.c_str(), password.empty() ? nullptr : password.c_str()) == WL_CONNECT_FAILED && !failedBefore)
+      log_.log("Wi-Fi: the station could not be started (begin failed); " + heapSummary());
   }
   bool beginAccessPoint(const std::string& ssid, const std::string& password) override {
     listen();
+    log_.log("Memory: at the start of the access point; " + heapSummary());
     WiFi.persistent(false);
-    WiFi.mode(WIFI_AP);
+    WiFi.useStaticBuffers(true);
+    if (!WiFi.mode(WIFI_AP)) log_.log("Wi-Fi: the access point could not be started (mode failed); " + heapSummary());
     // The access point itself never sleeps; the setting is kept so that a station started later in this run
     // starts without modem sleep as well.
     WiFi.setSleep(WIFI_PS_NONE);
-    return WiFi.softAP(ssid.c_str(), password.c_str(), 6, 0, 2);
+    if (WiFi.softAP(ssid.c_str(), password.c_str(), 6, 0, 2)) return true;
+    log_.log("Wi-Fi: the access point could not be started (softAP failed); " + heapSummary());
+    return false;
   }
   void shutdown() override {
     WiFi.softAPdisconnect(true);
@@ -154,6 +180,7 @@ private:
     return text;
   }
 
+  EventLog& log_;
   bool listening_ = false;
   static inline portMUX_TYPE lock_ = portMUX_INITIALIZER_UNLOCKED;
   static inline board::EventRing<kEventLines, kEventWidth> events_;

@@ -12,6 +12,7 @@
 #include <Arduino.h>
 #include <Wire.h>
 #include <esp_system.h>
+#include <esp_heap_caps.h>
 #include <esp_task_wdt.h>
 #include <esp_system.h>
 
@@ -39,6 +40,7 @@
 #include <board/KeyboardDecoder.h>
 #include <board/LoopStats.h>
 #include <board/LowVoltageGuard.h>
+#include <board/MemoryWatch.h>
 #include <board/ModemTransport.h>
 #include <board/PinMap.h>
 #include <board/PowerUp.h>
@@ -59,7 +61,9 @@
 #include "Esp32Delay.h"
 #include "Esp32GaugeWriter.h"
 #include "Esp32Gpio.h"
+#include "Esp32Heap.h"
 #include "Esp32I2cBus.h"
+#include "Esp32Memory.h"
 #include "Esp32Millis.h"
 #include "Esp32SdVolume.h"
 #include "Esp32Sound.h"
@@ -132,7 +136,7 @@ board::RadioChip radioChip(radioSpi, gpio, delays);
 board::EpdWire displayWire(displaySpi, gpio, delays);
 board::EinkDisplay display(displayWire, &board::gdeq031t10Profile(), millisSource, eventLog);
 
-Esp32WifiRadio wifiRadio;
+Esp32WifiRadio wifiRadio(eventLog);
 board::BoardWifi wifi(wifiRadio);
 Esp32TcpListener tcpListener;
 board::BoardTcpServer tcpServer(tcpListener);
@@ -152,6 +156,7 @@ board::SwitchOff lowVoltageOff = board::SwitchOff::None;   // the switch-off was
 board::LowVoltageGuard lowVoltageGuard;
 bool inStandby = false;               // the last pass's PowerDecision::standby, for the guard's reserve line
 board::LoopStats loopStats;
+board::MemoryWatch memoryWatch;   // the internal RAM the Wi-Fi driver needs (D-88)
 uint32_t lastVoltageCheckMs = 0;
 const char* const kBoardName = "T-Deck Pro MAX";   // on the status page and the splash picture
 const char* const kProjectName = "Phone OS";   // on the splash picture; never shortened, it wraps
@@ -336,6 +341,16 @@ board::ResetCause resetCause() {
 }  // namespace
 
 void setup() {
+  // Every malloc to the PSRAM first, internal RAM only when the PSRAM is full (D-88). Arduino 2.0.17 puts every
+  // block of 4096 bytes or less into internal RAM first and keeps nothing back for DMA; the language catalogs alone
+  // ask for about 500 KB in such blocks, more than the internal heap of about 350 KB, so it was full and in pieces
+  // before Wi-Fi started, and the Wi-Fi driver, which needs internal DMA-capable RAM for each frame it sends,
+  // dropped frames without a word (2026-12-22). Safe here: no interrupt runs from IRAM (ARDUINO_ISR_FLAG is 0),
+  // so none touches a block in the PSRAM with the cache off; Arduino's SPI (display, card, LoRa chip) works without
+  // DMA, and the I2S and Wi-Fi drivers ask for their DMA buffers with explicit capabilities. Task stacks and control
+  // blocks stay internal (FreeRTOS asks for them so). First, because blocks allocated before stay where they are.
+  heap_caps_malloc_extmem_enable(0);
+  memory::watchFailedAllocations();
   // The default transmit buffer (256 bytes) is what a long console answer runs into; a larger one lets most
   // answers go out in one piece. Must come before begin(), which only creates the default one when none exists.
   Serial.setTxBufferSize(4096);
@@ -402,7 +417,10 @@ void setup() {
   ui::drawSplash(display, kProjectName, kBoardName, "Version " + shipped::version());
   display.endFrame();
 
+  // The catalogs are the largest user of small blocks: these two lines show where they went (open point 54).
+  eventLog.log("Memory: before the catalogs; " + heapSummary());
   shipped::load(translator, [](const std::string& line) { eventLog.log(line); });
+  eventLog.log("Memory: after the catalogs; " + heapSummary());
   firmwareVersion = shipped::version();
   runtime.reset(new boot::Runtime(
       boot::Capabilities{deviceClock, *power, *modem, *gnss, haptic, eventLog, configStore, wifi, tcpServer, flashAssets, display,
@@ -535,5 +553,10 @@ void loop() {
     eventLog.log("Modem UART: receiving failed " + std::to_string(uartOverflows) + " times, the buffer overflowed and bytes were lost");
     uartOverflows = 0;
     uartReportedMs = millis();
+  }
+  // The internal RAM the Wi-Fi driver sends from, and failed allocations: a line when it changes (D-88).
+  if (memoryWatch.due(millis())) {
+    const std::string line = memoryWatch.check(millis(), memory::reading());
+    if (!line.empty()) eventLog.log(line + "; " + heapSummary());
   }
 }

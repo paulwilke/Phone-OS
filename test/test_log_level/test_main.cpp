@@ -35,6 +35,12 @@ const char* const kAlways[] = {
     "Wi-Fi: event STA_GOT_IP",
     "Wi-Fi: event 3 more reports were not kept",
     "Wi-Fi: switched itself off after 10 min without use",
+    "Memory: before the catalogs; heap 8312440 free, largest 8257524, internal 301212 free, min 298040, dma 293020 free, largest dma 155636, failed 0",
+    "Memory: at the start of the station; heap 7790112 free, largest 7733236, internal 185204 free, min 180112, dma 177012 free, largest dma 98292, failed 0",
+    "Memory: the largest internal DMA block is 1524 bytes, too small for a full Wi-Fi frame; heap 7790112 free",
+    "Memory: the largest internal DMA block is 3100 bytes, low; heap 7790112 free",
+    "Memory: the largest internal DMA block is 12788 bytes again; heap 7790112 free",
+    "Memory: 3 allocations failed since the start, the last 1580 bytes with caps 0x80c; heap 7790112 free",
     "WEB: GET /api/file?path -> 200, aborted (stalled), queued 5936 of 12463 bytes; link: status 3, rssi -71 dBm",
     "SMS dropped: sender not in the contact book (+491709999999)",
     "SMS dropped: sender not in the contact book (non-numeric sender)",
@@ -47,6 +53,16 @@ const char* const kAlways[] = {
 void test_what_must_always_be_logged_survives_every_level() {
   for (const char* line : kAlways) {
     TEST_ASSERT_TRUE_MESSAGE(classify(line) == Importance::Always, line);
+    for (Level l : kAllLevels) TEST_ASSERT_TRUE_MESSAGE(shouldWrite(l, line), line);
+  }
+}
+
+// A Wi-Fi start that failed is an error, and errors are kept on every level too (D-88).
+void test_a_wi_fi_start_that_failed_is_kept_on_every_level() {
+  for (const char* line : {"Wi-Fi: the station could not be started (mode failed); heap 7790112 free",
+                           "Wi-Fi: the station could not be started (begin failed); heap 7790112 free",
+                           "Wi-Fi: the access point could not be started (softAP failed); heap 7790112 free"}) {
+    TEST_ASSERT_TRUE_MESSAGE(classify(line) == Importance::Error, line);
     for (Level l : kAllLevels) TEST_ASSERT_TRUE_MESSAGE(shouldWrite(l, line), line);
   }
 }
@@ -133,6 +149,7 @@ void test_parse_defaults_to_everything() {
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_what_must_always_be_logged_survives_every_level);
+  RUN_TEST(test_a_wi_fi_start_that_failed_is_kept_on_every_level);
   RUN_TEST(test_an_error_in_an_always_kept_action_is_still_kept);
   RUN_TEST(test_levels_cut_the_details_first);
   RUN_TEST(test_classes_of_typical_lines);
