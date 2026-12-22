@@ -7,9 +7,9 @@
 //
 // Built, not measured: the first run on the device is on the owner's list (docs/hardware/bring-up.md).
 //
-// Power save is off (D-86), for one more device run only: the stall it was meant to cure came back with "ps none"
-// in the link line, and the memory explains it (below). Arduino 2.0.17's default is modem sleep
-// (WIFI_PS_MIN_MODEM); it comes back once the run with the memory fixes has passed (D-88, open point 54).
+// Power save is off (D-86). The stall it was meant to cure came back with "ps none" in the link line, and the
+// memory explained it (below); it stays off because its cost falls only while Wi-Fi is on, and Wi-Fi switches
+// itself off after the idle time. Arduino 2.0.17's default would be modem sleep (WIFI_PS_MIN_MODEM).
 //
 // Static transmit buffers (D-88). Unless useStaticBuffers(true) is called, Arduino 2.0.17 starts the driver with
 // no static transmit buffer and 32 dynamic ones (WiFiGeneric.cpp, wifiLowLevelInit): every frame sent asks for

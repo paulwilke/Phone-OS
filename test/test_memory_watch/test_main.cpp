@@ -1,4 +1,4 @@
-// The watch over the internal RAM the Wi-Fi driver sends from (D-88, open point 54): every five seconds, a line
+// The watch over the internal RAM the Wi-Fi driver sends from (D-88): every five seconds, a line
 // when the largest internal DMA block falls below 4096 and below 1700 bytes, once each until it is back above
 // 8192 bytes, and a line whenever the count of failed allocations changed.
 

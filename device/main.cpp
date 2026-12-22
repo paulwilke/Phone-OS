@@ -428,7 +428,7 @@ void setup() {
   ui::drawSplash(display, kProjectName, kBoardName, "Version " + shipped::version());
   display.endFrame();
 
-  // The catalogs are the largest user of small blocks: these two lines show where they went (open point 54).
+  // The catalogs are the largest user of small blocks: these two lines show where they went (D-88).
   eventLog.log("Memory: before the catalogs; " + heapSummary());
   shipped::load(translator, [](const std::string& line) { eventLog.log(line); });
   eventLog.log("Memory: after the catalogs; " + heapSummary());

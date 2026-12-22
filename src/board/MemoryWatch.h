@@ -1,6 +1,6 @@
 #pragma once
 
-// Watches the internal RAM that the Wi-Fi driver needs for every frame it sends (open point 54). The driver takes
+// Watches the internal RAM that the Wi-Fi driver needs for every frame it sends (D-88). The driver takes
 // a buffer of about 1.6 KB per full frame from internal DMA-capable RAM and drops the frame without a word when
 // it cannot get one; on 2026-12-22 the largest such block had fallen to 1,524 bytes while the parents' page
 // stalled. A line when the largest block falls below 4096 bytes (low) and another when it falls below 1700 bytes
