@@ -102,6 +102,8 @@ board::Tca8418 keyboard(i2cBus, delays);
 board::KeyboardDecoder keyboardDecoder;
 board::Cst66xxTouch touch(i2cBus, delays);
 board::TouchDecoder touchDecoder;
+// A touch chip not found at start is asked again from the loop (issue 122, D-85).
+board::TouchRecovery touchRecovery(touch, expander, delays);
 board::Drv2605 hapticDriver(i2cBus);
 board::BoardHaptic haptic(hapticDriver, expander, deviceClock, delays);
 Esp32Bhi260Hub motionHub;
@@ -255,6 +257,23 @@ void offerTimes() {
   if (gnss && gnss->readFix(fix) && fix.valid && fix.utc) timeSync.offerSatellite(fix.utc);
 }
 
+// One line when the retries slow down and one when the chip is found; nothing at the tries in between, so a
+// chip that is really missing writes two lines a run and not one every two seconds.
+void serviceTouch(uint32_t now) {
+  switch (touchRecovery.service(now)) {
+    case board::TouchRecovery::Event::Slower:
+      eventLog.log("Touch: still not found after " + std::to_string(touchRecovery.tries()) +
+                   " tries; trying every " +
+                   std::to_string(board::TouchRecovery::kSlowEveryMs / 1000) + " s");
+      break;
+    case board::TouchRecovery::Event::Found:
+      eventLog.log("Touch: CST66xx found later, after " + std::to_string(touchRecovery.tries()) + " tries, " +
+                   std::to_string(touchRecovery.foundAfterMs() / 1000) + " s after the start");
+      break;
+    case board::TouchRecovery::Event::None: break;
+  }
+}
+
 void readKeys() {
   board::KeyEvent key;
   ui::Input in;
@@ -366,7 +385,13 @@ void setup() {
 
   power->begin((uint16_t)batteryMah, gaugeWriter, eventLog);
   eventLog.log(keyboard.begin() ? "Keyboard: answers" : "Keyboard: does not answer");
-  eventLog.log(touch.begin() ? "Touch: CST66xx found" : "Touch: not found or not a CST66xx");
+  using board::TouchRecovery;
+  eventLog.log(touchRecovery.start(millis())
+                   ? std::string("Touch: CST66xx found")
+                   : "Touch: not found or not a CST66xx; trying again every " +
+                         std::to_string(TouchRecovery::kFastEveryMs / 1000) + " s, after " +
+                         std::to_string(TouchRecovery::kFastForMs / 1000) + " s every " +
+                         std::to_string(TouchRecovery::kSlowEveryMs / 1000) + " s");
   motion.begin();
   modemUart.begin();
   gnssUart.begin();
@@ -422,6 +447,7 @@ void loop() {
   }
   {
     SectionTimer timer(Section::Keys);
+    serviceTouch(now);
     readKeys();
   }
   {
