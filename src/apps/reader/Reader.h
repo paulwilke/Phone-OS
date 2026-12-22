@@ -99,6 +99,10 @@ private:
   bool laidOut_ = false;
   uint32_t wantOffset_ = 0;
   bool wantLast_ = false;   // after a step back into the chapter before: its last page
+  // The page the reader was on when load() gave the lines of its chapter back: shown again if the next chapter
+  // cannot be read.
+  uint32_t stayOffset_ = 0;
+  bool staying_ = false;
   size_t page_ = 0;
   int width_ = 0;
   int height_ = 0;

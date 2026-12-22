@@ -155,6 +155,78 @@ void test_zip_keeps_to_the_limit() {
   TEST_ASSERT_EQUAL(Zip::Error::None, zip.read(*zip.find("d"), out, 618));
 }
 
+// A directory that gives sizes the file cannot have is refused before anything is read or unpacked: one damaged
+// book must not take all the memory just by being looked at for its title. The counter-checks: the same entries
+// with the true sizes read.
+void test_zip_bounds_what_it_reads_by_the_file_and_the_sizes() {
+  const std::string big(64 * 1024, 'x');
+  ZipBuilder::Options hugePacked;
+  hugePacked.directoryPacked = 0x7FFFFFF0;
+  ZipBuilder::Options storedLonger;
+  storedLonger.directoryPacked = 60000;   // a stored entry of 100 bytes that claims 60000, within the file
+  ZipBuilder::Options deflatedHuge;
+  deflatedHuge.deflate = true;
+  deflatedHuge.directoryPacked = 50000;   // within the file, but far more than 100 bytes deflate to
+  ZipBuilder::Options beyond;
+  beyond.deflate = true;
+  beyond.directorySize = 1 << 20;
+  beyond.directoryPacked = 900000;   // a fair size for a megabyte, but past the end of this file
+  ZipBuilder::Options shortClaim;
+  shortClaim.deflate = true;
+  shortClaim.directorySize = 1000;   // unpacks to 64 KB
+  StringSource source(ZipBuilder()
+                          .add("picture", big)
+                          .add("huge", std::string(100, 'a'), hugePacked)
+                          .add("stored", std::string(100, 'b'), storedLonger)
+                          .add("deflated", std::string(100, 'c'), deflatedHuge)
+                          .add("beyond", std::string(100, 'd'), beyond)
+                          .add("short", big, shortClaim)
+                          .add("good", text(), {true})
+                          .build());
+  Zip zip;
+  TEST_ASSERT_EQUAL(Zip::Error::None, zip.open(source));
+  std::string out;
+  source.largestRead = 0;
+  for (const char* name : {"huge", "stored", "deflated", "beyond"}) {
+    TEST_ASSERT_EQUAL_MESSAGE(Zip::Error::Broken, zip.read(*zip.find(name), out, 1 << 20), name);
+    TEST_ASSERT_TRUE(out.empty());
+  }
+  TEST_ASSERT_TRUE(source.largestRead <= 30);   // at most a local header was read
+  TEST_ASSERT_EQUAL(Zip::Error::Broken, zip.read(*zip.find("short"), out, 1 << 20));
+  TEST_ASSERT_EQUAL(Zip::Error::None, zip.read(*zip.find("good"), out, 1 << 20));
+  TEST_ASSERT_EQUAL_STRING(text().c_str(), out.c_str());
+  TEST_ASSERT_EQUAL(Zip::Error::None, zip.read(*zip.find("picture"), out, 1 << 20));
+}
+
+// A chapter larger than Epub::kMaxChapter is refused with its own error; one just under it is read.
+void test_epub_refuses_a_chapter_beyond_its_limit() {
+  auto paragraphs = [](size_t bytes) {
+    std::string out;
+    while (out.size() < bytes) out += "<p>Es war einmal ein armer Holzhacker, der wohnte vor einem grossen Walde.</p>";
+    return out;
+  };
+  ZipBuilder::Options deflate;
+  deflate.deflate = true;
+  std::string pictures;
+  while (pictures.size() < 100000) pictures += "<div class=\"figure\"><img src=\"bild.png\" alt=\"\"/></div>";
+  pictures += "<p>Ein Bild.</p>";
+  StringSource source(ziptest::epubWithChapters(
+      {paragraphs(Epub::kMaxChapter - 4096), paragraphs(Epub::kMaxChapter + 1), pictures}, {deflate, deflate, deflate}));
+  Epub epub;
+  TEST_ASSERT_EQUAL(Epub::Error::None, epub.open(source));
+  std::string flow;
+  TEST_ASSERT_EQUAL(Epub::Error::None, epub.chapter(0, flow));
+  TEST_ASSERT_TRUE(flow.size() > 100000);
+  TEST_ASSERT_TRUE(flow.capacity() <= Epub::kMaxChapter);   // never more room than its source
+  TEST_ASSERT_EQUAL(Epub::Error::TooLarge, epub.chapter(1, flow));
+  // A chapter of 100 KB markup with one line of text keeps room for that line, not for its markup.
+  TEST_ASSERT_EQUAL(Epub::Error::None, epub.chapter(2, flow));
+  TEST_ASSERT_TRUE(flow.size() < 100);
+  TEST_ASSERT_TRUE(flow.capacity() < 8192);
+  // A quarter of the PSRAM at its peak, about four times the chapter (docs/apps/reader.md): at most 512 KB.
+  TEST_ASSERT_TRUE(Epub::kMaxChapter <= 512u * 1024u);
+}
+
 // ---- EPUB ------------------------------------------------------------------------------------------------
 
 void test_epub_reads_title_language_chapters_and_their_titles() {
@@ -243,6 +315,8 @@ int main(int, char**) {
   RUN_TEST(test_zip_refuses_what_is_not_one);
   RUN_TEST(test_zip_refuses_zip64_encryption_and_other_methods);
   RUN_TEST(test_zip_keeps_to_the_limit);
+  RUN_TEST(test_zip_bounds_what_it_reads_by_the_file_and_the_sizes);
+  RUN_TEST(test_epub_refuses_a_chapter_beyond_its_limit);
   RUN_TEST(test_epub_reads_title_language_chapters_and_their_titles);
   RUN_TEST(test_epub_titles_from_an_ncx_and_a_spine_that_skips_extras);
   RUN_TEST(test_epub_refuses_copy_protection_but_not_font_obfuscation);

@@ -4,6 +4,8 @@
 
 #include <unity.h>
 
+#include <algorithm>
+
 #include <string>
 
 #include <apps/reader/Flow.h>
@@ -103,6 +105,66 @@ void test_text_a_line_of_spaces_is_a_blank_line() {
   TEST_ASSERT_EQUAL_STRING("eins\nzwei\n", text("eins\n   \nzwei\n").c_str());
 }
 
+// A text saved from a word processor: one paragraph per line, longer than a line on the page, no blank lines. Each
+// line is a paragraph of prose, not a verse; blank lines between such paragraphs add nothing, two add an empty one.
+void test_text_with_a_paragraph_per_line_is_prose() {
+  const std::string line =
+      "Es war einmal ein armer Holzhacker, der wohnte mit seiner Frau und seinen zwei Kindern vor einem grossen "
+      "Walde, und er hatte wenig zu beissen.";
+  std::string file;
+  for (int i = 0; i < 30; ++i) file += "Absatz " + std::to_string(i) + ": " + line + "\n";
+  const flow::TextStyle style = flow::textStyleOf(file);
+  TEST_ASSERT_TRUE(style.lineIsParagraph);
+  TEST_ASSERT_FALSE(style.unwrap);
+  const std::string flow = flow::fromText(file, style);
+  TEST_ASSERT_TRUE(flow.find(BR) == std::string::npos);
+  TEST_ASSERT_EQUAL_INT(30, (int)std::count(flow.begin(), flow.end(), '\n'));
+  // The same with a blank line between the paragraphs, and two before the last.
+  std::string spaced;
+  for (int i = 0; i < 30; ++i) spaced += "Absatz " + std::to_string(i) + ": " + line + (i == 28 ? "\n\n\n" : "\n\n");
+  const std::string spacedFlow = flow::fromText(spaced, flow::textStyleOf(spaced));
+  TEST_ASSERT_TRUE(spacedFlow.find(BR) == std::string::npos);
+  TEST_ASSERT_EQUAL_INT(31, (int)std::count(spacedFlow.begin(), spacedFlow.end(), '\n'));
+  TEST_ASSERT_TRUE(spacedFlow.find("\n\nAbsatz 29") != std::string::npos);
+  // A short heading line before them is a paragraph of its own; the poem below keeps its verses (the counter-check).
+  const std::string headed = "Kapitel eins\n" + file;
+  TEST_ASSERT_EQUAL_INT(0, (int)flow::fromText(headed, flow::textStyleOf(headed)).rfind("Kapitel eins\nAbsatz 0", 0));
+}
+
+namespace {
+
+std::string utf16(const std::u16string& s, bool bigEndian, bool bom = true) {
+  std::string out;
+  auto put = [&](char16_t u) {
+    const char hi = (char)(u >> 8), lo = (char)(u & 0xFF);
+    out += bigEndian ? hi : lo;
+    out += bigEndian ? lo : hi;
+  };
+  if (bom) put(0xFEFF);
+  for (char16_t u : s) put(u);
+  return out;
+}
+
+}  // namespace
+
+// UTF-16 with a byte order mark (Notepad's "Unicode") in both byte orders, a character outside the first plane
+// among them; the byte order mark is not text. Without the mark the bytes are not taken for UTF-16 (the
+// counter-check).
+void test_text_in_utf16_with_a_byte_order_mark() {
+  const std::u16string words = u"\u0160\u0165astn\u00fd \u010dlov\u011bk\nM\u00e4rchen \U0001D11E\n";
+  const std::string expected = "\xc5\xa0\xc5\xa5" "astn\xc3\xbd \xc4\x8dlov\xc4\x9bk" + BR + "M\xc3\xa4rchen \xf0\x9d\x84\x9e\n";
+  for (bool big : {false, true}) {
+    const std::string bytes = utf16(words, big);
+    const flow::TextStyle style = flow::textStyleOf(bytes);
+    TEST_ASSERT_TRUE(style.utf16 == (big ? flow::TextStyle::Utf16::BigEndian : flow::TextStyle::Utf16::LittleEndian));
+    TEST_ASSERT_FALSE(style.windows1252);
+    TEST_ASSERT_EQUAL_STRING(expected.c_str(), flow::fromText(bytes, style).c_str());
+  }
+  TEST_ASSERT_TRUE(flow::textStyleOf(utf16(words, false, false)).utf16 == flow::TextStyle::Utf16::No);
+  // A lone surrogate is the replacement character, an odd last byte is dropped.
+  TEST_ASSERT_EQUAL_STRING("a\xef\xbf\xbd" "b", flow::utf8FromUtf16(utf16(u"a\xd800" "b", false) + "x", false).c_str());
+}
+
 void test_utf8_validation() {
   TEST_ASSERT_TRUE(flow::validUtf8("a\xc3\xa4\xe2\x80\x9e", false));
   TEST_ASSERT_FALSE(flow::validUtf8("a\xc3", false));
@@ -124,6 +186,8 @@ int main(int, char**) {
   RUN_TEST(test_text_a_poem_is_not_joined);
   RUN_TEST(test_text_windows_1252_and_crlf);
   RUN_TEST(test_text_a_line_of_spaces_is_a_blank_line);
+  RUN_TEST(test_text_with_a_paragraph_per_line_is_prose);
+  RUN_TEST(test_text_in_utf16_with_a_byte_order_mark);
   RUN_TEST(test_utf8_validation);
   return UNITY_END();
 }

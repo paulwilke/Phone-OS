@@ -600,6 +600,11 @@ Not part of the core: an app built into the firmware behind `apps::Services` ([a
 | RDR-12 | A larger text keeps the place | `test_a_larger_text_keeps_the_place` | — | done |
 | RDR-13 | School time closes the book and refuses one | `test_school_time_closes_the_book_and_refuses_one` | — | done |
 | RDR-14 | A book that cannot be read says why and leaves the shelf as it was | `test_books_that_cannot_be_read_say_why_and_leave_the_shelf` | — | done |
+| RDR-15 | A state file the card does not give is never written over, and its places come back | `test_a_state_file_that_cannot_be_read_is_never_written_over` | — | done |
+| RDR-16 | A refused save or listing loses no place and no size while the device runs | `test_a_refused_save_loses_nothing_while_the_device_runs` | — | done |
+| RDR-17 | An EPUB is marked on the card before it is opened for its title | `test_an_epub_is_marked_on_the_card_before_it_is_opened_for_its_title` | — | done |
+| RDR-18 | A UTF-16 text file is read in parts that lose nothing | `test_a_long_utf16_text_file_is_read_in_parts_that_lose_nothing` | — | done |
+| RDR-19 | A chapter that cannot be read keeps the page, and its error ends with the next chapter read | `test_a_chapter_that_cannot_be_read_neither_moves_the_page_nor_stops_later_turns` | — | done |
 
 
 ## Books from the parents' page (D-84)

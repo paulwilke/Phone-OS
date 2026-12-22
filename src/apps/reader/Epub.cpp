@@ -206,6 +206,9 @@ Epub::Error Epub::chapter(size_t index, std::string& out) {
   const Error e = fromZip(zip_.read(*entry, x, kMaxChapter));
   if (e != Error::None) return e;
   out = flow::fromXhtml(x);
+  x.clear();
+  x.shrink_to_fit();
+  if (out.capacity() > out.size() + out.size() / 4 + 4096) out.shrink_to_fit();   // a chapter of pictures has little text
   return Error::None;
 }
 

@@ -58,11 +58,17 @@ void Reader::poll(uint32_t nowMs) {
   }
 }
 
-// One book a pass is looked into for its title, so that a shelf of many new books never holds up the loop.
+// One book a pass is looked into for its title, so that a shelf of many new books never holds up the loop. An EPUB
+// is marked as looked into, and that is saved, before it is opened: a damaged one that brought the device down
+// would otherwise be opened again at every visit of the shelf. When the mark cannot be saved the title waits until
+// the child opens the book.
 void Reader::findTitle() {
   for (ShelfBook& b : shelf_.books()) {
     if (b.titleKnown) continue;
     if (b.epub) {
+      b.titleKnown = true;
+      shelf_.markDirty();
+      if (!shelf_.save()) return;
       EpubBook book(folder_, b.name);
       if (book.open() == BookError::None) b.title = book.title();
     } else {
@@ -130,25 +136,42 @@ void Reader::close() {
   book_.reset();
   flow_.clear();
   flow_.shrink_to_fit();
+  layout_.clear();
   laidOut_ = false;
+  staying_ = false;
   shelf_.save();
   savedMs_ = nowMs_;
 }
 
-// Reads a chapter; false (and the chapter before stays) when it cannot be read or has no text.
+// Reads a chapter; false (and the chapter before stays, at its page) when it cannot be read or has no text. The
+// lines of the chapter before are given back first, so that they are not in memory with the new chapter's text;
+// the chapter before is laid out again when it stays.
 bool Reader::load(size_t chapter) {
+  if (laidOut_) {
+    stayOffset_ = layout_.pageStart(page_);
+    staying_ = true;
+    laidOut_ = false;
+  }
+  layout_.clear();
   std::string flow;
   const BookError e = book_->chapter(chapter, flow);
-  if (e != BookError::None) {
-    error_ = e;
-    services_.log(std::string("Reader: a chapter could not be read: ") + errorName(e));
+  if (e != BookError::None || flow.empty()) {
+    if (e != BookError::None) {
+      error_ = e;
+      services_.log(std::string("Reader: a chapter could not be read: ") + errorName(e));
+    }
+    if (staying_) {
+      wantOffset_ = stayOffset_;
+      wantLast_ = false;
+    }
     return false;
   }
-  if (flow.empty()) return false;
   flow_ = std::move(flow);
   chapter_ = chapter;
   laidOut_ = false;
+  staying_ = false;
   page_ = 0;
+  error_ = BookError::None;   // an error of another chapter is over
   return true;
 }
 
@@ -194,6 +217,7 @@ bool Reader::next() {
     remember();
     return true;
   }
+  error_ = BookError::None;   // what stops the turn below is this turn's error, not an older one
   for (size_t c = chapter_ + 1; c < book_->chapterCount(); ++c) {
     wantOffset_ = 0;
     if (load(c)) {
@@ -213,6 +237,7 @@ bool Reader::previous() {
     remember();
     return true;
   }
+  error_ = BookError::None;
   for (size_t c = chapter_; c-- > 0;) {
     if (load(c)) {
       wantLast_ = true;

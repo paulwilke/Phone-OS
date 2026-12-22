@@ -1,5 +1,8 @@
 #include "apps/reader/Layout.h"
 
+#include <algorithm>
+#include <cstdint>
+
 #include "apps/reader/Flow.h"
 #include "ui/Text.h"
 
@@ -22,8 +25,18 @@ struct Break {
   bool hyphen;      // a hyphen is drawn at the end of the line
 };
 
-// The places in the word [begin, end) of `text` where it may be broken, in order.
-std::vector<Break> breaksOf(std::string_view text, size_t begin, size_t end, const Layout::Hyphenate& hyphenate) {
+// A run of more letters than this is no word of a language (German law names reach about 70): it is not
+// hyphenated, and its patterns would cost time for nothing.
+constexpr size_t kMaxHyphenRun = 100;
+// A "word" longer than this (a run without spaces, words joined by no-break spaces) is looked at only around the
+// line being filled, so that every line costs about the same however long the run is.
+constexpr size_t kWordWindow = 256;
+
+// The places in the word [begin, end) of `text` where it may be broken, in order. `cutStart` and `cutEnd` say that
+// the word goes on before `begin` or after `end`: a letter run cut there is only part of a word and is not
+// hyphenated.
+std::vector<Break> breaksOf(std::string_view text, size_t begin, size_t end, const Layout::Hyphenate& hyphenate,
+                            bool cutStart = false, bool cutEnd = false) {
   std::vector<Break> out;
   bool soft = false;
   for (size_t pos = begin; pos < end;) {
@@ -33,14 +46,16 @@ std::vector<Break> breaksOf(std::string_view text, size_t begin, size_t end, con
   std::u32string run;
   std::vector<size_t> runEnds;   // byte offset after each letter of `run`
   uint32_t before = 0;
-  auto flushRun = [&]() {
-    if (!soft && hyphenate && run.size() >= 4) {
+  bool runCut = cutStart;   // the first run may start before `begin`
+  auto flushRun = [&](bool atEnd) {
+    if (!soft && hyphenate && run.size() >= 4 && run.size() <= kMaxHyphenRun && !runCut && !(atEnd && cutEnd)) {
       const std::vector<bool> points = hyphenate(run);
       for (size_t i = 0; i + 1 < run.size() && i < points.size(); ++i)
         if (points[i]) out.push_back({runEnds[i], true});
     }
     run.clear();
     runEnds.clear();
+    runCut = false;
   };
   for (size_t pos = begin; pos < end;) {
     const uint32_t cp = ui::text::decode(text, pos);
@@ -48,7 +63,8 @@ std::vector<Break> breaksOf(std::string_view text, size_t begin, size_t end, con
       run.push_back(cp);
       runEnds.push_back(pos);
     } else {
-      flushRun();
+      flushRun(false);
+      runCut = false;
       if (cp == flow::kSoftHyphen && pos < end) out.push_back({pos, true});
       // After a hyphen or a dash that joins two words ("Hans-Peter"): the hyphen is already there.
       if ((cp == '-' || cp == 0x2013) && isLetter(before) && pos < end) {
@@ -58,7 +74,7 @@ std::vector<Break> breaksOf(std::string_view text, size_t begin, size_t end, con
     }
     before = cp;
   }
-  flushRun();
+  flushRun(true);
   // The patterns and the hyphens come in text order already, except that a run's points are added when the run
   // ends; sort by position.
   for (size_t i = 1; i < out.size(); ++i)
@@ -75,6 +91,21 @@ int measure(const ui::Font& font, std::string_view text) {
     if (cp != flow::kSoftHyphen) w += font.glyph(cp).advance;
   }
   return w;
+}
+
+// measure(), stopping as soon as the width passes `cap`: a long run costs no more than what can fit.
+int measureCapped(const ui::Font& font, std::string_view text, int cap) {
+  int w = 0;
+  for (size_t pos = 0; pos < text.size() && w <= cap;) {
+    const uint32_t cp = ui::text::decode(text, pos);
+    if (cp != flow::kSoftHyphen) w += font.glyph(cp).advance;
+  }
+  return w;
+}
+
+void Layout::clear() {
+  std::vector<Line>().swap(lines_);
+  std::vector<size_t>().swap(pages_);
 }
 
 void Layout::build(const std::string& flow, const Style& style, Hyphenate hyphenate) {
@@ -103,12 +134,14 @@ void Layout::build(const std::string& flow, const Style& style, Hyphenate hyphen
 void Layout::paragraph(size_t begin, size_t end, bool heading) {
   const int lh = style_.body->lineHeight();
   pendingGap_ = (uint16_t)(pendingGap_ + (heading ? lh : lh / 2));
-  const size_t lineBreak = flow_->find(flow::kLineBreak, begin);
-  const bool verse = !heading && lineBreak != std::string::npos && lineBreak < end;
+  // Searched within the paragraph only: a search to the end of the flow for every paragraph made a chapter's
+  // layout take the square of its length.
+  const std::string_view para(flow_->data(), end);
+  const bool verse = !heading && para.find(flow::kLineBreak, begin) != std::string_view::npos;
   size_t from = begin;
   while (from <= end) {
-    size_t to = flow_->find(flow::kLineBreak, from);
-    if (to == std::string::npos || to > end) to = end;
+    size_t to = para.find(flow::kLineBreak, from);
+    if (to == std::string_view::npos) to = end;
     if (to == from) {
       pendingGap_ = (uint16_t)(pendingGap_ + lh);   // two breaks in a row: a blank line inside the paragraph
     } else {
@@ -132,7 +165,7 @@ void Layout::emit(size_t start, size_t end, uint8_t flags) {
 
 // One run of text between forced breaks, filled greedily line by line.
 void Layout::segment(size_t begin, size_t end, bool heading, bool verse) {
-  const std::string_view text(*flow_);
+  const std::string_view text(flow_->data(), end);   // nothing after the run is ever looked at
   const ui::Font& font = heading ? *style_.heading : *style_.body;
   const int space = font.glyph(' ').advance;
   const int hyphenWidth = font.glyph('-').advance;
@@ -151,9 +184,9 @@ void Layout::segment(size_t begin, size_t end, bool heading, bool verse) {
     bool done = false;
     while (!done) {
       size_t wordEnd = text.find(' ', pos);
-      if (wordEnd == std::string_view::npos || wordEnd > end) wordEnd = end;
+      if (wordEnd == std::string_view::npos) wordEnd = end;
       const int gap = words ? space : 0;
-      const int w = measure(font, text.substr(pos, wordEnd - pos));
+      const int w = measureCapped(font, text.substr(pos, wordEnd - pos), width - x - gap);
       if (x + gap + w <= width) {
         x += gap + w;
         ++words;
@@ -171,20 +204,39 @@ void Layout::segment(size_t begin, size_t end, bool heading, bool verse) {
       const bool loose = words == 0 || gaps == 0 || width - x > gaps * space;
       const bool mayBreak = words == 0 || (!verse && loose && hyphenRun_ < 2);
       if (mayBreak) {
-        // The breaks of the whole word, also when the line starts in its middle: the patterns need all of it.
+        // The breaks of the whole word, also when the line starts in its middle: the patterns need all of it. A word
+        // longer than kWordWindow is looked at only from the line's start to a little past what fits.
         size_t wordStart = pos;
-        while (wordStart > begin && text[wordStart - 1] != ' ') --wordStart;
-        const std::vector<Break> breaks = breaksOf(text, wordStart, wordEnd, hyphenate_);
-        for (size_t i = breaks.size(); i-- > 0;) {
+        while (wordStart > begin && text[wordStart - 1] != ' ' && pos - wordStart < kWordWindow) --wordStart;
+        const bool cutStart = wordStart > begin && text[wordStart - 1] != ' ';
+        if (cutStart) wordStart = pos;
+        size_t windowEnd = wordEnd;
+        bool cutEnd = false;
+        if (wordEnd - wordStart > kWordWindow) {
+          windowEnd = pos + ui::text::fit(font, text.substr(pos, wordEnd - pos), room);
+          windowEnd = std::min(wordEnd, windowEnd + kMaxHyphenRun * 2);
+          while (windowEnd < wordEnd && (static_cast<uint8_t>(text[windowEnd]) & 0xC0) == 0x80) ++windowEnd;
+          cutEnd = windowEnd < wordEnd;
+        }
+        const std::vector<Break> breaks = breaksOf(text, wordStart, windowEnd, hyphenate_, cutStart, cutEnd);
+        // The last break that fits, measured once from the line's start onwards.
+        size_t chosen = SIZE_MAX;
+        size_t cursor = pos;
+        int used = 0;
+        for (size_t i = 0; i < breaks.size(); ++i) {
           const Break& b = breaks[i];
-          if (b.at <= pos) break;
-          if (measure(font, text.substr(pos, b.at - pos)) + (b.hyphen ? hyphenWidth : 0) > room) continue;
+          if (b.at <= pos) continue;
+          used += measure(font, text.substr(cursor, b.at - cursor));
+          cursor = b.at;
+          if (used > room) break;
+          if (used + (b.hyphen ? hyphenWidth : 0) <= room) chosen = i;
+        }
+        if (chosen != SIZE_MAX) {
+          const Break& b = breaks[chosen];
           emit(lineStart, b.at, (uint8_t)(base | (b.hyphen ? kHyphen : 0) | justify));
           pos = b.at;
-          done = true;
           break;
         }
-        if (done) break;
       }
       if (words == 0) {
         // Wider than a line and nowhere to break: cut where the column ends, at least one character.

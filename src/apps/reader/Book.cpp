@@ -47,6 +47,7 @@ bool FolderSource::read(uint64_t offset, size_t n, std::string& out) {
   // The card is read in pieces: a chapter of a few hundred kilobytes is not asked for in one call.
   constexpr size_t kPiece = 32 * 1024;
   std::string piece;
+  out.reserve(n);
   while (out.size() < n) {
     const size_t want = n - out.size() < kPiece ? n - out.size() : kPiece;
     if (!folder_.read(name_, offset + out.size(), piece, want) || piece.empty()) return false;
@@ -82,7 +83,12 @@ BookError TextBook::open() {
   if (!source_.read(0, size_ < kSample ? (size_t)size_ : kSample, sample)) return BookError::Unreadable;
   style_ = flow::textStyleOf(sample);
   // A short first line is the title (the poem's name over the poem); a long one is already the text.
-  const std::string first = flow::fromText(sample.substr(0, sample.find('\n')), style_);
+  flow::TextStyle firstStyle = style_;
+  if (style_.utf16 != flow::TextStyle::Utf16::No) {
+    sample = flow::utf8FromUtf16(sample, style_.utf16 == flow::TextStyle::Utf16::BigEndian);
+    firstStyle.utf16 = flow::TextStyle::Utf16::No;
+  }
+  const std::string first = flow::fromText(sample.substr(0, sample.find('\n')), firstStyle);
   firstLine_ = first.size() <= kTitleMax && first.find(flow::kLineBreak) == std::string::npos ? first : std::string();
   while (!firstLine_.empty() && firstLine_.back() == '\n') firstLine_.pop_back();
   return BookError::None;
@@ -107,6 +113,7 @@ bool TextBook::partStart(size_t index, uint64_t& at) {
   const size_t n = size_ - nominal < kWindow ? (size_t)(size_ - nominal) : kWindow;
   std::string window;
   if (!source_.read(nominal, n, window)) return false;
+  if (style_.utf16 != flow::TextStyle::Utf16::No) return utf16PartStart(nominal, window, at);
   // A blank line is the best place, a line end the next best; without either, a character boundary.
   size_t cut = window.find("\n\n");
   if (cut == std::string::npos) cut = window.find("\r\n\r\n");
@@ -118,6 +125,36 @@ bool TextBook::partStart(size_t index, uint64_t& at) {
   size_t k = 0;
   if (!style_.windows1252)
     while (k < window.size() && ((uint8_t)window[k] & 0xC0) == 0x80) ++k;
+  at = nominal + k;
+  return true;
+}
+
+// The same for UTF-16: a cut between two code units (kTextPart is even, so `nominal` is at one), after a line end
+// where there is one, never inside a surrogate pair.
+bool TextBook::utf16PartStart(uint64_t nominal, const std::string& window, uint64_t& at) const {
+  const bool big = style_.utf16 == flow::TextStyle::Utf16::BigEndian;
+  auto unit = [&](size_t k) -> uint32_t {
+    const uint8_t a = (uint8_t)window[k], b = (uint8_t)window[k + 1];
+    return big ? (uint32_t)(a << 8 | b) : (uint32_t)(b << 8 | a);
+  };
+  size_t lineEnd = std::string::npos;
+  for (size_t k = 0; k + 1 < window.size(); k += 2) {
+    if (unit(k) != '\n') continue;
+    if (lineEnd == std::string::npos) lineEnd = k;
+    // a blank line: this line end follows another, maybe with a carriage return between
+    size_t before = k;
+    if (before >= 2 && unit(before - 2) == '\r') before -= 2;
+    if (before >= 2 && unit(before - 2) == '\n') {
+      at = nominal + k + 2;
+      return true;
+    }
+  }
+  if (lineEnd != std::string::npos) {
+    at = nominal + lineEnd + 2;
+    return true;
+  }
+  size_t k = 0;
+  while (k + 1 < window.size() && unit(k) >= 0xDC00 && unit(k) <= 0xDFFF) k += 2;
   at = nominal + k;
   return true;
 }

@@ -51,7 +51,9 @@ public:
   const std::vector<Entry>& entries() const { return entries_; }
   // The entry with exactly this name, or nullptr.
   const Entry* find(std::string_view name) const;
-  // The entry's bytes, unpacked, into `out` (replaced); at most `limit` bytes.
+  // The entry's bytes, unpacked, into `out` (replaced); at most `limit` bytes. What is read and unpacked is bounded
+  // by the sizes the directory gives, checked against the file and against `limit` first: a damaged directory costs
+  // no more memory than an entry of `limit` bytes could.
   Error read(const Entry& entry, std::string& out, size_t limit);
 
 private:

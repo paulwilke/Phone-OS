@@ -121,9 +121,9 @@ void Shelf::touch(ShelfBook& book) {
   sort();
 }
 
-void Shelf::load(std::vector<ShelfBook>& saved) {
+bool Shelf::load(std::vector<ShelfBook>& saved) {
   std::string text;
-  if (!folder_.read(kStateFile, 0, text, kMaxStateFile)) return;
+  if (!folder_.read(kStateFile, 0, text, kMaxStateFile)) return false;
   size_t start = 0;
   while (start < text.size()) {
     size_t end = text.find('\n', start);
@@ -154,14 +154,32 @@ void Shelf::load(std::vector<ShelfBook>& saved) {
     counter_ = std::max(counter_, b.lastRead);
     saved.push_back(std::move(b));
   }
+  return true;
 }
 
 void Shelf::scan() {
+  std::vector<Folder::Entry> entries;
+  if (!folder_.list(entries)) return;   // no answer (or no folder yet): the shelf stays as it is
   std::vector<ShelfBook> saved;
-  size_ = kDefaultSize;
-  load(saved);
+  if (loaded_) {
+    saved = std::move(books_);
+  } else {
+    bool listed = false;
+    for (const Folder::Entry& e : entries) listed = listed || e.name == kStateFile;
+    loaded_ = !listed;   // no file yet: nothing to lose
+    for (int attempt = 0; listed && attempt < 3 && !loaded_; ++attempt) {
+      saved.clear();
+      size_ = kDefaultSize;
+      counter_ = 0;
+      loaded_ = load(saved);
+    }
+    if (!loaded_) {
+      saved.clear();
+      size_ = kDefaultSize;
+    }
+  }
   books_.clear();
-  for (const Folder::Entry& e : folder_.list()) {
+  for (const Folder::Entry& e : entries) {
     const bool epub = isEpubName(e.name);
     if (!epub && !isTextName(e.name)) continue;
     if (books_.size() >= kMaxBooks) break;
@@ -194,6 +212,7 @@ void Shelf::sort() {
 
 bool Shelf::save() {
   if (!dirty_) return true;
+  if (!loaded_) return false;   // the card has a state file that could not be read: it is not written over
   std::string text = "reader 1\nsize " + std::to_string(size_) + "\n";
   for (const ShelfBook& b : books_) {
     if (!b.titleKnown && b.lastRead == 0) continue;

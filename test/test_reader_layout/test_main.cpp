@@ -6,6 +6,8 @@
 #include <unity.h>
 
 #include <algorithm>
+#include <chrono>
+#include <cstdio>
 #include <string>
 
 #include <apps/reader/Flow.h>
@@ -193,6 +195,158 @@ void test_verse_is_flush_left_unhyphenated_and_indented_when_it_goes_on() {
   assertEveryLineFits(layout, 150);
 }
 
+// Every justified line needed its spaces to grow by at most twice their width; a looser line stays ragged (above).
+void test_a_justified_line_never_stretches_its_spaces_more_than_three_times() {
+  std::string flow;
+  for (int i = 0; i < 4; ++i) flow += std::string(kProse).substr(0, std::string(kProse).size() - 1) + " ";
+  flow.back() = '\n';
+  const ui::Font& font = ui::font(ui::FontSize::Text);
+  const int space = font.glyph(' ').advance;
+  for (int width : {150, 190, 228}) {
+    Layout layout;
+    layout.build(flow, style(width), german());
+    int justified = 0;
+    for (size_t i = 0; i < layout.lines().size(); ++i) {
+      if (!(layout.lines()[i].flags & Layout::kJustify) || layout.lineWidth(i) != width) continue;
+      ++justified;
+      const std::string t = layout.lineText(i);
+      const int spaces = (int)std::count(t.begin(), t.end(), ' ');
+      TEST_ASSERT_TRUE_MESSAGE(spaces > 0 && width - measure(font, t) <= 2 * spaces * space, t.c_str());
+    }
+    TEST_ASSERT_TRUE(justified > 5);
+  }
+}
+
+// A word is broken only where the line would otherwise be loose: the whole words of a line that ends in a break
+// would have needed their spaces to grow by more than their width.
+void test_a_word_is_broken_only_where_the_line_would_be_loose() {
+  // Short words before long ones: many lines are nearly full when a long word comes, where a break would be easy
+  // but is not wanted.
+  std::string flow = std::string(kProse).substr(0, std::string(kProse).size() - 1) + " ";
+  for (int i = 0; i < 6; ++i)
+    flow += "Es war so, da kam er mit dem Haustuerschluessel und dem Fensterbankbrett an den Gartenzaunpfosten. "
+            "Da sah er es an, und so ging er zu der Kuechentischdecke und zum Wohnzimmerfenster hin. ";
+  flow.back() = '\n';
+  const ui::Font& font = ui::font(ui::FontSize::Text);
+  const int space = font.glyph(' ').advance;
+  int checked = 0;
+  for (int width = 150; width <= 240; width += 6) {
+    Layout layout;
+    layout.build(flow, style(width), german());
+    for (size_t i = 0; i < layout.lines().size(); ++i) {
+      if (!(layout.lines()[i].flags & Layout::kHyphen)) continue;
+      std::string t = layout.lineText(i);
+      const size_t last = t.rfind(' ');
+      if (last == std::string::npos) continue;   // one word alone: always loose
+      const std::string head = t.substr(0, last);
+      const int gaps = (int)std::count(head.begin(), head.end(), ' ');
+      ++checked;
+      TEST_ASSERT_TRUE_MESSAGE(gaps == 0 || width - measure(font, head) > gaps * space, t.c_str());
+    }
+  }
+  TEST_ASSERT_TRUE(checked > 3);
+}
+
+// The rule itself, measured out: a line of many short words with just enough room left for "Haus-" is tight (its
+// spaces need not grow much), so the long word goes to the next line whole; after a single word the same room is
+// loose, and the word is broken there.
+void test_a_tight_line_does_not_break_the_next_word_a_loose_one_does() {
+  const ui::Font& font = ui::font(ui::FontSize::Text);
+  const int space = font.glyph(' ').advance;
+  const std::string word = "Haustuerschluessel";
+  const int fragment = measure(font, "Haus-");
+  // tight: 20 words "da", 19 gaps; what is left is less than a space per gap
+  std::string head;
+  for (int i = 0; i < 20; ++i) head += (i ? " da" : "da");
+  int width = measure(font, head) + space + fragment + 1;
+  TEST_ASSERT_TRUE(width - measure(font, head) <= 19 * space);
+  const std::string tightFlow = head + " " + word + " und noch mehr Worte\n";   // a layout keeps a pointer to its flow
+  Layout tight;
+  tight.build(tightFlow, style(width), german());
+  TEST_ASSERT_FALSE_MESSAGE(tight.lines()[0].flags & Layout::kHyphen, tight.lineText(0).c_str());
+  TEST_ASSERT_EQUAL_STRING(head.c_str(), tight.lineText(0).c_str());
+  // loose: one short word and the same room after it
+  width = measure(font, "da") + space + fragment + 1;
+  const std::string looseFlow = "da " + word + " und noch mehr Worte\n";
+  Layout loose;
+  loose.build(looseFlow, style(width), german());
+  TEST_ASSERT_TRUE_MESSAGE(loose.lines()[0].flags & Layout::kHyphen, loose.lineText(0).c_str());
+  TEST_ASSERT_EQUAL_STRING("da Haus-", loose.lineText(0).c_str());
+}
+
+// The guard of verse: the long words of the narrow-column test, as a verse, are never hyphenated.
+void test_verse_is_never_hyphenated_even_where_prose_would_be() {
+  std::string words;
+  for (int i = 0; i < 6; ++i)
+    words += "Haustuerschluessel Fensterbankbretter Gartenzaunpfosten Kuechentischdecke Schreibtischlampe "
+             "Bilderrahmenleiste Kinderzimmertuer Wohnzimmerfenster ";
+  words.pop_back();
+  const std::string proseFlow = words + "\n", verseFlow = "Ein Vers" + BR + words + "\n";
+  Layout prose, verse;
+  prose.build(proseFlow, style(228), german());
+  verse.build(verseFlow, style(228), german());
+  int proseHyphens = 0, verseHyphens = 0;
+  for (const Layout::Line& l : prose.lines()) proseHyphens += (l.flags & Layout::kHyphen) != 0;
+  for (const Layout::Line& l : verse.lines()) verseHyphens += (l.flags & Layout::kHyphen) != 0;
+  TEST_ASSERT_TRUE(proseHyphens > 3);   // the same words as prose are broken: the verse below is the counter-check
+  TEST_ASSERT_EQUAL_INT(0, verseHyphens);
+}
+
+namespace {
+
+// The best of three times to lay out `flow`, in seconds.
+double layoutSeconds(const std::string& flow, Layout::Hyphenate hyphenate) {
+  double best = 1e9;
+  for (int i = 0; i < 3; ++i) {
+    const auto t0 = std::chrono::steady_clock::now();
+    Layout layout;
+    layout.build(flow, style(228), hyphenate);
+    best = std::min(best, std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
+  }
+  return best;
+}
+
+}  // namespace
+
+// The time grows with the length of a chapter, not with its square or cube: a chapter of a megabyte, a run of
+// letters without a space and words joined by no-break spaces all lay out at about the same cost per byte. Four
+// times the text must take less than eight times as long (the square would be sixteen, the cube sixty-four).
+void test_layout_time_grows_linearly_with_the_text() {
+  std::string paragraph = std::string(kProse);
+  paragraph.pop_back();
+  auto prose = [&](size_t bytes) {
+    std::string out;
+    while (out.size() < bytes) out += paragraph + "\n";
+    return out;
+  };
+  auto run = [](size_t bytes, const std::string& joint) {
+    std::string out;
+    while (out.size() < bytes) out += "Holzhacker" + joint;
+    return out + "\n";
+  };
+  auto shortParagraphs = [](size_t bytes) {
+    std::string out;
+    while (out.size() < bytes) out += "Ein Wort.\n";
+    return out;
+  };
+  const std::string nbsp = "\xc2\xa0";
+  struct Case { const char* name; std::string small, large; };
+  const Case cases[] = {
+      {"prose", prose(256 * 1024), prose(1024 * 1024)},
+      {"short paragraphs", shortParagraphs(256 * 1024), shortParagraphs(1024 * 1024)},
+      {"no space", run(16 * 1024, ""), run(64 * 1024, "")},
+      {"no-break spaces", run(16 * 1024, nbsp), run(64 * 1024, nbsp)},
+  };
+  for (const Case& c : cases) {
+    const double small = std::max(layoutSeconds(c.small, german()), 0.002);
+    const double large = layoutSeconds(c.large, german());
+    char what[120];
+    snprintf(what, sizeof(what), "%s: %.4f s, then %.4f s for four times the text", c.name, small, large);
+    TEST_ASSERT_TRUE_MESSAGE(large < 8 * small, what);
+    TEST_ASSERT_TRUE_MESSAGE(large < 5.0, what);
+  }
+}
+
 void test_a_word_wider_than_the_column_is_cut() {
   const std::string flow = "Xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n";
   Layout layout;
@@ -253,6 +407,11 @@ int main(int, char**) {
   RUN_TEST(test_soft_hyphens_win_over_the_patterns);
   RUN_TEST(test_an_existing_hyphen_is_a_break_without_a_new_one);
   RUN_TEST(test_verse_is_flush_left_unhyphenated_and_indented_when_it_goes_on);
+  RUN_TEST(test_a_justified_line_never_stretches_its_spaces_more_than_three_times);
+  RUN_TEST(test_a_word_is_broken_only_where_the_line_would_be_loose);
+  RUN_TEST(test_a_tight_line_does_not_break_the_next_word_a_loose_one_does);
+  RUN_TEST(test_verse_is_never_hyphenated_even_where_prose_would_be);
+  RUN_TEST(test_layout_time_grows_linearly_with_the_text);
   RUN_TEST(test_a_word_wider_than_the_column_is_cut);
   RUN_TEST(test_a_heading_is_never_left_alone_at_the_foot_of_a_page);
   RUN_TEST(test_pages_are_found_again_by_offset_after_a_size_change);

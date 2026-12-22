@@ -72,11 +72,18 @@ Zip::Error Zip::read(const Entry& entry, std::string& out, size_t limit) {
   if (!source_) return Error::Unreadable;
   if (entry.encrypted || (entry.method != 0 && entry.method != 8)) return Error::Unsupported;
   if (entry.size > limit) return Error::TooLarge;
+  // Stored bytes are the entry itself; deflate makes data at most a little larger, even data that does not
+  // compress (an encoder stores such blocks with five bytes of header each).
+  if (entry.method == 0 && entry.packed != entry.size) return Error::Broken;
+  if (entry.method == 8 && entry.packed > (uint64_t)entry.size + entry.size / 8 + 1024) return Error::Broken;
+  const int64_t fileSize = source_->size();
+  if (fileSize < 0) return Error::Unreadable;
   std::string head;
   if (!source_->read(entry.local, 30, head)) return Error::Unreadable;
   if (u32(head, 0) != kLocalSignature) return Error::NotZip;
   // The local header has its own name and extra lengths, which may differ from the directory's.
   const uint64_t data = (uint64_t)entry.local + 30 + u16(head, 26) + u16(head, 28);
+  if (data + entry.packed > (uint64_t)fileSize) return Error::Broken;
   std::string packed;
   if (!source_->read(data, entry.packed, packed)) return Error::Unreadable;
   if (entry.method == 0) {
@@ -85,11 +92,14 @@ Zip::Error Zip::read(const Entry& entry, std::string& out, size_t limit) {
     return Error::None;
   }
   out.reserve(entry.size);
-  switch (inflate(packed, out, limit)) {
+  // Unpacked to the size the directory gives, which is within `limit`: data that goes on beyond it is damaged.
+  switch (inflate(packed, out, entry.size)) {
     case InflateResult::Ok: return out.size() == entry.size ? Error::None : Error::Broken;
-    case InflateResult::TooLarge: return Error::TooLarge;
+    case InflateResult::TooLarge:
     case InflateResult::Broken: break;
   }
+  out.clear();
+  out.shrink_to_fit();
   return Error::Broken;
 }
 
