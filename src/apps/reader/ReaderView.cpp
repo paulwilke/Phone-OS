@@ -19,7 +19,7 @@ enum Option : int { Larger, Smaller, Contents };
 std::string ReaderView::percent(uint16_t perMille) { return t_.get("reader.percent", {{"percent", perMille / 10}}); }
 
 ui::Rect ReaderView::column(const ui::Rect& area) {
-  return {area.x + kMargin, area.y + kTop, area.w - 2 * kMargin, area.h - 2 * kTop};
+  return {area.x + kLeft, area.y + kTop, area.w - kLeft - kMargin, area.h - 2 * kTop};
 }
 
 ui::StatusTitle ReaderView::statusTitle() {
@@ -241,9 +241,9 @@ bool ReaderView::input(const ui::Input& input, const ui::Rect& area) {
       list_.resetSelection();
       return true;
     }
-    if (input.isKey(ui::Key::Down) || (input.kind == ui::Input::Kind::Text && input.character == ' ')) {
+    if (input.kind == ui::Input::Kind::Text && input.character == ' ') {
       turn(true);
-    } else if (input.isKey(ui::Key::Up)) {
+    } else if (input.isKey(ui::Key::Shift)) {
       turn(false);
     } else if (input.isKey(ui::Key::Select)) {
       // Select is the soft key "Options", pressed or tapped: the frame gives both alike.

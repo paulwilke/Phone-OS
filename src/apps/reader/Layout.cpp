@@ -148,7 +148,7 @@ void Layout::build(const std::string& flow, const Style& style, Hyphenate hyphen
     size_t end = flow.find('\n', begin);
     if (end == std::string::npos) end = flow.size();
     if (end == begin) {
-      pendingGap_ = (uint16_t)(pendingGap_ + style_.body->lineHeight());   // an empty paragraph: a blank line
+      pendingGap_ = (uint16_t)(pendingGap_ + style_.body->lineHeight() + style_.leading);   // an empty paragraph: a blank line
     } else {
       const bool heading = flow[begin] == flow::kHeading;
       paragraph(heading ? begin + 1 : begin, end, heading);
@@ -159,7 +159,7 @@ void Layout::build(const std::string& flow, const Style& style, Hyphenate hyphen
 }
 
 void Layout::paragraph(size_t begin, size_t end, bool heading) {
-  const int lh = style_.body->lineHeight();
+  const int lh = style_.body->lineHeight() + style_.leading;
   pendingGap_ = (uint16_t)(pendingGap_ + (heading ? lh : lh / 2));
   // Searched within the paragraph only: a search to the end of the flow for every paragraph made a chapter's
   // layout take the square of its length.
@@ -326,7 +326,7 @@ int Layout::indent(const Line& line) const {
 }
 
 int Layout::lineHeight(const Line& line) const {
-  return (line.flags & kHeading) ? style_.heading->lineHeight() : style_.body->lineHeight();
+  return (line.flags & kHeading) ? style_.heading->lineHeight() : style_.body->lineHeight() + style_.leading;
 }
 
 void Layout::paginate() {

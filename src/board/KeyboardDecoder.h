@@ -5,7 +5,8 @@
 // pinned by a test.
 //
 //   letters      text; lower case, upper case after Shift
-//   Shift        a tap arms the next key, held it stays while held; both Shifts together do nothing
+//   Shift        a tap arms the next key, held it stays while held; both Shifts together do nothing. Let go
+//                with no other key pressed while it was down, it also gives Key::Shift
 //   Alt, Sym     one layer key each, and they do the same: the next key gives the symbol or digit printed on
 //                it (W is 1, Q is #, the mic key is 0, the $ key is $)
 //   Enter        Key::Select
@@ -26,7 +27,8 @@ namespace board {
 
 class KeyboardDecoder {
 public:
-  // The input a key event produces, if any. Releases and modifiers produce none.
+  // The input a key event produces, if any. Releases and modifiers produce none, except the release of a Shift
+  // tapped alone (Key::Shift).
   bool decode(const KeyEvent& event, ui::Input& out);
 
   // Forgets every armed or held modifier (after a lock, so a stale Shift does not survive).

@@ -532,15 +532,20 @@ inline bool Simulator::setDate(const std::string& date, const std::string& time)
 }
 
 inline bool Simulator::pressKey(const std::string& name) {
+  if (name == "space") {   // text, not a key; a script's "type" cannot start with a blank
+    typeCharacter(' ');
+    return true;
+  }
   static const struct { const char* name; ui::Key key; } keys[] = {
       {"up", ui::Key::Up},     {"down", ui::Key::Down},   {"select", ui::Key::Select}, {"enter", ui::Key::Select},
-      {"back", ui::Key::Back}, {"home", ui::Key::Home},   {"inbox", ui::Key::Inbox},   {"compose", ui::Key::Compose}};
+      {"back", ui::Key::Back}, {"home", ui::Key::Home},   {"inbox", ui::Key::Inbox},   {"compose", ui::Key::Compose},
+      {"shift", ui::Key::Shift}};
   for (const auto& k : keys)
     if (name == k.name) {
       press(k.key);
       return true;
     }
-  out_ << "error: no key " << name << " (up down select back home inbox compose)\n";
+  out_ << "error: no key " << name << " (up down select back home inbox compose shift space)\n";
   return false;
 }
 

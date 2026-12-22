@@ -8,6 +8,9 @@
 //  * Home, Inbox and Compose are the three keys under the screen. They act the same on every
 //    screen, like the home key of a phone, so the ScreenStack owns them and a screen sees them
 //    only if it asks for raw keys (a key-test screen).
+//  * Shift is a Shift key tapped alone, either of the two (pressed and let go with no other key between):
+//    the book reader turns back with it (D-83). Every other screen leaves it alone; the tap still makes the
+//    next letter a capital.
 //  * Text is a typed character (a Unicode code point), for screens with a text field.
 //  * Touch is a tap at a point of the screen in pixels. Widgets turn a tap into the key it
 //    stands for (SoftKeys::keyAt) or into a selection (TileGrid, ListView), so a screen needs
@@ -25,6 +28,7 @@ enum class Key : uint8_t {
   Home,
   Inbox,
   Compose,
+  Shift,
 };
 
 struct Input {

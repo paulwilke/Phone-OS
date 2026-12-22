@@ -249,6 +249,7 @@ public:
       case ui::Key::Home: return "home";
       case ui::Key::Inbox: return "inbox";
       case ui::Key::Compose: return "compose";
+      case ui::Key::Shift: return "shift";
     }
     return "";
   }

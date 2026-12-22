@@ -3,14 +3,17 @@
 // The book reader's page (D-83).
 //
 //   the shelf      the books, the one read last on top, each with how far it is read; Select or a tap opens one
-//                  where it was left. Books with the same title say their file names (Shelf::labels)
+//                  where it was left. Of books with the same title, one not named after it is shown by its file's
+//                  name (Shelf::labels)
 //   a book         a page of text, justified and hyphenated (Layout.h), the whole height between the status bar and
 //                  the soft keys. The status bar says the book's title and how far it is read instead of the network,
-//                  the date and the battery (the battery stays when it is low; statusTitle()). Next page: Space,
-//                  the microphone key (Down) or a tap on the lower two thirds of the page; previous page: the $ key
-//                  (Up) or a tap on the upper third. Until the first turn of a visit the status bar names the keys
-//                  instead of the title and the progress. Back ("Books") returns to the shelf; Select is the soft key "Options": a
-//                  larger or smaller text and the contents. No arrow buttons: the page itself is the place to tap
+//                  the date and the battery (the battery stays when it is low; statusTitle()). Next page: Space
+//                  or a tap on the lower two thirds of the page; previous page: either Shift key tapped alone
+//                  (Key::Shift) or a tap on the upper third. Until the first turn of a visit the status bar names
+//                  those two keys instead of the title and the progress. Up and Down (the $ and microphone keys) do
+//                  not turn: the owner chose the two keys at the edges, and one of the pair alone would surprise.
+//                  Back ("Books") returns to the shelf; Select is the soft key "Options": a larger or smaller text
+//                  and the contents. No arrow buttons: the page itself is the place to tap
 //   the options    Larger text, Smaller text, Contents (a book with chapter titles)
 //   the contents   the chapters by their titles; Select goes to the start of one
 //
@@ -30,7 +33,10 @@ namespace reader {
 
 class ReaderView : public View {
 public:
-  static constexpr int kMargin = 6;   // left and right of the text column
+  // Right and left of the text column: the left a little wider, since the right edge is ragged where a verse ends
+  // and the text looked stuck to the left one (the owner, 2026-12-22). The column is 226 pixels wide.
+  static constexpr int kMargin = 6;
+  static constexpr int kLeft = 8;
 
   ReaderView(Reader& reader, i18n::Translator& translator) : reader_(reader), t_(translator) {}
 

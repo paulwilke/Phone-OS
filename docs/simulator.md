@@ -25,7 +25,7 @@ The simulator offers a fourth language, `qps-ploc`, made from the English catalo
 
 ### The window
 
-`pio run -e sim-sdl` builds the same program with a window, which needs SDL2: on macOS `brew install sdl2`, on Debian and Ubuntu `apt install libsdl2-dev`. Without SDL the `sim` environment still builds and runs; it has no window and `--headless` is the only mode (CI runs that way, on a plain Linux runner). The window shows what the panel shows: a partial refresh keeps the old picture on show for 300 ms and a full refresh flashes. The keys of the Mac keyboard are the device's keys: arrows, Enter, Backspace, and F1, F2 and F3 for the three keys under the screen; typed characters are text, and a click is a touch.
+`pio run -e sim-sdl` builds the same program with a window, which needs SDL2: on macOS `brew install sdl2`, on Debian and Ubuntu `apt install libsdl2-dev`. Without SDL the `sim` environment still builds and runs; it has no window and `--headless` is the only mode (CI runs that way, on a plain Linux runner). The window shows what the panel shows: a partial refresh keeps the old picture on show for 300 ms and a full refresh flashes. The keys of the Mac keyboard are the device's keys: arrows, Enter, Backspace, F1, F2 and F3 for the three keys under the screen, and a Shift let go with no other key between for the device's Shift tapped alone; typed characters are text, and a click is a touch.
 
 ## The card
 
@@ -53,7 +53,7 @@ The console's own words (`help`, prompts, errors) are **English and are not tran
 | `date <YYYY-MM-DD> <HH:MM>` | sets the clock to the local time of the device's zone, summer time included |
 | `advance <n>[ms\|s\|m\|h]` | lets time pass, one second at a time, the device running |
 | `lapse <factor>` | the speed-up of the real-time loop (window and terminal) |
-| `key <name>...` | keys in order: `up`, `down`, `select` (or `enter`), `back`, `home`, `inbox`, `compose` |
+| `key <name>...` | keys in order: `up`, `down`, `select` (or `enter`), `back`, `home`, `inbox`, `compose`, `shift` (a Shift tapped alone), `space` (the space bar, a typed blank) |
 | `type <text>`, `tap <x> <y>` | typed characters (UTF-8); a touch at a pixel of the 240 × 320 panel |
 | `language <code>` | the interface language, chosen as the Language page chooses it, so the card keeps it and a restart brings the device back in it: `en`, `de`, `fr`, the pseudo-language `qps-ploc` (see below), or a user catalog |
 | `sos begin [number]`, `sos choose emergency`, `sos choose pickup`, `sos tap`, `sos leave` | the entry points of the SOS button on the core; the SOS page itself is driven with keys (`sos-page` scenarios) |

@@ -71,6 +71,45 @@ std::string foldCase(const std::string& s) {
   return out;
 }
 
+// The letters of a name, to see whether a file is named after its book's title: case aside, accents aside (a file
+// named "dasenka" for the Czech title with its accents), the three umlauts as "ae", "oe", "ue" with `umlautAsE` (a
+// file named "erlkoenig") and the sharp s as "ss", spaces, dashes and other marks left out. Letters of other scripts
+// stay as they are.
+std::string nameKey(const std::string& s, bool umlautAsE) {
+  static const char kLatin1[] = "aaaaaa?ceeeeiiii?nooooo??uuuuy??aaaaaa?ceeeeiiii?nooooo??uuuuy?y";   // U+00C0..
+  static const char kExtendedA[] =                                                                   // U+0100..
+      "aaaaaaccccccccdd??eeeeeeeeeegggggggghh??iiiiiiiii???jjkk?llllll????nnnnnn???oooooo??rrrrrrsssssssstttt??uuuuu"
+      "uuuuuuuwwyyyzzzzzz?";
+  static_assert(sizeof(kLatin1) == 0x40 + 1 && sizeof(kExtendedA) == 0x80 + 1, "a letter for each code point");
+  std::string out;
+  const std::string folded = foldCase(s);
+  for (size_t pos = 0; pos < folded.size();) {
+    const uint32_t cp = ui::text::decode(folded, pos);
+    if ((cp >= 'a' && cp <= 'z') || (cp >= '0' && cp <= '9')) {
+      out += (char)cp;
+    } else if (cp == 0xDF) {
+      out += "ss";
+    } else if (umlautAsE && (cp == 0xE4 || cp == 0xF6 || cp == 0xFC)) {
+      out += cp == 0xE4 ? "ae" : cp == 0xF6 ? "oe" : "ue";
+    } else if (cp >= 0xC0 && cp < 0x180) {
+      const char base = cp < 0x100 ? kLatin1[cp - 0xC0] : kExtendedA[cp - 0x100];
+      if (base != '?') out += base;
+      else if (cp != 0xD7 && cp != 0xF7) xml::appendUtf8(out, cp);
+    } else if (cp >= 0x180) {
+      xml::appendUtf8(out, cp);
+    }
+  }
+  return out;
+}
+
+// The capital of a small letter of ASCII, Latin-1 and Latin Extended-A (foldCase's other way); any other as it is.
+uint32_t upper(uint32_t cp) {
+  if ((cp >= 'a' && cp <= 'z') || (cp >= 0xE0 && cp <= 0xFE && cp != 0xF7)) return cp - 32;
+  if (((cp >= 0x101 && cp <= 0x137) || (cp >= 0x14B && cp <= 0x177)) && cp % 2 == 1) return cp - 1;
+  if (((cp >= 0x13A && cp <= 0x148) || (cp >= 0x17A && cp <= 0x17E)) && cp % 2 == 0) return cp - 1;
+  return cp;
+}
+
 // A letter and a combining mark as one character, for the letters the fonts have.
 uint32_t compose(uint32_t base, uint32_t mark) {
   struct Pair {
@@ -115,6 +154,18 @@ std::string Shelf::displayName(const std::string& fileName, bool withExtension) 
   return out;
 }
 
+std::string Shelf::fileTitle(const std::string& fileName) {
+  std::string name = displayName(fileName);
+  for (char& c : name)
+    if (c == '-') c = ' ';
+  size_t pos = 0;
+  const uint32_t first = name.empty() ? 0 : ui::text::decode(name, pos);
+  if (!first) return name;
+  std::string out;
+  xml::appendUtf8(out, upper(first));
+  return out + name.substr(pos);
+}
+
 std::vector<std::string> Shelf::labels(const std::vector<ShelfBook>& books) {
   std::vector<std::string> titles, keys, stems;
   for (const ShelfBook& b : books) {
@@ -122,15 +173,26 @@ std::vector<std::string> Shelf::labels(const std::vector<ShelfBook>& books) {
     keys.push_back(foldCase(titles.back()));
     stems.push_back(foldCase(displayName(b.name)));
   }
+  // Among books with the same title, one whose file is not named after it is shown by its file's name.
+  std::vector<std::string> named = titles, namedKeys = keys;
+  for (size_t i = 0; i < books.size(); ++i) {   // (a book without a title is named after its file already)
+    bool shared = false;
+    for (size_t j = 0; j < books.size() && !shared; ++j) shared = j != i && keys[j] == keys[i];
+    const std::string file = nameKey(displayName(books[i].name), false);
+    if (!shared || file == nameKey(titles[i], true) || file == nameKey(titles[i], false)) continue;
+    named[i] = fileTitle(books[i].name);
+    namedKeys[i] = foldCase(named[i]);
+  }
+  // Books that still have the same name say their file names.
   std::vector<std::string> out;
   for (size_t i = 0; i < books.size(); ++i) {
     bool shared = false, sameStem = false;
     for (size_t j = 0; j < books.size(); ++j) {
-      if (j == i || keys[j] != keys[i]) continue;
+      if (j == i || namedKeys[j] != namedKeys[i]) continue;
       shared = true;
       sameStem = sameStem || stems[j] == stems[i];
     }
-    if (!shared) out.push_back(titles[i]);
+    if (!shared) out.push_back(named[i]);
     else if (books[i].title.empty()) out.push_back(displayName(books[i].name, true));
     else out.push_back(titles[i] + " (" + displayName(books[i].name, sameStem) + ")");
   }

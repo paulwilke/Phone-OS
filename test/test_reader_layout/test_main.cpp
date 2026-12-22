@@ -366,6 +366,26 @@ void test_a_dash_between_spaces_never_starts_a_line() {
 
 // A verse is not cut by the page: a line it goes on in never starts a page, at any height that holds the verse.
 // A verse longer than a page goes on where the page ends, and no page is left almost empty for it.
+// Leading moves the body's lines apart, and the room between paragraphs (half a line) and of an empty paragraph (a
+// line) grows with it: the small size has two pixels of it (D-83).
+void test_leading_moves_lines_and_paragraphs_apart() {
+  const std::string flow = std::string(kProse) + kProse + "\n" + kProse;
+  const int lh = ui::font(ui::FontSize::Text).lineHeight();
+  for (int leading : {0, 2}) {
+    Layout::Style s = style(228, 10 * (lh + leading));
+    s.leading = leading;
+    Layout layout;
+    layout.build(flow, s, german());
+    std::vector<int> gaps;
+    for (size_t i = 1; i < layout.lines().size(); ++i)   // the first line's gap is not drawn: it starts the page
+      if (layout.lines()[i].gap) gaps.push_back(layout.lines()[i].gap);
+    TEST_ASSERT_EQUAL_size_t(2, gaps.size());
+    TEST_ASSERT_EQUAL_INT((lh + leading) / 2, gaps[0]);
+    TEST_ASSERT_EQUAL_INT(lh + leading + (lh + leading) / 2, gaps[1]);
+    TEST_ASSERT_EQUAL_size_t(10, layout.endLine(0) - layout.firstLine(0));   // ten lines of the first paragraph
+  }
+}
+
 void test_a_verse_is_never_cut_by_the_page() {
   std::string flow;
   for (int i = 0; i < 30; ++i) flow += "Hahn und Huehner schlucken munter" + BR + "Jedes ein Stueck Brot hinunter;" + BR;
@@ -585,6 +605,7 @@ int main(int, char**) {
   RUN_TEST(test_a_verse_a_little_too_long_stays_one_line_with_narrower_spaces);
   RUN_TEST(test_a_verse_goes_on_half_an_em_in);
   RUN_TEST(test_a_dash_between_spaces_never_starts_a_line);
+  RUN_TEST(test_leading_moves_lines_and_paragraphs_apart);
   RUN_TEST(test_a_verse_is_never_cut_by_the_page);
   RUN_TEST(test_layout_time_grows_linearly_with_the_text);
   RUN_TEST(test_words_deep_in_a_chain_of_no_break_spaces_are_still_hyphenated);

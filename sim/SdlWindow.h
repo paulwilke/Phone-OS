@@ -51,7 +51,16 @@ public:
         case SDL_MOUSEBUTTONDOWN:
           if (e.button.button == SDL_BUTTON_LEFT) sim.tap(e.button.x / scale_, e.button.y / scale_);
           break;
-        case SDL_KEYDOWN: key(sim, e.key.keysym.sym); break;
+        case SDL_KEYDOWN:
+          // A Shift is the device's Key::Shift when it is let go with no other key between, as on the device.
+          shiftAlone_ = e.key.keysym.sym == SDLK_LSHIFT || e.key.keysym.sym == SDLK_RSHIFT;
+          key(sim, e.key.keysym.sym);
+          break;
+        case SDL_KEYUP:
+          if (shiftAlone_ && (e.key.keysym.sym == SDLK_LSHIFT || e.key.keysym.sym == SDLK_RSHIFT))
+            sim.press(ui::Key::Shift);
+          shiftAlone_ = false;
+          break;
         case SDL_TEXTINPUT:
           for (const char* p = e.text.text; *p;) p += codePoint(p, sim);
           break;
@@ -80,6 +89,8 @@ public:
   }
 
 private:
+  bool shiftAlone_ = false;
+
   void key(Simulator& sim, SDL_Keycode code) {
     switch (code) {
       case SDLK_UP: sim.press(ui::Key::Up); break;

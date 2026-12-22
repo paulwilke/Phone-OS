@@ -89,6 +89,10 @@ struct Page {
     screen.handle(Input::pressed(k));
     draw();
   }
+  void space() {   // the space bar: the next page of a book
+    screen.handle(Input::text(' '));
+    draw();
+  }
   void tap(int x, int y) {
     screen.handle(Input::touch(x, y));
     draw();
@@ -168,7 +172,12 @@ void test_a_book_shows_its_title_and_progress_in_the_bar_and_turns_by_key_and_by
   TEST_ASSERT_TRUE(page.barSays(hint));   // until the first turn, alone
   TEST_ASSERT_FALSE(page.barSays("0%"));
   TEST_ASSERT_FALSE(page.says(hint));
-  TEST_ASSERT_EQUAL_INT(kContent.h - 8, apps::reader::ReaderView::column(kContent).h);
+  // The text column: 4 pixels above and below, 8 to the left and 6 to the right (the right edge is ragged where a
+  // verse ends; the text looked stuck to the left one).
+  const Rect col = apps::reader::ReaderView::column(kContent);
+  TEST_ASSERT_EQUAL_INT(kContent.h - 8, col.h);
+  TEST_ASSERT_EQUAL_INT(kContent.x + 8, col.x);
+  TEST_ASSERT_EQUAL_INT(kContent.w - 14, col.w);
   TEST_ASSERT_EQUAL_size_t(0, page.reader.page());
   page.screen.handle(Input::text(' '));   // the space bar
   page.draw();
@@ -177,9 +186,15 @@ void test_a_book_shows_its_title_and_progress_in_the_bar_and_turns_by_key_and_by
   TEST_ASSERT_TRUE(page.barSays("Der lange Weg"));
   TEST_ASSERT_TRUE(page.barSays(page.view.percent(page.reader.perMille())));
   TEST_ASSERT_TRUE(page.reader.perMille() > 0);
-  page.key(Key::Down);                            // the microphone key
-  TEST_ASSERT_EQUAL_size_t(2, page.reader.page());
-  page.key(Key::Up);                              // the $ key
+  page.key(Key::Down);                            // the microphone and $ keys do not turn
+  TEST_ASSERT_EQUAL_size_t(1, page.reader.page());
+  page.key(Key::Up);
+  TEST_ASSERT_EQUAL_size_t(1, page.reader.page());
+  page.key(Key::Shift);                           // either Shift key, tapped alone
+  TEST_ASSERT_EQUAL_size_t(0, page.reader.page());
+  page.space();
+  page.space();
+  page.key(Key::Shift);
   TEST_ASSERT_EQUAL_size_t(1, page.reader.page());
   const Rect area = kContent;
   const int third = area.y + area.h / 3;
@@ -214,7 +229,7 @@ void test_a_book_shows_its_title_and_progress_in_the_bar_and_turns_by_key_and_by
 void test_the_bar_of_a_book_keeps_the_battery_only_when_it_is_low() {
   Page page;
   page.open("Der lange Weg");
-  page.key(Key::Down);   // the title and the progress instead of the keys' hint
+  page.space();   // the title and the progress instead of the keys' hint
   page.rig.power.setBattery(50);
   page.poll();
   TEST_ASSERT_TRUE(page.barIsTitleBar(false));
@@ -257,8 +272,8 @@ void test_the_keys_hint_fits_the_bar_in_every_language() {
   });
 }
 
-// Two books with the same title (gedichte.txt begins with the poem "Erlkönig") say their file names on the shelf;
-// a title of its own looks as before.
+// Two books with the same title (gedichte.txt begins with the poem "Erlkönig"): the one whose file is not named
+// after the title is shown by its file's name, "Gedichte"; a title of its own looks as before.
 void test_books_with_the_same_title_are_told_apart_on_the_shelf() {
   Page page;
   page.store.put("/books/gedichte.txt", "Erlkönig\n\nWer reitet so spät durch Nacht und Wind?\n");
@@ -267,17 +282,19 @@ void test_books_with_the_same_title_are_told_apart_on_the_shelf() {
   page.screen.onEnter();
   page.poll(10);
   for (int i = 0; i < 6; ++i) page.key(Key::Down);   // the list scrolls: every row is drawn once
-  bool gedichte = false, erlkoenig = false, plain = false;
+  bool gedichte = false, erlkoenig = false, plain = false, brackets = false;
   for (int i = 0; i < 6; ++i) {
-    gedichte = gedichte || page.says("Erlkönig (gedichte)");
-    erlkoenig = erlkoenig || page.says("Erlkönig (erlkoenig)");
+    gedichte = gedichte || page.says("Gedichte");
+    erlkoenig = erlkoenig || page.says("Erlkönig");
+    brackets = brackets || page.says("Erlkönig (gedichte)") || page.says("Erlkönig (erlkoenig)");
     plain = plain || page.says("Der lange Weg");
     page.key(Key::Up);
   }
   TEST_ASSERT_TRUE(gedichte);
   TEST_ASSERT_TRUE(erlkoenig);
   TEST_ASSERT_TRUE(plain);
-  page.open("Erlkönig (gedichte)");
+  TEST_ASSERT_FALSE(brackets);
+  page.open("Gedichte");
   TEST_ASSERT_TRUE(page.reader.isOpen());
   TEST_ASSERT_TRUE(page.says("reitet"));   // gedichte.txt, not erlkoenig.txt
   TEST_ASSERT_FALSE(page.says("Vater"));
@@ -344,11 +361,11 @@ void test_a_left_out_part_and_the_wait_are_said_on_the_book_page() {
   page.open("Kapitel");
   TEST_ASSERT_TRUE(page.reader.isOpen());
   const std::string skipped = page.rig.translator.get("reader.error.skipped");
-  for (int i = 0; i < 40 && page.reader.chapter() == 0; ++i) page.key(Key::Down);
+  for (int i = 0; i < 40 && page.reader.chapter() == 0; ++i) page.space();
   TEST_ASSERT_EQUAL_size_t(2, page.reader.chapter());
   TEST_ASSERT_TRUE(page.saysWrapped(skipped));
   TEST_ASSERT_TRUE(page.says("Absatz"));   // the page is there under it (justified: one word)
-  page.key(Key::Down);
+  page.space();
   TEST_ASSERT_FALSE(page.saysWrapped(skipped));
   // The wait, the text size changed meanwhile: the part is reached all the same, at its start.
   Page other;
@@ -358,7 +375,7 @@ void test_a_left_out_part_and_the_wait_are_said_on_the_book_page() {
   other.poll(5);
   other.open("Kapitel");
   TEST_ASSERT_TRUE(other.reader.isOpen());
-  for (int i = 0; i < 3; ++i) other.key(Key::Down);   // a page with a place of its own
+  for (int i = 0; i < 3; ++i) other.space();   // a page with a place of its own
   TEST_ASSERT_EQUAL_size_t(3, other.reader.page());
   const size_t last = other.reader.chapterCount() - 1;
   TEST_ASSERT_TRUE(other.reader.goToChapter(last));
@@ -396,7 +413,7 @@ void test_reading_keeps_the_device_unlocked_for_ten_minutes_after_the_last_key()
   page.now += apps::reader::ReaderView::kAwakeWhileReadingMs - 1000;
   page.poll();
   TEST_ASSERT_TRUE(page.screen.preventsAutoLock());
-  page.key(Key::Down);   // a page turned: ten minutes more
+  page.space();   // a page turned: ten minutes more
   page.now += apps::reader::ReaderView::kAwakeWhileReadingMs - 1000;
   page.poll();
   TEST_ASSERT_TRUE(page.screen.preventsAutoLock());

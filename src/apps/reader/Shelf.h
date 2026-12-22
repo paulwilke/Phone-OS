@@ -83,11 +83,17 @@ public:
   // The name a book is shown by when it has no title: the file name without its extension, '_' as a space, and
   // letters a Mac writes in two parts (an 'a' and a combining diaeresis) joined into one.
   static std::string displayName(const std::string& fileName, bool withExtension = false);
-  // The row of each book on the shelf, in the order of `books`: its title (its display name without one). Two or
-  // more books with the same title, case aside (a poem's title, the first line of gedichte.txt and the title of
-  // erlkoenig.txt), each say their file name without its extension in brackets: "Title (gedichte)", with it when
-  // only the extension tells them apart: "Title (max.epub)". A book among them without a title shows its whole
-  // file name. A title no other book has is shown as it is.
+  // A file name as a book's name: the display name with '-' as a space too and a capital first letter
+  // ("gedichte.txt" is "Gedichte"); "ae", "oe" and "ue" stay as typed.
+  static std::string fileTitle(const std::string& fileName);
+  // The row of each book on the shelf, in the order of `books`: its title (its display name without one). Among two
+  // or more books with the same title, case aside (a poem's title, the first line of gedichte.txt and the title of
+  // erlkoenig.txt), a book whose file is not named after its title (case, accents, spaces and dashes aside; "oe" for
+  // an o with umlaut too) is shown by its file's name (fileTitle): the poem's title and "Gedichte". Books that still
+  // have the same name say their title and their file name without its extension in brackets: "Title (anthology)",
+  // with it when only the extension tells them apart: "Title (max.epub)"; one among them without a title shows its
+  // whole file name. A title no other book has is shown as it is. (The owner, 2026-12-22: the title with
+  // "(gedichte)" read as a story called "gedichte".)
   static std::vector<std::string> labels(const std::vector<ShelfBook>& books);
 
 private:
