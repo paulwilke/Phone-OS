@@ -66,6 +66,9 @@ bool KeyboardDecoder::decode(const KeyEvent& e, ui::Input& out) {
     }
     return false;
   }
+  // Any other key pressed while a Shift is down uses that Shift, a layer key and a layer symbol too: its release is
+  // then no Shift tapped alone.
+  if (leftShift_ || rightShift_) shiftUsedWhileHeld_ = true;
   if (e.code == kAlt || e.code == kSym) {
     layerArmed_ = true;
     return false;

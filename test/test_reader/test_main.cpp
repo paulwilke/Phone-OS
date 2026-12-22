@@ -805,6 +805,12 @@ void test_books_with_the_same_title_say_their_file_names() {
                            labels({book("grosse_strasse.txt", "Große Straße"), book("lesebuch.txt", "Große Straße")}).c_str());
   TEST_ASSERT_EQUAL_STRING("DÁŠEŇKA|Čítanka pro děti|",
                            labels({book("dasenka.txt", "DÁŠEŇKA"), book("čítanka_pro-děti.txt", "Dášeňka")}).c_str());
+  // A file name of a dash or an underscore only has no name to show: title and file name, all three of them, since
+  // their names stay the same; a blank file name in brackets is the whole one.
+  TEST_ASSERT_EQUAL_STRING("Erlkönig (-)|Erlkönig (erlkoenig)|Erlkönig (_.txt)|",
+                           labels({book("-.txt", "Erlkönig"), book("erlkoenig.txt", "Erlkönig"), book("_.txt", "Erlkönig")}).c_str());
+  // The dotless i becomes a plain capital I, not the dotted one.
+  TEST_ASSERT_EQUAL_STRING("Ilık su|Erlkönig|", labels({book("ılık_su.txt", "Erlkönig"), book("erlkoenig.txt", "Erlkönig")}).c_str());
   // Both named after it, or both not: their names would be the same again, so title and file name.
   TEST_ASSERT_EQUAL_STRING("Max und Moritz (Max.txt)|Max und Moritz (max.epub)|",
                            labels({book("Max.txt", "Max und Moritz"), book("max.epub", "Max und Moritz")}).c_str());

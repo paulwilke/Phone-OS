@@ -73,6 +73,8 @@ public:
 
   // The open book.
   const std::string& title() const { return title_; }
+  // Its name as the shelf shows it (Shelf::labels): gedichte.txt, whose title is that of another book, is "Gedichte".
+  std::string label() const;
   size_t chapter() const { return chapter_; }
   size_t chapterCount() const { return book_ ? book_->chapterCount() : 0; }
   std::vector<std::string> contents() const;   // the chapter titles; empty for a chapter without one

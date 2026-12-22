@@ -50,6 +50,7 @@ public:
   // ten minutes after the last key or tap, then it locks as everywhere else (D-83).
   static constexpr uint32_t kAwakeWhileReadingMs = 10 * 60 * 1000;
   bool keepsAwake() const override;
+  bool wantsShift() const override { return page_ == Page::Book; }   // back a page
   std::vector<ui::Rect> targets(const ui::Rect& area) override;
 
   // "37 %" in the language's way.

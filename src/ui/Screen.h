@@ -56,6 +56,12 @@ public:
   // here; for every other screen the stack takes them.
   virtual bool wantsHardwareKeys() const { return false; }
 
+  // Screens that use a Shift key tapped alone (Key::Shift: the book page turns back with it, the key test names
+  // it) say so here. For every other screen the stack and the runtime drop it before anything sees it: it wakes
+  // nothing, keeps nothing awake and takes back no first press of a pair (the lock's Enter Enter, x x on the
+  // status page). The tap still makes the next letter a capital: that is the keyboard's (board/KeyboardDecoder.h).
+  virtual bool wantsShift() const { return false; }
+
   // A screen that must not be locked away while it is shown (a call in progress).
   virtual bool preventsAutoLock() const { return false; }
 

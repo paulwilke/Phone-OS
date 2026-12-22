@@ -30,7 +30,7 @@ ui::StatusTitle ReaderView::statusTitle() {
     title.left = t_.get("reader.keys");
     return title;
   }
-  title.left = reader_.title();
+  title.left = reader_.label();   // the name it has on the shelf
   title.right = reader_.atEnd() ? t_.get("reader.the-end") : percent(reader_.perMille());
   return title;
 }

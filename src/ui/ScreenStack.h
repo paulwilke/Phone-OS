@@ -63,6 +63,9 @@ public:
 
   // Routes the input; true when something used it. Counts as activity for the auto-lock.
   bool handle(const Input& input, uint32_t nowSeconds);
+  // Whether `input` is for the visible screen at all: a Shift tapped alone only for a screen that asks for it
+  // (Screen::wantsShift). An input that is not is dropped by handle() and is no input for the runtime either.
+  bool takes(const Input& input) const;
   void render(Display& display);
   // Something the child started is still going (a recording, D-77): the time until the device locks counts
   // from now, as after a key, so that the page stays readable for a while after it ends by itself.

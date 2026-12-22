@@ -36,6 +36,7 @@ public:
   void onTick() override;
   // The key test wants every key, the three under the screen too.
   bool wantsHardwareKeys() const override { return mode_ == Mode::Keys; }
+  bool wantsShift() const override { return mode_ == Mode::Keys; }   // the key test names it too
 
   // How long a key or touch test waits for the next input before it ends.
   static constexpr uint32_t kIdleSeconds = 6;

@@ -27,8 +27,8 @@ ui::FontSize bodyFont(int size) {
 }
 
 // The small size's lines two pixels further apart than its font has them, 22 instead of 20 (the owner on the
-// device, 2026-12-22: "a little close together"). A page has 11 lines instead of 12; one pixel kept 12 and spread
-// them too little to see.
+// device, 2026-12-22: "a little close together"). The column of 234 pixels holds 10 lines instead of 11; one pixel
+// would have kept 11 but spread them too little to see.
 int bodyLeading(int size) { return size <= 0 ? 2 : 0; }
 
 }  // namespace
@@ -117,6 +117,13 @@ void Reader::findTitle() {
     shelf_.markDirty();
     return;
   }
+}
+
+std::string Reader::label() const {
+  const std::vector<ShelfBook>& books = shelf_.books();
+  for (size_t i = 0; i < books.size(); ++i)
+    if (books[i].name == name_) return Shelf::labels(books)[i];
+  return title_;
 }
 
 bool Reader::open(const std::string& name) {

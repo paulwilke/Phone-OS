@@ -180,8 +180,10 @@ void test_the_display_check_ends_on_back_and_on_enter_too() {
 void test_the_key_test_names_every_key_and_wants_the_three_under_the_screen() {
   Page page;
   TEST_ASSERT_FALSE(page.screen.wantsHardwareKeys());
+  TEST_ASSERT_FALSE(page.screen.wantsShift());
   page.run(3);
   TEST_ASSERT_TRUE(page.screen.wantsHardwareKeys());
+  TEST_ASSERT_TRUE(page.screen.wantsShift());   // a Shift tapped alone is a key to name too
   TEST_ASSERT_TRUE(page.says("Key test: press every key"));
   TEST_ASSERT_TRUE(page.says("No key yet", FontSize::Text));
   struct Case {
@@ -189,7 +191,7 @@ void test_the_key_test_names_every_key_and_wants_the_three_under_the_screen() {
     const char* name;
   } keys[] = {{Key::Up, "Arrow up"}, {Key::Down, "Arrow down"}, {Key::Select, "Enter \xE2\x86\xB5"},
               {Key::Back, "Backspace \xE2\x8C\xAB"}, {Key::Home, "Home key (left)"},
-              {Key::Inbox, "Inbox key (middle)"}, {Key::Compose, "Compose key (right)"}};
+              {Key::Inbox, "Inbox key (middle)"}, {Key::Compose, "Compose key (right)"}, {Key::Shift, "Shift key"}};
   for (const Case& c : keys) {
     TEST_ASSERT_TRUE(page.screen.handle(Input::pressed(c.key)));
     page.draw();

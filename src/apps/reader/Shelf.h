@@ -67,6 +67,7 @@ public:
   // after all, the shelf takes its places, but for the books opened in this visit and a size chosen in it.
   void scan();
   std::vector<ShelfBook>& books() { return books_; }
+  const std::vector<ShelfBook>& books() const { return books_; }
   ShelfBook* find(const std::string& name);
 
   int textSize() const { return size_; }
@@ -84,7 +85,8 @@ public:
   // letters a Mac writes in two parts (an 'a' and a combining diaeresis) joined into one.
   static std::string displayName(const std::string& fileName, bool withExtension = false);
   // A file name as a book's name: the display name with '-' as a space too and a capital first letter
-  // ("gedichte.txt" is "Gedichte"); "ae", "oe" and "ue" stay as typed.
+  // ("gedichte.txt" is "Gedichte"); "ae", "oe" and "ue" stay as typed. Blank for a name of dashes or underscores
+  // only ("-.txt"); labels() then keeps the title and puts the file name in brackets.
   static std::string fileTitle(const std::string& fileName);
   // The row of each book on the shelf, in the order of `books`: its title (its display name without one). Among two
   // or more books with the same title, case aside (a poem's title, the first line of gedichte.txt and the title of

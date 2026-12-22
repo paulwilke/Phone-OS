@@ -104,6 +104,7 @@ std::string nameKey(const std::string& s, bool umlautAsE) {
 
 // The capital of a small letter of ASCII, Latin-1 and Latin Extended-A (foldCase's other way); any other as it is.
 uint32_t upper(uint32_t cp) {
+  if (cp == 0x131) return 'I';   // the dotless i (Turkish), whose neighbour 0x130 is the dotted capital
   if ((cp >= 'a' && cp <= 'z') || (cp >= 0xE0 && cp <= 0xFE && cp != 0xF7)) return cp - 32;
   if (((cp >= 0x101 && cp <= 0x137) || (cp >= 0x14B && cp <= 0x177)) && cp % 2 == 1) return cp - 1;
   if (((cp >= 0x13A && cp <= 0x148) || (cp >= 0x17A && cp <= 0x17E)) && cp % 2 == 0) return cp - 1;
@@ -180,7 +181,9 @@ std::vector<std::string> Shelf::labels(const std::vector<ShelfBook>& books) {
     for (size_t j = 0; j < books.size() && !shared; ++j) shared = j != i && keys[j] == keys[i];
     const std::string file = nameKey(displayName(books[i].name), false);
     if (!shared || file == nameKey(titles[i], true) || file == nameKey(titles[i], false)) continue;
-    named[i] = fileTitle(books[i].name);
+    const std::string pretty = fileTitle(books[i].name);
+    if (pretty.find_first_not_of(' ') == std::string::npos) continue;   // "-.txt": no name; the brackets below
+    named[i] = pretty;
     namedKeys[i] = foldCase(named[i]);
   }
   // Books that still have the same name say their file names.
@@ -194,7 +197,11 @@ std::vector<std::string> Shelf::labels(const std::vector<ShelfBook>& books) {
     }
     if (!shared) out.push_back(named[i]);
     else if (books[i].title.empty()) out.push_back(displayName(books[i].name, true));
-    else out.push_back(titles[i] + " (" + displayName(books[i].name, sameStem) + ")");
+    else {
+      std::string file = displayName(books[i].name, sameStem);
+      if (file.find_first_not_of(' ') == std::string::npos) file = books[i].name;   // "_.txt" says itself
+      out.push_back(titles[i] + " (" + file + ")");
+    }
   }
   return out;
 }

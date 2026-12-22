@@ -214,6 +214,7 @@ void Runtime::loadUserWebCatalogs() {
 }
 
 void Runtime::input(const ui::Input& in, uint32_t nowMs) {
+  if (!stack_.takes(in)) return;   // a Shift tapped alone on a screen without a use for it: no input at all
   core_.noteInput();
   stack_.handle(in, nowMs / 1000);
   persistSettings();
