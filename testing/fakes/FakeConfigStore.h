@@ -19,7 +19,8 @@
 //   hideFromNextList(name)  the next list that has `name` leaves it out
 //   refuseReads(path)    every read of that file fails (a bad block); "" ends it
 //   put(path, data)      sets a file without any checks, for the start of a test
-// Reading back: scratchFileCount() (hidden scratch files in the store).
+// Reading back: scratchFileCount() (hidden scratch files in the store), bytesRead() (all bytes read and readAt()
+// gave).
 
 #include <algorithm>
 #include <map>
@@ -39,6 +40,7 @@ public:
     const File* f = file(path);
     if (!f) return false;
     out = f->data.substr(0, maxBytes);
+    bytesRead_ += out.size();
     return true;
   }
   bool readTail(const std::string& path, std::string& out, size_t maxBytes) override {
@@ -58,6 +60,7 @@ public:
     const File* f = file(path);
     if (!f) return false;
     if (offset < f->data.size()) out = f->data.substr((size_t)offset, maxBytes);
+    bytesRead_ += out.size();
     return true;
   }
   int64_t fileSize(const std::string& path) override {
@@ -159,6 +162,7 @@ public:
   void failLists(bool fail) { failLists_ = fail; }
   void shortNextLists(int count) { shortLists_ = count; }
   void hideFromNextList(const std::string& name) { hidden_ = name; }
+  uint64_t bytesRead() const { return bytesRead_; }
   void refuseReads(const std::string& path) { refused_ = path; }
   void put(const std::string& path, const std::string& data) {
     makeParent(path);
@@ -210,6 +214,7 @@ private:
   int refusedSizes_ = 0;
   bool failLists_ = false;
   int shortLists_ = 0;
+  uint64_t bytesRead_ = 0;
   std::string hidden_;
   std::string refused_;
   int64_t free_ = -1;

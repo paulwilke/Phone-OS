@@ -184,13 +184,65 @@ void test_xhtml_a_huge_tag_is_passed_over_without_keeping_it() {
       TEST_ASSERT_TRUE_MESSAGE(most <= flow::XhtmlFlow::kMaxTag + piece, std::to_string(most).c_str());
     }
   }
-  // A tag of 16 KB is still read, one byte more is not: the counter-check of the bound's size.
+  // A tag of 16 KB is still waited for whole, one byte more is passed over: the counter-check of the bound's size.
   const std::string open = "<h1 title=\"";   // a heading: a tag that changes the flow
-  const std::string fits = open + std::string(flow::XhtmlFlow::kMaxTag - open.size() - 2, 'x') + "\">";
-  TEST_ASSERT_EQUAL_size_t(flow::XhtmlFlow::kMaxTag, fits.size());
-  TEST_ASSERT_TRUE(flow::fromXhtml("<body>" + fits + "Da</h1></body>")[0] == '\x01');
-  const std::string over = open + std::string(flow::XhtmlFlow::kMaxTag - open.size() - 1, 'x') + "\">";
-  TEST_ASSERT_TRUE(flow::fromXhtml("<body>" + over + "Da</h1></body>")[0] != '\x01');
+  const std::string fits = open + std::string(flow::XhtmlFlow::kMaxTag - open.size(), 'x');
+  for (size_t extra : {(size_t)0, (size_t)1}) {
+    flow::XhtmlFlow f;
+    f.feed("<body>" + fits + std::string(extra, 'x'));
+    TEST_ASSERT_EQUAL_size_t(extra ? 0 : flow::XhtmlFlow::kMaxTag, f.held());
+    f.feed("\">Da</h1></body>");
+    TEST_ASSERT_TRUE(f.finish()[0] == '\x01');   // a heading either way
+  }
+  // What a long tag does stays: it is read as the same tag with a short value. A part left out (<svg>, <script>)
+  // is left out, and one that closes itself ("/>") leaves out nothing; a heading is one, a paragraph ends.
+  const std::string value(20 * 1024, 'x');
+  const std::string forms[] = {
+      "<body><p>Vorher.</p><svg data-x=\"@@\"><text>Bildtext</text></svg><p>Nachher.</p></body>",
+      "<body><p>Vorher.</p><script src='@@'/><p>Nachher.</p></body>",
+      "<body><p>Vorher.</p><script src='@@' /><p>Nachher.</p></body>",
+      "<body><p>Vorher.</p><img alt=\"@@/\">Nachher.</p></body>",   // a '/' in quotes closes nothing
+      "<body><p>Vorher.</p><svg data-x=/\"@@\"><text>Bildtext</text></svg><p>Nachher.</p></body>",
+      "<body><h2 class=\"@@\">Titel</h2><p>Text.</p></body>",
+      "<body><p>Eins.<p class=\"@@\">Zwei.</p></body>",
+      "<body><p>Eins.</p ><epub:switch title=\"@@\"><p>Zwei.</p></epub:switch></body>",
+      "<body><head><title>T</title></head @@><p>Text.</p></body>",
+  };
+  for (const std::string& form : forms) {
+    const size_t at = form.find("@@");
+    const std::string shortTag = form.substr(0, at) + "k" + form.substr(at + 2);
+    const std::string longTag = form.substr(0, at) + value + form.substr(at + 2);
+    const std::string expected = flow::fromXhtml(shortTag);
+    TEST_ASSERT_EQUAL_STRING_MESSAGE(expected.c_str(), flow::fromXhtml(longTag).c_str(), form.c_str());
+    flow::XhtmlFlow f;
+    std::string out;
+    for (size_t i = 0; i < longTag.size(); i += 1000) {
+      f.feed(std::string_view(longTag).substr(i, 1000));
+      f.take(out);
+    }
+    out += f.finish();
+    TEST_ASSERT_EQUAL_STRING_MESSAGE(expected.c_str(), out.c_str(), form.c_str());
+  }
+  TEST_ASSERT_TRUE(flow::fromXhtml(std::string(forms[0]).replace(forms[0].find("@@"), 2, value)).find("Bildtext") == std::string::npos);
+}
+
+// A copy of a flow made while it passes over a long tag goes on passing over it, as the flow itself does.
+void test_xhtml_a_copy_made_inside_a_long_tag_goes_on_the_same() {
+  const std::string x = "<body><p>Vorher.</p><h2 data-x=\"" + std::string(40 * 1024, 'x') + "\">Titel</h2><p>Nachher.</p></body>";
+  const std::string whole = flow::fromXhtml(x);
+  flow::XhtmlFlow f;
+  std::string first;
+  f.feed(std::string_view(x).substr(0, 30 * 1024));
+  f.take(first);
+  TEST_ASSERT_TRUE(f.held() < 1024);   // passing over it
+  flow::XhtmlFlow copy;
+  copy = f;
+  for (flow::XhtmlFlow* g : {&f, &copy}) {
+    std::string out = first;
+    g->feed(std::string_view(x).substr(30 * 1024));
+    out += g->finish();
+    TEST_ASSERT_EQUAL_STRING(whole.c_str(), out.c_str());
+  }
 }
 
 // A chapter that is one paragraph (a converter that wrote no <p>) comes in paragraphs of at most 64 KB, ended at
@@ -386,6 +438,7 @@ int main(int, char**) {
   RUN_TEST(test_xhtml_in_pieces_is_the_same_as_the_whole);
   RUN_TEST(test_xhtml_a_huge_paragraph_is_parted);
   RUN_TEST(test_xhtml_a_huge_tag_is_passed_over_without_keeping_it);
+  RUN_TEST(test_xhtml_a_copy_made_inside_a_long_tag_goes_on_the_same);
   RUN_TEST(test_xhtml_paragraphs_headings_and_breaks);
   RUN_TEST(test_xhtml_white_space_joins_across_tags);
   RUN_TEST(test_xhtml_leaves_out_what_is_not_text);

@@ -77,9 +77,12 @@ std::string EpubBook::chapterTitle(size_t chapter) const {
   return chapter < sections_.size() ? epub_.chapters()[sections_[chapter].chapter].title : std::string();
 }
 
-bool EpubBook::prepare(size_t chapter, uint64_t budget) {
+bool EpubBook::prepare(size_t chapter, uint64_t& budget) {
   if (chapter >= sections_.size()) return true;
-  return epub_.prepare(sections_[chapter].chapter, sections_[chapter].part, budget);
+  uint64_t spent = 0;
+  const bool ready = epub_.prepare(sections_[chapter].chapter, sections_[chapter].part, budget, &spent);
+  budget = spent >= budget ? 0 : budget - spent;
+  return ready;
 }
 
 BookError EpubBook::chapter(size_t index, std::string& flow) {

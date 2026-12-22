@@ -43,8 +43,12 @@ public:
   // Reads the directory. The source must outlive the Zip.
   Error open(ByteSource& source);
   const std::vector<Entry>& entries() const { return entries_; }
-  // The entry with exactly this name, or nullptr.
+  // The entry with exactly this name (the first, when the directory has it twice), or nullptr. A search in a
+  // sorted index: a book's package looks for every chapter by name.
   const Entry* find(std::string_view name) const;
+  // Whether the entry's data can unpack to the size the directory gives: stored, the same size; deflate, at most
+  // 1032 times the packed bytes (deflate's most) and at least a little less than them.
+  static bool plausible(const Entry& entry);
   // The entry's bytes, unpacked, into `out` (replaced); at most `limit` bytes. What is read and unpacked is bounded
   // by the sizes the directory gives, checked against the file and against `limit` first: a damaged directory costs
   // no more memory than an entry of `limit` bytes could.
@@ -55,6 +59,7 @@ public:
 private:
   ByteSource* source_ = nullptr;
   std::vector<Entry> entries_;
+  std::vector<uint32_t> byName_;   // entries_ by name, the directory's order kept among equal names
 };
 
 }  // namespace reader

@@ -32,6 +32,10 @@ public:
   static constexpr size_t kPart = 128u * 1024u;
   static constexpr size_t kMarks = 8;
   static constexpr size_t kMaxPackage = 1024u * 1024u;        // the container, the package, the contents
+  // The most parts a book may have, all its chapters together (a novel of 8 MB in one file has 64; a book of
+  // 1000 chapters about as many): a package that names one large file thousands of times would otherwise take
+  // the memory. A book over it is refused as damaged.
+  static constexpr size_t kMaxSections = 4096;
 
   enum class Error : uint8_t {
     None,
@@ -46,6 +50,7 @@ public:
   struct Chapter {
     std::string path;    // inside the archive
     uint32_t size = 0;   // unpacked bytes: the share of the book this chapter is
+    bool plausible = true;   // the data can unpack to that size (Zip::plausible); else one part, refused
     std::string title;   // from the table of contents; empty when it does not name the chapter
   };
 
@@ -64,7 +69,7 @@ public:
   // Unpacks and converts at most about `budget` bytes of XHTML towards part `part` of `chapter`. True once
   // reading the part costs no more than the part itself, or when it cannot be read: part() then says why, at once,
   // without reading the way to it again in one call.
-  bool prepare(size_t chapter, size_t part, uint64_t budget);
+  bool prepare(size_t chapter, size_t part, uint64_t budget, uint64_t* spentOut = nullptr);
   // A part of a chapter as a flow, into `out` (replaced).
   Error part(size_t chapter, size_t part, std::string& out);
   // A whole chapter as a flow, into `out` (replaced): all its parts.

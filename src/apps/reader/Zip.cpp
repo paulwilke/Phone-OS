@@ -2,6 +2,8 @@
 
 #include "apps/reader/Inflate.h"
 
+#include <algorithm>
+
 namespace apps {
 namespace reader {
 
@@ -58,13 +60,22 @@ Zip::Error Zip::open(ByteSource& source) {
     at += 46 + nameLen + extraLen + commentLen;
     entries_.push_back(std::move(e));
   }
+  byName_.resize(entries_.size());
+  for (uint32_t i = 0; i < byName_.size(); ++i) byName_[i] = i;
+  std::stable_sort(byName_.begin(), byName_.end(), [&](uint32_t a, uint32_t b) { return entries_[a].name < entries_[b].name; });
   return Error::None;
 }
 
 const Zip::Entry* Zip::find(std::string_view name) const {
-  for (const Entry& e : entries_)
-    if (e.name == name) return &e;
-  return nullptr;
+  const auto at = std::lower_bound(byName_.begin(), byName_.end(), name,
+                                   [&](uint32_t i, std::string_view n) { return std::string_view(entries_[i].name) < n; });
+  return at != byName_.end() && entries_[*at].name == name ? &entries_[*at] : nullptr;
+}
+
+bool Zip::plausible(const Entry& entry) {
+  if (entry.method == 0) return entry.packed == entry.size;
+  if (entry.method != 8) return true;   // refused by stream() for its method
+  return entry.packed <= (uint64_t)entry.size + entry.size / 8 + 1024 && entry.size <= (uint64_t)entry.packed * 1032;
 }
 
 Zip::Error Zip::stream(const Entry& entry, InflateStream& stream, uint64_t limit) {
@@ -72,9 +83,8 @@ Zip::Error Zip::stream(const Entry& entry, InflateStream& stream, uint64_t limit
   if (entry.encrypted || (entry.method != 0 && entry.method != 8)) return Error::Unsupported;
   if (entry.size > limit) return Error::TooLarge;
   // Stored bytes are the entry itself; deflate makes data at most a little larger, even data that does not
-  // compress (an encoder stores such blocks with five bytes of header each).
-  if (entry.method == 0 && entry.packed != entry.size) return Error::Broken;
-  if (entry.method == 8 && entry.packed > (uint64_t)entry.size + entry.size / 8 + 1024) return Error::Broken;
+  // compress (an encoder stores such blocks with five bytes of header each), and at most 1032 times smaller.
+  if (!plausible(entry)) return Error::Broken;
   const int64_t fileSize = source_->size();
   if (fileSize < 0) return Error::Unreadable;
   std::string head;

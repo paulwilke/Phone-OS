@@ -63,7 +63,8 @@ public:
   // cannot be read (tried three times) is never written over: save() refuses until a scan has read it, so a refused
   // read costs the places of this visit at most, never the saved ones; after kUnreadableVisits such visits it is
   // written anew, and the log says so. A state file the scan found nowhere (not listed, no size, no text) is asked
-  // for once more by the first save before it is written: a card may have refused all three.
+  // for once more by the first save before it is written: a card may have refused all three. When it is there
+  // after all, the shelf takes its places, but for the books opened in this visit and a size chosen in it.
   void scan();
   std::vector<ShelfBook>& books() { return books_; }
   ShelfBook* find(const std::string& name);
@@ -88,6 +89,7 @@ private:
   bool load(std::vector<ShelfBook>& saved);
   // The books' records in memory, the newest of each name.
   void remember();
+  void adopt(std::vector<ShelfBook>& saved);
 
   Folder& folder_;
   Services& services_;
@@ -100,6 +102,10 @@ private:
   bool dirty_ = false;
   bool loaded_ = false;   // the state file was read, or the folder had none: the places in memory are the truth
   bool absentSeen_ = false;   // the scan found no state file, and nothing was written since
+  // While absentSeen_: the books opened in this visit and whether the size was chosen, which keep this visit's
+  // values when the file turns up after all; everything else comes from the file.
+  std::vector<std::string> moved_;
+  bool sizeChosen_ = false;
 };
 
 }  // namespace reader

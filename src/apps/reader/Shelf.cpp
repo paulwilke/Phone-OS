@@ -111,11 +111,15 @@ ShelfBook* Shelf::find(const std::string& name) {
 void Shelf::setTextSize(int size) {
   if (size < 0) size = 0;
   if (size >= kSizes) size = kSizes - 1;
-  if (size != size_) dirty_ = true;
+  if (size != size_) {
+    dirty_ = true;
+    sizeChosen_ = true;
+  }
   size_ = size;
 }
 
 void Shelf::touch(ShelfBook& book) {
+  if (absentSeen_ && std::find(moved_.begin(), moved_.end(), book.name) == moved_.end()) moved_.push_back(book.name);
   book.lastRead = ++counter_;
   dirty_ = true;
   sort();
@@ -191,6 +195,8 @@ void Shelf::scan() {
     }
     loaded_ = read || !there;   // no file yet: nothing to lose
     absentSeen_ = !there;
+    moved_.clear();
+    sizeChosen_ = false;
     if (loaded_) {
       // The file's places, and those of books read in this run that it does not have yet.
       for (ShelfBook& k : known_) {
@@ -242,6 +248,41 @@ void Shelf::scan() {
   sort();
 }
 
+// The state file turned up after the scan found none: its records become the shelf's, but for the books opened in
+// this visit, which keep their places and come first, as read last.
+void Shelf::adopt(std::vector<ShelfBook>& saved) {
+  auto moved = [&](const std::string& name) { return std::find(moved_.begin(), moved_.end(), name) != moved_.end(); };
+  std::vector<ShelfBook> merged;
+  for (ShelfBook& s : saved)
+    if (!moved(s.name)) merged.push_back(std::move(s));
+  std::vector<ShelfBook*> own;
+  for (ShelfBook& k : known_) {
+    bool inFile = false;
+    for (const ShelfBook& m : merged) inFile = inFile || m.name == k.name;
+    if (!inFile) merged.push_back(k);
+  }
+  known_ = std::move(merged);
+  // The ones opened in this visit, in the order they were opened, after every place in the file.
+  for (ShelfBook& k : known_)
+    if (moved(k.name)) own.push_back(&k);
+  std::sort(own.begin(), own.end(), [](const ShelfBook* a, const ShelfBook* b) { return a->lastRead < b->lastRead; });
+  for (ShelfBook* k : own) k->lastRead = ++counter_;
+  // What the shelf shows, from those records.
+  for (ShelfBook& b : books_) {
+    for (const ShelfBook& k : known_) {
+      if (k.name != b.name || k.bytes != b.bytes) continue;
+      b.title = k.title;
+      b.titleKnown = k.titleKnown || b.titleKnown;
+      b.chapter = k.chapter;
+      b.offset = k.offset;
+      b.perMille = k.perMille;
+      b.lastRead = k.lastRead;
+    }
+  }
+  moved_.clear();
+  sort();
+}
+
 void Shelf::sort() {
   std::stable_sort(books_.begin(), books_.end(), [](const ShelfBook& a, const ShelfBook& b) {
     if (a.lastRead != b.lastRead) return a.lastRead > b.lastRead;
@@ -260,13 +301,10 @@ bool Shelf::save() {
     // all, its places come first, and this visit's go with them for the books it does not have.
     std::vector<ShelfBook> saved;
     const bool there = folder_.size(kStateFile) >= 0;
+    const int chosen = size_;
     if (load(saved)) {
-      for (ShelfBook& k : known_) {
-        bool inFile = false;
-        for (const ShelfBook& s : saved) inFile = inFile || s.name == k.name;
-        if (!inFile) saved.push_back(std::move(k));
-      }
-      known_ = std::move(saved);
+      if (sizeChosen_) size_ = chosen;
+      adopt(saved);
     } else if (there) {
       loaded_ = false;   // there, and not readable: the next scan reads it, or heals it (scan())
       absentSeen_ = false;

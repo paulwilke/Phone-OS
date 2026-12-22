@@ -155,6 +155,7 @@ XhtmlFlow& XhtmlFlow::operator=(const XhtmlFlow& other) {
   pending_ = other.pending_;
   dropping_ = other.dropping_;
   drop_ = other.drop_;
+  dropName_ = other.dropName_;
   skip_ = other.skip_;
   pre_ = other.pre_;
   taken_ = other.taken_;
@@ -199,6 +200,7 @@ void XhtmlFlow::process(bool final) {
     }
     ++pos;
     dropping_ = false;
+    applyLong(drop_);
   }
   while (pos < x.size()) {
     if (x[pos] != '<') {
@@ -241,17 +243,27 @@ void XhtmlFlow::process(bool final) {
       size_t q = pos + e.begin(x.substr(pos));
       while (q < x.size() && !e.step(x[q])) ++q;
       const size_t limit = pos + kMaxTag;
-      if (q < x.size()) {
-        if (q + 1 > limit) {
+      const bool whole = q < x.size();
+      if (whole ? q + 1 > limit : x.size() > limit) {
+        // Too long: its opening is kept for what the tag does, the rest is passed over.
+        dropName_.clear();
+        if (e.kind == TagEnd::Kind::Tag) {
+          size_t n = pos + 1;
+          if (n < x.size() && x[n] == '/') ++n;
+          auto ends = [](char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '/' || c == '>'; };
+          while (n < x.size() && n - pos <= kMaxName && !ends(x[n])) ++n;
+          if (n - pos <= kMaxName) dropName_.assign(x.substr(pos, n - pos));
+        }
+        if (whole) {
           pos = q + 1;
+          applyLong(e);
           continue;
         }
-      } else if (x.size() > limit) {
         dropping_ = true;
         drop_ = e;
         pos = x.size();
         break;
-      } else if (!final) {
+      } else if (!whole && !final) {
         break;
       }
     } else if (!final) {
@@ -263,16 +275,33 @@ void XhtmlFlow::process(bool final) {
       if (!skip_ && !cdata.empty()) w.text(cdata);
       continue;
     }
+    apply(t);
+  }
+  pending_.erase(0, pos);
+}
+
+void XhtmlFlow::applyLong(const TagEnd& end) {
+  if (dropName_.empty()) return;
+  const std::string tag = dropName_ + (end.slash ? "/>" : ">");
+  dropName_.clear();
+  size_t at = 0;
+  xml::Tag t;
+  if (xml::scan(tag, at, t)) apply(t);
+}
+
+void XhtmlFlow::apply(const xml::Tag& t) {
+  Writer& w = *w_;
+  {
     if (oneOf(t, {"head", "script", "style", "svg", "math", "object"})) {
-      if (t.selfClosing) continue;
+      if (t.selfClosing) return;
       if (t.closing) {
         if (skip_) --skip_;
       } else {
         ++skip_;
       }
-      continue;
+      return;
     }
-    if (skip_) continue;
+    if (skip_) return;
     if (headingTag(t)) {
       w.heading(!t.closing && !t.selfClosing);
     } else if (xml::is(t, "br")) {
@@ -297,7 +326,6 @@ void XhtmlFlow::process(bool final) {
       w.endParagraph();
     }
   }
-  pending_.erase(0, pos);
 }
 
 // The ends xml::scan() finds: "-->" after "<!--", "]]>" after "<![CDATA[", the first '>' after "<?" and "<!", and
@@ -330,10 +358,13 @@ bool XhtmlFlow::TagEnd::step(char c) {
     case Kind::Tag:
       if (quote) {
         if (c == quote) quote = 0;
+        slash = false;   // a value's '/' is no "/>"
       } else if (c == '"' || c == '\'') {
         quote = c;
       } else if (c == '>') {
         return true;
+      } else {
+        slash = c == '/';
       }
       return false;
   }
