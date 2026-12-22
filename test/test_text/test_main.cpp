@@ -227,6 +227,23 @@ void test_line_heights_and_proportions() {
   }
 }
 
+// The small book face is drawn a pixel bolder (D-83, the owner, 2026-12-22): a stroke is two pixels, and the letters
+// keep the regular face's advance, so a line holds as many words; only a letter whose ink reaches its advance (a, c,
+// f, r, t) is a pixel wider, so that it does not run into the next.
+void test_the_small_book_face_is_bolder_but_hardly_wider() {
+  const Font& f = font(FontSize::BookSmall);
+  TEST_ASSERT_EQUAL(2, f.glyph('l').width);   // one pixel in helvR12
+  TEST_ASSERT_EQUAL(3, f.glyph('l').advance);
+  TEST_ASSERT_EQUAL(8, f.glyph('n').width);   // seven
+  TEST_ASSERT_EQUAL(9, f.glyph('n').advance);
+  TEST_ASSERT_EQUAL(10, f.glyph('a').advance);   // nine
+  // 253 pixels in the regular face: a pixel more for each of its 13 letters a, c, f, r and t.
+  TEST_ASSERT_EQUAL(266, text::width(f, "The cat sat on the mat after dinner"));
+  // The other two sizes stay as they are: their strokes are two pixels already.
+  TEST_ASSERT_EQUAL(2, font(FontSize::Text).glyph('l').width);
+  TEST_ASSERT_EQUAL(2, font(FontSize::BookLarge).glyph('l').width);
+}
+
 void test_a_font_lookup_does_not_confuse_neighbouring_ranges() {
   // The ranges join and part in several places (U+007E | U+00A0, U+00FF | U+0152, ...); the
   // characters on both sides of each seam must be their own glyphs.
@@ -631,6 +648,7 @@ int main() {
   RUN_TEST(test_text_that_runs_over_the_right_edge_of_its_region_is_reported);
   RUN_TEST(test_text_that_was_fitted_does_not_clip);
   RUN_TEST(test_a_region_exactly_as_wide_as_the_text_is_enough_for_every_character);
+  RUN_TEST(test_the_small_book_face_is_bolder_but_hardly_wider);
   RUN_TEST(test_snapshot_latin1_text);
   RUN_TEST(test_snapshot_symbols_in_the_small_font);
   RUN_TEST(test_snapshot_symbols_in_the_tile_font);

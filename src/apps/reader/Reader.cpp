@@ -375,8 +375,6 @@ bool Reader::goToChapter(size_t chapter) {
   return show(chapter, 1);
 }
 
-std::string Reader::chapterTitle() const { return book_ ? book_->chapterTitle(chapter_) : std::string(); }
-
 std::vector<std::string> Reader::contents() const {
   std::vector<std::string> out;
   if (!book_) return out;

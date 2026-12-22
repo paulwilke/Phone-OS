@@ -443,6 +443,7 @@ reader.empty = "No books yet. Copy .txt or .epub files into the folder books on 
 reader.school-time = "Not during school time."
 reader.percent = "{percent}%"
 reader.the-end = "The end"
+reader.keys = "Space: next page, $: back"
 reader.options = "Options"
 reader.larger = "Larger text"
 reader.smaller = "Smaller text"

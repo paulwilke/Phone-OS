@@ -1,4 +1,4 @@
-// Host tests for the book reader's page in the device's frame (D-83): the shelf, a book's page with its footer,
+// Host tests for the book reader's page in the device's frame (D-83): the shelf, a book's page with its status bar,
 // turning by key and by tap, the options and the contents, books that cannot be read, school time, the device kept
 // unlocked while reading, and every view inside the screen in every language.
 // allow-non-english: the catalogs under test contain German and French, and the books are German.
@@ -11,7 +11,9 @@
 #include <apps/reader/Reader.h>
 #include <apps/reader/ReaderView.h>
 #include <fakes/FakeConfigStore.h>
+#include <ui/AppStatus.h>
 #include <ui/Fonts.h>
+#include <ui/StatusBar.h>
 #include <ui/Text.h>
 #include <ui/screens/AppHostScreen.h>
 
@@ -78,6 +80,7 @@ struct Page {
     poll(10);   // the titles
   }
   void poll(int passes = 1) {
+    rig.poll();
     for (int i = 0; i < passes; ++i) reader.poll(now += 100);
     draw();
   }
@@ -106,6 +109,18 @@ struct Page {
       if (all) return true;
     }
     return false;
+  }
+  // A text in the status bar.
+  bool barSays(const std::string& text) {
+    return shows::text(rig.frame, text, FontSize::Small, ScreenLayout::standard().status);
+  }
+  // The status bar as drawn, against what drawTitleBar draws with the battery shown or not.
+  bool barIsTitleBar(bool batteryLow) {
+    FrameBuffer expected;
+    expected.fillRect({0, 0, 240, 320}, false);
+    const Rect bar = ScreenLayout::standard().status;
+    drawTitleBar(expected, bar, view.statusTitle(), statusModelOf(rig.core.state()), batteryLow);
+    return rig.frame.toAscii(bar) == expected.toAscii(bar);
   }
   bool keyed(const std::string& text) {
     for (bool focused : {false, true})
@@ -136,30 +151,136 @@ void test_an_empty_shelf_says_how_books_come_onto_the_card() {
   TEST_ASSERT_TRUE(page.saysWrapped(page.rig.translator.get("reader.empty")));
 }
 
-void test_a_book_opens_with_its_footer_and_turns_by_key_and_by_tap() {
+// A book's page: the status bar says the book and how far it is read instead of the network, the date and the
+// battery; the soft keys are "Books" and "Options" and nothing else; the page turns by key and by tap: the upper
+// third back, the lower two thirds on, wherever across. No arrow buttons (too small for a finger); the status bar
+// names the keys until the first turn of a visit. Nothing is under the page: the text has the whole height.
+void test_a_book_shows_its_title_and_progress_in_the_bar_and_turns_by_key_and_by_tap() {
   Page page;
+  TEST_ASSERT_TRUE(page.barSays("Example"));   // the shelf: the device's bar
   page.open("Der lange Weg");
   TEST_ASSERT_TRUE(page.reader.isOpen());
   TEST_ASSERT_TRUE(page.keyed("Books"));
   TEST_ASSERT_TRUE(page.keyed("Options"));
-  TEST_ASSERT_TRUE(page.says("0%"));
+  TEST_ASSERT_FALSE(page.view.keys().scroll);
+  TEST_ASSERT_FALSE(page.barSays("Example"));
+  const std::string hint = page.rig.translator.get("reader.keys");
+  TEST_ASSERT_TRUE(page.barSays(hint));   // until the first turn, alone
+  TEST_ASSERT_FALSE(page.barSays("0%"));
+  TEST_ASSERT_FALSE(page.says(hint));
+  TEST_ASSERT_EQUAL_INT(kContent.h - 8, apps::reader::ReaderView::column(kContent).h);
   TEST_ASSERT_EQUAL_size_t(0, page.reader.page());
-  page.key(Key::Down);
+  page.screen.handle(Input::text(' '));   // the space bar
+  page.draw();
   TEST_ASSERT_EQUAL_size_t(1, page.reader.page());
-  page.screen.handle(Input::text(' '));   // the space bar turns too
+  TEST_ASSERT_FALSE(page.barSays(hint));
+  TEST_ASSERT_TRUE(page.barSays("Der lange Weg"));
+  TEST_ASSERT_TRUE(page.barSays(page.view.percent(page.reader.perMille())));
+  TEST_ASSERT_TRUE(page.reader.perMille() > 0);
+  page.key(Key::Down);                            // the microphone key
   TEST_ASSERT_EQUAL_size_t(2, page.reader.page());
-  page.key(Key::Up);
+  page.key(Key::Up);                              // the $ key
   TEST_ASSERT_EQUAL_size_t(1, page.reader.page());
-  page.tap(kContent.x + kContent.w - 10, kContent.y + 50);   // right: on
+  const Rect area = kContent;
+  const int third = area.y + area.h / 3;
+  page.tap(area.x + 10, third + 5);                    // the lower two thirds, on the left too: on
   TEST_ASSERT_EQUAL_size_t(2, page.reader.page());
-  page.tap(kContent.x + 10, kContent.y + 50);                // left third: back
+  page.tap(area.x + area.w - 10, area.y + area.h - 5);   // the foot: on
+  TEST_ASSERT_EQUAL_size_t(3, page.reader.page());
+  page.tap(area.x + area.w - 10, third - 5);           // the upper third, on the right too: back
+  TEST_ASSERT_EQUAL_size_t(2, page.reader.page());
+  page.tap(area.x + 10, area.y + 2);
   TEST_ASSERT_EQUAL_size_t(1, page.reader.page());
+  TEST_ASSERT_FALSE(page.barSays(hint));
+  // The next visit of the page names the keys again.
+  page.screen.onLeave();
+  page.screen.onEnter();
+  page.poll();
+  TEST_ASSERT_TRUE(page.reader.isOpen());
+  TEST_ASSERT_TRUE(page.barSays(hint));
+  page.tap(area.x + 10, area.y + 2);
+  TEST_ASSERT_FALSE(page.barSays(hint));
   page.key(Key::Back);
   TEST_ASSERT_FALSE(page.reader.isOpen());
   TEST_ASSERT_TRUE(page.says("Books"));
+  TEST_ASSERT_TRUE(page.barSays("Example"));
   TEST_ASSERT_TRUE(page.rig.nav.calls.empty());   // still on the page
   page.key(Key::Back);
   TEST_ASSERT_EQUAL_STRING("back", page.rig.nav.last().c_str());
+}
+
+// The battery stays in the bar of a book when it is low on the battery alone, as the safety signal it is; at a
+// fuller battery, or low on the cable (the charge so far, not a warning), the bar is the book's alone.
+void test_the_bar_of_a_book_keeps_the_battery_only_when_it_is_low() {
+  Page page;
+  page.open("Der lange Weg");
+  page.key(Key::Down);   // the title and the progress instead of the keys' hint
+  page.rig.power.setBattery(50);
+  page.poll();
+  TEST_ASSERT_TRUE(page.barIsTitleBar(false));
+  TEST_ASSERT_FALSE(page.barIsTitleBar(true));
+  page.rig.power.setBattery(10);
+  page.poll();
+  TEST_ASSERT_TRUE(page.barIsTitleBar(true));
+  TEST_ASSERT_FALSE(page.barIsTitleBar(false));
+  TEST_ASSERT_TRUE(page.barSays("Der lange Weg"));   // beside it, whole
+  TEST_ASSERT_TRUE(page.barSays(page.view.percent(page.reader.perMille())));
+  page.rig.power.plugInWithoutCharging();
+  page.poll();
+  TEST_ASSERT_TRUE(page.barIsTitleBar(false));
+  page.rig.power.unplug();
+  page.rig.power.setBattery(11);
+  page.poll();
+  TEST_ASSERT_TRUE(page.barIsTitleBar(false));
+}
+
+// The keys' hint, alone in the status bar, fits it whole beside a low battery in every shipped language. The pseudo-language, 40 % longer than any real one, is cut with an ellipsis there
+// like any text too long for it.
+void test_the_keys_hint_fits_the_bar_in_every_language() {
+  languages::forEach([](const std::string& language, i18n::Translator&) {
+    if (language == "qps-ploc") return;
+    Page page;
+    page.rig.language(language);
+    page.screen.onLeave();
+    page.screen.onEnter();
+    page.poll(5);
+    page.open("Der lange Weg");
+    page.rig.power.setBattery(5);
+    page.poll();
+    TEST_ASSERT_TRUE(page.barIsTitleBar(true));
+    const std::string hint = page.rig.translator.get("reader.keys");
+    TEST_ASSERT_TRUE_MESSAGE(page.barSays(hint), (language + ": " + hint).c_str());
+    const ui::Font& small = font(FontSize::Small);
+    const int battery = 33 + 6;   // the battery's frame and the room beside it (StatusBar.cpp)
+    const int room = ScreenLayout::standard().status.w - 4 - battery;
+    TEST_ASSERT_TRUE_MESSAGE(text::width(small, hint) <= room, (language + ": " + hint + " " + std::to_string(text::width(small, hint)) + " of " + std::to_string(room)).c_str());
+  });
+}
+
+// Two books with the same title (gedichte.txt begins with the poem "Erlkönig") say their file names on the shelf;
+// a title of its own looks as before.
+void test_books_with_the_same_title_are_told_apart_on_the_shelf() {
+  Page page;
+  page.store.put("/books/gedichte.txt", "Erlkönig\n\nWer reitet so spät durch Nacht und Wind?\n");
+  page.store.put("/books/erlkoenig.txt", "Erlkönig\n\nEs ist der Vater mit seinem Kind.\n");
+  page.screen.onLeave();
+  page.screen.onEnter();
+  page.poll(10);
+  for (int i = 0; i < 6; ++i) page.key(Key::Down);   // the list scrolls: every row is drawn once
+  bool gedichte = false, erlkoenig = false, plain = false;
+  for (int i = 0; i < 6; ++i) {
+    gedichte = gedichte || page.says("Erlkönig (gedichte)");
+    erlkoenig = erlkoenig || page.says("Erlkönig (erlkoenig)");
+    plain = plain || page.says("Der lange Weg");
+    page.key(Key::Up);
+  }
+  TEST_ASSERT_TRUE(gedichte);
+  TEST_ASSERT_TRUE(erlkoenig);
+  TEST_ASSERT_TRUE(plain);
+  page.open("Erlkönig (gedichte)");
+  TEST_ASSERT_TRUE(page.reader.isOpen());
+  TEST_ASSERT_TRUE(page.says("reitet"));   // gedichte.txt, not erlkoenig.txt
+  TEST_ASSERT_FALSE(page.says("Vater"));
 }
 
 void test_options_change_the_size_and_open_the_contents() {
@@ -169,6 +290,7 @@ void test_options_change_the_size_and_open_the_contents() {
   TEST_ASSERT_TRUE(page.says("Kapitel 1"));
   page.key(Key::Select);
   TEST_ASSERT_TRUE(page.says("Options"));
+  TEST_ASSERT_TRUE(page.barSays("Example"));   // the device's bar: only the book's page has its title there
   TEST_ASSERT_TRUE(page.says(page.rig.translator.get("reader.larger")));
   TEST_ASSERT_TRUE(page.says(page.rig.translator.get("reader.contents")));
   const int size = page.reader.textSize();
@@ -358,7 +480,8 @@ int main() {
   UNITY_BEGIN();
   RUN_TEST(test_the_shelf_shows_the_books_by_their_titles);
   RUN_TEST(test_an_empty_shelf_says_how_books_come_onto_the_card);
-  RUN_TEST(test_a_book_opens_with_its_footer_and_turns_by_key_and_by_tap);
+  RUN_TEST(test_a_book_shows_its_title_and_progress_in_the_bar_and_turns_by_key_and_by_tap);
+  RUN_TEST(test_the_bar_of_a_book_keeps_the_battery_only_when_it_is_low);
   RUN_TEST(test_options_change_the_size_and_open_the_contents);
   RUN_TEST(test_a_text_file_has_no_contents_entry);
   RUN_TEST(test_a_book_that_cannot_be_read_is_said_on_the_shelf);
@@ -366,5 +489,7 @@ int main() {
   RUN_TEST(test_school_time_closes_the_book_and_says_why);
   RUN_TEST(test_reading_keeps_the_device_unlocked_for_ten_minutes_after_the_last_key);
   RUN_TEST(test_every_view_is_drawn_inside_the_screen_in_every_language);
+  RUN_TEST(test_the_keys_hint_fits_the_bar_in_every_language);
+  RUN_TEST(test_books_with_the_same_title_are_told_apart_on_the_shelf);
   return UNITY_END();
 }

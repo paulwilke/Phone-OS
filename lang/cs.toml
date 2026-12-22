@@ -443,6 +443,7 @@ reader.empty = "Zatím žádné knihy. Nakopíruj soubory .txt nebo .epub do slo
 reader.school-time = "Ne během školy."
 reader.percent = "{percent} %"
 reader.the-end = "Konec"
+reader.keys = "Mezerník: dál, $: zpět"
 reader.options = "Volby"
 reader.larger = "Větší písmo"
 reader.smaller = "Menší písmo"

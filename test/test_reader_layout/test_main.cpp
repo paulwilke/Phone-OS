@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <string>
 
+#include <FrameBuffer.h>
 #include <apps/reader/Flow.h>
 #include <apps/reader/Hyphenator.h>
 #include <apps/reader/Layout.h>
@@ -274,6 +275,123 @@ void test_a_tight_line_does_not_break_the_next_word_a_loose_one_does() {
   TEST_ASSERT_EQUAL_STRING("da Haus-", loose.lineText(0).c_str());
 }
 
+// A verse a few pixels too long stays one line with narrower spaces, drawn inside the column; a verse that would
+// need its spaces narrower than two thirds of their width goes on in a second line instead (the owner, 2026-12-22:
+// a verse broken in two leaves a hole beside a short line).
+void test_a_verse_a_little_too_long_stays_one_line_with_narrower_spaces() {
+  const ui::Font& text = ui::font(ui::FontSize::Text);
+  const std::string verse = "Hahn und Huehner schlucken munter";
+  const int natural = measure(text, verse);
+  const int space = text.glyph(' ').advance;
+  const int spaces = 4;
+  const int most = spaces * (space / 3);   // what the spaces may give
+  const std::string flow = verse + BR + "Jedes ein Stueck Brot hinunter;\n";
+  for (int width : {natural - 1, natural - most}) {
+    Layout layout;
+    layout.build(flow, style(width), german());
+    TEST_ASSERT_EQUAL_STRING(verse.c_str(), layout.lineText(0).c_str());
+    TEST_ASSERT_TRUE(layout.lines()[0].flags & Layout::kTight);
+    TEST_ASSERT_EQUAL_INT(width, layout.lineWidth(0));
+    TEST_ASSERT_FALSE(layout.lines()[1].flags & (Layout::kTight | Layout::kIndent));   // the next verse fits
+    FrameBuffer fb(width + 20, 200);
+    layout.drawPage(fb, 0, 0, 0);
+    TEST_ASSERT_EQUAL_INT(0, fb.blackPixels({width, 0, 20, 200}));
+    TEST_ASSERT_TRUE(fb.blackPixels({width - 4, 0, 4, text.lineHeight()}) > 0);   // "munter" reaches the edge
+  }
+  Layout broken;
+  broken.build(flow, style(natural - most - 1), german());
+  TEST_ASSERT_EQUAL_STRING("Hahn und Huehner schlucken", broken.lineText(0).c_str());
+  TEST_ASSERT_EQUAL_INT(0, broken.lines()[0].flags);
+  TEST_ASSERT_EQUAL_STRING("munter", broken.lineText(1).c_str());
+  TEST_ASSERT_EQUAL_INT(Layout::kIndent, broken.lines()[1].flags);
+  // Prose is never set tight: it is justified or hyphenated.
+  const std::string proseFlow = verse + " " + verse + "\n";
+  Layout prose;
+  prose.build(proseFlow, style(natural - 1), german());
+  for (const Layout::Line& l : prose.lines()) TEST_ASSERT_FALSE(l.flags & Layout::kTight);
+}
+
+// A verse that goes on starts half an em in: enough to tell it from the next verse, not so much that the line
+// holds a word less.
+void test_a_verse_goes_on_half_an_em_in() {
+  const ui::Font& text = ui::font(ui::FontSize::Text);
+  const std::string flow = "Wer reitet so spaet durch Nacht und Wind?" + BR + "Es ist der Vater\n";   // the layout keeps it
+  Layout layout;
+  layout.build(flow, style(150), german());
+  bool saw = false;
+  for (size_t i = 0; i < layout.lines().size(); ++i) {
+    if (!(layout.lines()[i].flags & Layout::kIndent)) continue;
+    saw = true;
+    TEST_ASSERT_EQUAL_INT(text.glyph('M').advance / 2 + measure(text, layout.lineText(i)), layout.lineWidth(i));
+  }
+  TEST_ASSERT_TRUE(saw);
+}
+
+// A dash between spaces ends the words before it: it never starts a line, in prose or verse, at any width; a line
+// may start with one that begins its paragraph or verse.
+void test_a_dash_between_spaces_never_starts_a_line() {
+  const std::string dash = "\u2013";
+  const std::string prose = "Und verlegen sie genau in den Hof der guten Frau. " + dash + " Kaum hat dies der Hahn gesehen " +
+                            dash + " Kikeriki " + dash + " da kommen sie. Hahn und Huehner schlucken munter " + "\u2014" +
+                            " jedes ein Stueck Brot hinunter.\n";
+  const std::string verse = dash + " Ganz geschwinde, eins, zwei, drei" + BR + "In den Hof der guten Frau. " + dash + BR +
+                            "Kikeriki! Kikikerikih!! " + dash + BR + "Tak tak tak! " + dash + " da kommen sie.\n";
+  int moved = 0, lonely = 0;
+  for (const std::string& flow : {prose, verse}) {
+    for (int width = 60; width <= 260; ++width) {
+      Layout layout;
+      layout.build(flow, style(width), german());
+      for (size_t i = 0; i < layout.lines().size(); ++i) {
+        const std::string t = layout.lineText(i);
+        const bool startsWithDash = t.rfind(dash, 0) == 0 || t.rfind("\u2014", 0) == 0;
+        if (!startsWithDash) continue;
+        // The start of its verse, or, in a column of a third of the panel, a line before it of one word only,
+        // which cannot give its word away.
+        const uint32_t start = layout.lines()[i].start;
+        const bool own = start == 0 || flow[start - 1] == flow::kLineBreak;
+        const bool alone = width < 120 && i > 0 && layout.lineText(i - 1).find(' ') == std::string::npos;
+        TEST_ASSERT_TRUE_MESSAGE(own || alone, (std::to_string(width) + ": " + t).c_str());
+        lonely += alone && !own;
+      }
+      for (size_t i = 0; i < layout.lines().size(); ++i)
+        moved += layout.lineText(i).size() > dash.size() + 1 &&
+                 layout.lineText(i).compare(layout.lineText(i).size() - dash.size() - 1, std::string::npos, " " + dash) == 0;
+      assertEveryLineFits(layout, width);
+      if (flow == prose) TEST_ASSERT_EQUAL_STRING(prose.substr(0, prose.size() - 1).c_str(), joined(layout).c_str());
+    }
+  }
+  TEST_ASSERT_TRUE(moved > 100);   // the dashes are there, at the ends of lines
+  TEST_ASSERT_TRUE(lonely > 0);   // the narrowest columns have such lines: the rule above is not idle
+}
+
+// A verse is not cut by the page: a line it goes on in never starts a page, at any height that holds the verse.
+// A verse longer than a page goes on where the page ends, and no page is left almost empty for it.
+void test_a_verse_is_never_cut_by_the_page() {
+  std::string flow;
+  for (int i = 0; i < 30; ++i) flow += "Hahn und Huehner schlucken munter" + BR + "Jedes ein Stueck Brot hinunter;" + BR;
+  flow += "Ende\n";
+  const int line = ui::font(ui::FontSize::Text).lineHeight();
+  int pages = 0;
+  for (int height = 4 * line; height <= 12 * line; height += 3) {
+    Layout layout;
+    layout.build(flow, style(150, height), german());
+    pages += (int)layout.pageCount();
+    for (size_t p = 1; p < layout.pageCount(); ++p)
+      TEST_ASSERT_FALSE_MESSAGE(layout.lines()[layout.firstLine(p)].flags & Layout::kIndent, std::to_string(height).c_str());
+    TEST_ASSERT_EQUAL_STRING(flow.substr(0, 15).c_str(), joined(layout).substr(0, 15).c_str());
+  }
+  TEST_ASSERT_TRUE(pages > 100);
+  std::string longVerse = "Ein Vers";
+  for (int i = 0; i < 60; ++i) longVerse += " und noch ein Wort";
+  const std::string longFlow = "x" + BR + "y" + BR + longVerse + BR + "z\n";
+  Layout layout;
+  layout.build(longFlow, style(150, 4 * line), german());
+  TEST_ASSERT_TRUE(layout.pageCount() > 5);
+  TEST_ASSERT_EQUAL_size_t(2, layout.endLine(0));   // the long verse starts a page of its own
+  for (size_t p = 1; p + 1 < layout.pageCount(); ++p)
+    TEST_ASSERT_EQUAL_size_t(4, layout.endLine(p) - layout.firstLine(p));   // and fills every page it is on
+}
+
 // The guard of verse: the long words of the narrow-column test, as a verse, are never hyphenated.
 void test_verse_is_never_hyphenated_even_where_prose_would_be() {
   std::string words;
@@ -464,6 +582,10 @@ int main(int, char**) {
   RUN_TEST(test_a_word_is_broken_only_where_the_line_would_be_loose);
   RUN_TEST(test_a_tight_line_does_not_break_the_next_word_a_loose_one_does);
   RUN_TEST(test_verse_is_never_hyphenated_even_where_prose_would_be);
+  RUN_TEST(test_a_verse_a_little_too_long_stays_one_line_with_narrower_spaces);
+  RUN_TEST(test_a_verse_goes_on_half_an_em_in);
+  RUN_TEST(test_a_dash_between_spaces_never_starts_a_line);
+  RUN_TEST(test_a_verse_is_never_cut_by_the_page);
   RUN_TEST(test_layout_time_grows_linearly_with_the_text);
   RUN_TEST(test_words_deep_in_a_chain_of_no_break_spaces_are_still_hyphenated);
   RUN_TEST(test_the_next_space_is_looked_for_once_in_a_long_run);

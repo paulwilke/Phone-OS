@@ -24,6 +24,7 @@
 #include "ui/ScreenStack.h"
 #include "ui/Session.h"
 #include "ui/SoftKeys.h"
+#include "ui/StatusTitle.h"
 
 namespace ui {
 
@@ -68,6 +69,8 @@ protected:
   virtual SoftKeys keys() = 0;
   // A key, or a touch on the content (`area` is where the content was drawn last).
   virtual bool onInput(const Input& input, const Rect& area) = 0;
+  // A title for the status bar in place of the network, the date and the battery (StatusTitle.h); empty: the bar.
+  virtual StatusTitle statusTitle() { return {}; }
   // The places in the content that answer a tap, as it was drawn last in `area`: the rectangles onInput()
   // tests a touch against. A screen whose content ignores touches reports none.
   virtual std::vector<Rect> targets(const Rect& area) {

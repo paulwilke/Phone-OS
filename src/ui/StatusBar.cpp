@@ -123,6 +123,23 @@ void drawStatusBar(Display& display, const Rect& area, const StatusModel& model,
   display.fillRect({area.x, area.y + line, area.w, 2}, true);
 }
 
+void drawTitleBar(Display& display, const Rect& area, const StatusTitle& title, const StatusModel& model, bool batteryLow) {
+  const Font& font = ui::font(FontSize::Small);
+  const int line = font.lineHeight();
+  int right = area.right() - 2;
+  if (batteryLow) {
+    const Rect frame{right - kFrameWidth, area.y + (line - kFrameHeight) / 2, kFrameWidth, kFrameHeight};
+    display.outlineRect(frame, true);
+    for (int i = 0; i < batteryBars(model.batteryPercent); ++i)
+      display.fillRect({frame.x + 2 + i * (kBarWidth + kBarGap), frame.y + 2, kBarWidth, kFrameHeight - 4}, true);
+    right = frame.x - 6;
+  }
+  const int rightWidth = title.right.empty() ? 0 : text::drawRight(display, font, right, area.y, title.right);
+  const int room = right - (rightWidth ? rightWidth + 8 : 0) - (area.x + 2);
+  text::draw(display, font, area.x + 2, area.y, text::ellipsize(font, title.left, room));
+  display.fillRect({area.x, area.y + line, area.w, 2}, true);
+}
+
 void drawAlertBar(Display& display, const Rect& area, const std::string& text) {
   if (text.empty()) return;
   const Font& font = ui::font(FontSize::Small);

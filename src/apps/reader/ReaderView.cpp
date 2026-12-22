@@ -19,12 +19,27 @@ enum Option : int { Larger, Smaller, Contents };
 std::string ReaderView::percent(uint16_t perMille) { return t_.get("reader.percent", {{"percent", perMille / 10}}); }
 
 ui::Rect ReaderView::column(const ui::Rect& area) {
-  const int foot = ui::font(ui::FontSize::Small).lineHeight() + 2;
-  return {area.x + kMargin, area.y + kTop, area.w - 2 * kMargin, area.h - kTop - foot};
+  return {area.x + kMargin, area.y + kTop, area.w - 2 * kMargin, area.h - 2 * kTop};
 }
+
+ui::StatusTitle ReaderView::statusTitle() {
+  if (page_ != Page::Book || !reader_.isOpen()) return {};
+  ui::StatusTitle title;
+  // The keys' hint has the bar to itself, so that it is whole beside a low battery in every language.
+  if (keysHint_) {
+    title.left = t_.get("reader.keys");
+    return title;
+  }
+  title.left = reader_.title();
+  title.right = reader_.atEnd() ? t_.get("reader.the-end") : percent(reader_.perMille());
+  return title;
+}
+
+ui::Rect ReaderView::backZone(const ui::Rect& area) { return {area.x, area.y, area.w, area.h / 3}; }
 
 void ReaderView::enter() {
   lastInputMs_ = reader_.nowMs();
+  keysHint_ = true;
   reader_.setInterfaceLanguage(t_.language());
   reader_.enter();
   page_ = reader_.isOpen() ? Page::Book : Page::Shelf;
@@ -66,8 +81,11 @@ void ReaderView::rebuild() {
     case Page::Shelf:
       names_.clear();
       if (!reader_.schoolTime()) {
-        for (const ShelfBook& b : reader_.shelf().books()) {
-          std::string text = b.title.empty() ? Shelf::displayName(b.name) : b.title;
+        const std::vector<ShelfBook>& books = reader_.shelf().books();
+        const std::vector<std::string> labels = Shelf::labels(books);
+        for (size_t i = 0; i < books.size(); ++i) {
+          const ShelfBook& b = books[i];
+          std::string text = labels[i];
           if (b.lastRead) text += "  " + percent(b.perMille);
           items.push_back({text, true});
           names_.push_back(b.name);
@@ -156,23 +174,13 @@ void ReaderView::drawBook(ui::Display& display, const ui::Rect& area) {
       y += small.lineHeight();
     }
   }
-  // The line under the page: where in the book, and how far.
-  const int y = area.y + area.h - small.lineHeight();
-  display.fillRect({col.x, y - 2, col.w, 1}, true);
-  const std::string right = percent(reader_.perMille());
-  const int rightWidth = ui::text::width(small, right);
-  std::string left = reader_.atEnd() ? t_.get("reader.the-end") : reader_.chapterTitle();
-  if (left.empty()) left = reader_.title();
-  ui::text::draw(display, small, col.x, y, ui::text::ellipsize(small, left, col.w - rightWidth - 8));
-  ui::text::drawRight(display, small, col.x + col.w, y, right);
 }
 
 ui::SoftKeys ReaderView::keys() {
   ui::SoftKeys keys;
   if (page_ == Page::Book && reader_.isOpen()) {
     keys.back = t_.get("reader.title");
-    keys.action = t_.get("reader.options");
-    keys.scroll = true;   // the arrows turn the pages
+    keys.action = t_.get("reader.options");   // no arrows: too small for a finger, the page's two zones turn
     return keys;
   }
   rebuild();
@@ -184,14 +192,15 @@ ui::SoftKeys ReaderView::keys() {
 
 std::vector<ui::Rect> ReaderView::targets(const ui::Rect& area) {
   if (page_ == Page::Book && reader_.isOpen()) {
-    const int third = area.w / 3;
-    return {{area.x, area.y, third, area.h}, {area.x + third, area.y, area.w - third, area.h}};
+    const ui::Rect back = backZone(area);
+    return {back, {area.x, area.y + back.h, area.w, area.h - back.h}};
   }
   rebuild();
   return list_.targets(listArea(area));
 }
 
 void ReaderView::turn(bool forward) {
+  keysHint_ = false;
   if (forward) reader_.next();
   else reader_.previous();
 }
@@ -241,7 +250,7 @@ bool ReaderView::input(const ui::Input& input, const ui::Rect& area) {
       page_ = Page::Options;
       list_.resetSelection();
     } else if (input.kind == ui::Input::Kind::Touch) {
-      turn(input.x >= area.x + area.w / 3);
+      turn(!backZone(area).contains(input.x, input.y));
     } else {
       return false;
     }
