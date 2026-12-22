@@ -731,6 +731,8 @@ web.auth.enter = "Enter"
 web.auth.wrong = "Wrong password."
 web.auth.locked = "Too many attempts, wait one minute."
 web.lang.label = "Language"
+web.lang.missing = "The page's words did not arrive from the device. Try again, or reload the page."
+web.lang.retry = "Try again"
 )phone_os_toml");
 
 #if PHONE_OS_LANG_CS
@@ -1442,6 +1444,8 @@ web.auth.enter = "Vstoupit"
 web.auth.wrong = "Špatné heslo."
 web.auth.locked = "Příliš mnoho pokusů, počkej minutu."
 web.lang.label = "Jazyk"
+web.lang.missing = "Texty stránky ze zařízení nedorazily. Zkus to znovu nebo stránku obnov."
+web.lang.retry = "Zkusit znovu"
 )phone_os_toml");
 #endif
 
@@ -2156,6 +2160,8 @@ web.auth.enter           = "Anmelden"
 web.auth.wrong           = "Falsches Passwort."
 web.auth.locked          = "Zu viele Versuche, bitte eine Minute warten."
 web.lang.label           = "Sprache"
+web.lang.missing         = "Die Texte der Seite sind nicht vom Gerät angekommen. Noch einmal versuchen oder die Seite neu laden."
+web.lang.retry           = "Noch einmal versuchen"
 )phone_os_toml");
 #endif
 
@@ -2870,6 +2876,8 @@ web.auth.enter           = "Connexion"
 web.auth.wrong           = "Mot de passe incorrect."
 web.auth.locked          = "Trop de tentatives, attendez une minute."
 web.lang.label           = "Langue"
+web.lang.missing         = "Les textes de la page ne sont pas arrivés de l'appareil. Réessayez ou rechargez la page."
+web.lang.retry           = "Réessayer"
 )phone_os_toml");
 #endif
 
@@ -3581,6 +3589,8 @@ web.auth.enter = "Vstúpiť"
 web.auth.wrong = "Nesprávne heslo."
 web.auth.locked = "Príliš veľa pokusov, počkaj minútu."
 web.lang.label = "Jazyk"
+web.lang.missing = "Texty stránky zo zariadenia neprišli. Skús to znova alebo stránku obnov."
+web.lang.retry = "Skúsiť znova"
 )phone_os_toml");
 #endif
 

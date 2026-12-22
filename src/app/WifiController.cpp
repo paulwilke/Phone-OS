@@ -73,10 +73,15 @@ uint32_t WifiController::secondsLeft(uint32_t now) const {
 }
 
 void WifiController::poll(uint32_t now) {
+  // The radio's own reports go to the log in every phase: the sign-out that follows a switch-off, and its
+  // reason, belong to the record as much as one in the middle of a session.
+  for (const std::string& event : wifi_.takeEvents()) note("Wi-Fi: event " + event);
   if (!active()) return;
 
-  // The switch-off timer applies in every phase.
+  // The switch-off timer applies in every phase. It used to switch off without a word, so a log that ended
+  // in silence could not tell the idle time from a link that died (seen 2026-12-22).
   if (idleSeconds(now) >= settings_.autoOffMinutes * 60u) {
+    note("Wi-Fi: switched itself off after " + std::to_string(settings_.autoOffMinutes) + " min without use");
     stop(WifiReason::SwitchedOffByItself);
     return;
   }
@@ -122,6 +127,10 @@ void WifiController::poll(uint32_t now) {
     phase_ = WifiPhase::Connected;
     // Somebody who has just connected wants to use it.
     lastActivity_ = now;
+    // Every session records the link it started with (signal, channel, power save, memory), so that a later
+    // stall can be compared with it.
+    const std::string detail = wifi_.linkDetail();
+    note("Wi-Fi: connected" + (detail.empty() ? std::string() : " (" + detail + ")"));
     return;
   }
   if (s == WifiState::Failed || now - attemptStarted_ >= kAttemptSeconds) {

@@ -6,6 +6,10 @@
 // Scripting: finishConnecting(true|false) ends a station attempt (Connected or Failed),
 // failAccessPoint(bool) makes the next access point fail to start,
 // setStationAddress(a). Reading back: ssid(), password(), stationStarts(). glitch()/restoreLink(): the link reads "not connected" for a moment.
+// report(e): a report of the radio's own, handed out once by takeEvents().
+
+#include <string>
+#include <vector>
 
 #include <hal/Wifi.h>
 
@@ -51,6 +55,13 @@ public:
   void restoreLink() { if (state_ == WifiState::Connecting) state_ = WifiState::Connected; }
   void setLinkDetail(const std::string& detail) { detail_ = detail; }
   std::string linkDetail() override { return detail_; }
+  // A report of the radio, as the device's stack would make it ("STA_DISCONNECTED reason 200 (BEACON_TIMEOUT)").
+  void report(const std::string& event) { events_.push_back(event); }
+  std::vector<std::string> takeEvents() override {
+    std::vector<std::string> out;
+    out.swap(events_);
+    return out;
+  }
   void failAccessPoint(bool fails) { apFails_ = fails; }
   void setStationAddress(const std::string& address) { stationAddress_ = address; }
   int stationStarts() const { return stationStarts_; }
@@ -62,6 +73,7 @@ private:
   std::string ssid_, password_;
   std::string stationAddress_ = "192.168.1.50";
   std::string detail_;
+  std::vector<std::string> events_;
   int stationStarts_ = 0;
   bool apFails_ = false;
 };

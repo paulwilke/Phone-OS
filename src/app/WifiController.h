@@ -54,7 +54,8 @@ public:
   WifiController(Wifi& wifi, Random random) : wifi_(wifi), random_(random) {}
 
   void configure(const WifiSettings& settings) { settings_ = settings; }
-  // Where the lines about a link that is not connected go (the core's log).
+  // Where the lines about the link go (the core's log): connected, not connected, the radio's own reports, the
+  // switch-off after the idle time.
   void setLog(Log log) { log_ = std::move(log); }
 
   // Switches on (or over). False when it cannot; reason() says why.
@@ -73,6 +74,9 @@ public:
   // Only for the access point, only for the device's screen.
   const std::string& apPassword() const { return apPassword_; }
   std::string address() { return wifi_.address(); }
+  // What the radio says about the link now (Wifi::linkDetail), for a log line elsewhere: the web server adds it
+  // to the line of an answer that stalled.
+  std::string linkDetail() { return wifi_.linkDetail(); }
   WifiReason reason() const { return reason_; }
   // Seconds until it switches itself off; 0 when it is off.
   uint32_t secondsLeft(uint32_t nowSeconds) const;

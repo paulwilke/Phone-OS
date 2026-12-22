@@ -14,11 +14,11 @@ Every capability of [hardware-capabilities.md](../hardware/hardware-capabilities
 | `FakeEventLog` | none | `entries()` (with the epoch the clock knew), `lines()`, `contains()` |
 | `FakeHaptic` | none; it runs the real pattern player on the fake clock | `played()`, `fired()` with times |
 | `FakeConfigStore` | `put`, `failNextWrite()` (half of the data reaches the scratch file, the old file stays), `failAllWrites(bool)`, `failRemoves(bool)`, `failNextReads(n)`, `refuseNextSizes(n)`, `failLists(bool)` | `scratchFileCount()` |
-| `FakeWifi` | `finishConnecting(success)`, `failAccessPoint`, `setStationAddress` | `ssid()`, `password()` |
+| `FakeWifi` | `finishConnecting(success)`, `failAccessPoint`, `setStationAddress`, `report(event)` (a report of the radio, handed out once by `takeEvents`) | `ssid()`, `password()` |
 | `FakeTcpServer` | `connect()` returns a client to script: `fromPeer(bytes)`, `peerClose()`, `limitWritesTo(n)` | `sentToPeer()`, `closedBySoftware()`, `listening()`, `port()` |
 | `FakeMotion` | `setAvailable`, `failNextStart`, `tilt(x, y, z)`, `clearSample`, `shake()` | the interface |
 | `FakeSdVolume` | `removeCard`/`insertCard`, `mountsOnlyAtOrBelow(hz)`, `refuseMount`, `setCapacity`, `failNextWrite`, `failAllWrites`, `failRenames`, `failRemoves`, `failReads`, `failReadsAt(offset, times)`, `loseCardAfter(n)`/`powerBack()` (the board's card classes run on it) | `operations()`, `mountAttempts()`, `file()`, `paths()`, `readCount()` |
-| `FakeWifiRadio`, `FakeTcpListener` | `finishConnecting`, `failAccessPoint`, `setStationAddress`; `connect()` returns a client to script (the board's Wi-Fi and TCP classes run on them) | `beginStationCalls()`, `shutdowns()`, the client's `received()`, `stopped()` |
+| `FakeWifiRadio`, `FakeTcpListener` | `finishConnecting`, `failAccessPoint`, `setStationAddress`, `report(event)`; `connect()` returns a client to script (the board's Wi-Fi and TCP classes run on them) | `beginStationCalls()`, `shutdowns()`, the client's `received()`, `stopped()` |
 | `FakeMessageLog` | `failNextAppend()`, `failAllAppends(bool)`, `stopReadingAfter(n)` (a read hands over n lines and stops early) | `lines()` |
 | `FakeRadioLink` | `setUp`, `addPeer`, `setDefaultPeer`, `deliver`, `confirm(arrived)` for the oldest open message, `setRssi` | `sent()` |
 
