@@ -3,12 +3,14 @@
 // The book reader's page (D-83).
 //
 //   the shelf      the books, the one read last on top, each with how far it is read; Select or a tap opens one
-//                  where it was left
-//   a book         a page of text, justified and hyphenated (Layout.h); under it a thin line with the chapter (or
-//                  the book's title) and how far the book is read. Next page: the microphone key (Down), Space,
-//                  the arrow button, or a tap on the right two thirds of the page; previous page: the $ key (Up),
-//                  the other arrow or a tap on the left third. Back returns to the shelf; Select is the soft key
-//                  "Options": a larger or smaller text and the contents
+//                  where it was left. Books with the same title say their file names (Shelf::labels)
+//   a book         a page of text, justified and hyphenated (Layout.h), the whole height between the status bar and
+//                  the soft keys. The status bar says the book's title and how far it is read instead of the network,
+//                  the date and the battery (the battery stays when it is low; statusTitle()). Next page: Space,
+//                  the microphone key (Down) or a tap on the lower two thirds of the page; previous page: the $ key
+//                  (Up) or a tap on the upper third. Until the first turn of a visit the status bar names the keys
+//                  instead of the title and the progress. Back ("Books") returns to the shelf; Select is the soft key "Options": a
+//                  larger or smaller text and the contents. No arrow buttons: the page itself is the place to tap
 //   the options    Larger text, Smaller text, Contents (a book with chapter titles)
 //   the contents   the chapters by their titles; Select goes to the start of one
 //
@@ -36,6 +38,7 @@ public:
   void leave() override;
   void draw(ui::Display& display, const ui::Rect& area) override;
   ui::SoftKeys keys() override;
+  ui::StatusTitle statusTitle() override;
   bool input(const ui::Input& input, const ui::Rect& area) override;
   // A page is read for longer than the device waits before it locks: an open book keeps it unlocked for up to
   // ten minutes after the last key or tap, then it locks as everywhere else (D-83).
@@ -47,9 +50,12 @@ public:
   std::string percent(uint16_t perMille);
   // The text column and the line under it, for an area of the frame.
   static ui::Rect column(const ui::Rect& area);
+  // The part of a book's page a tap turns back with, the upper third; the rest, two thirds, turns on (D-83).
+  static ui::Rect backZone(const ui::Rect& area);
 
 private:
   uint32_t lastInputMs_ = 0;
+  bool keysHint_ = false;   // the status bar names the keys: from the start of the visit to the first turn
   enum class Page : uint8_t { Shelf, Book, Options, Contents };
 
   void rebuild();

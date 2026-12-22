@@ -58,6 +58,19 @@ std::string sortKey(const std::string& s) {
   return out;
 }
 
+// Small letters for capitals, for comparing titles: ASCII, Latin-1 and Latin Extended-A (Č, Ř, Š, Ž, Ľ, Ŕ ...).
+std::string foldCase(const std::string& s) {
+  std::string out;
+  for (size_t pos = 0; pos < s.size();) {
+    uint32_t cp = ui::text::decode(s, pos);
+    if ((cp >= 'A' && cp <= 'Z') || (cp >= 0xC0 && cp <= 0xDE && cp != 0xD7)) cp += 32;
+    else if (((cp >= 0x100 && cp <= 0x137) || (cp >= 0x14A && cp <= 0x177)) && cp % 2 == 0) cp += 1;
+    else if (((cp >= 0x139 && cp <= 0x148) || (cp >= 0x179 && cp <= 0x17E)) && cp % 2 == 1) cp += 1;
+    xml::appendUtf8(out, cp);
+  }
+  return out;
+}
+
 // A letter and a combining mark as one character, for the letters the fonts have.
 uint32_t compose(uint32_t base, uint32_t mark) {
   struct Pair {
@@ -83,10 +96,10 @@ uint32_t compose(uint32_t base, uint32_t mark) {
 
 }  // namespace
 
-std::string Shelf::displayName(const std::string& fileName) {
+std::string Shelf::displayName(const std::string& fileName, bool withExtension) {
   std::string stem = fileName;
   const size_t dot = stem.rfind('.');
-  if (dot != std::string::npos && dot > 0) stem.resize(dot);
+  if (!withExtension && dot != std::string::npos && dot > 0) stem.resize(dot);
   std::u32string cps;
   for (size_t pos = 0; pos < stem.size();) {
     const uint32_t cp = ui::text::decode(stem, pos);
@@ -99,6 +112,28 @@ std::string Shelf::displayName(const std::string& fileName) {
   }
   std::string out;
   for (uint32_t cp : cps) xml::appendUtf8(out, cp);
+  return out;
+}
+
+std::vector<std::string> Shelf::labels(const std::vector<ShelfBook>& books) {
+  std::vector<std::string> titles, keys, stems;
+  for (const ShelfBook& b : books) {
+    titles.push_back(b.title.empty() ? displayName(b.name) : b.title);
+    keys.push_back(foldCase(titles.back()));
+    stems.push_back(foldCase(displayName(b.name)));
+  }
+  std::vector<std::string> out;
+  for (size_t i = 0; i < books.size(); ++i) {
+    bool shared = false, sameStem = false;
+    for (size_t j = 0; j < books.size(); ++j) {
+      if (j == i || keys[j] != keys[i]) continue;
+      shared = true;
+      sameStem = sameStem || stems[j] == stems[i];
+    }
+    if (!shared) out.push_back(titles[i]);
+    else if (books[i].title.empty()) out.push_back(displayName(books[i].name, true));
+    else out.push_back(titles[i] + " (" + displayName(books[i].name, sameStem) + ")");
+  }
   return out;
 }
 

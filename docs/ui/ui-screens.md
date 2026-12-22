@@ -14,12 +14,12 @@ A screen that needs something the core does not hand out as data — the acceler
 
 | Frame part | Where it comes from |
 |---|---|
-| status bar | `statusModelOf(state)`, drawn with `drawStatusBar` |
+| status bar | `statusModelOf(state)`, drawn with `drawStatusBar`; or the screen's `statusTitle()` when it gives one (`StatusTitle.h`: a title on the left, shortened to fit, and a short text on the right), drawn with `drawTitleBar` in place of the network, the date and the battery, the battery kept when it is low on the battery alone (`kBatteryLowPercent`, on no cable). The book reader's page uses it for the book and how far it is read (D-83) |
 | notice line | the core's notice, worded by `wording::notice`, drawn with `drawAlertBar`; the space is reserved when empty |
 | content | `draw(display, area)` of the screen |
 | soft keys | `keys()` of the screen |
 
-`render()` first paints the whole display white, so nothing of an earlier frame shows through, and takes a snapshot of the core's state (`state()`), which the screen draws from. `handle()` takes a snapshot again, so a decision is taken on the numbers of the moment of the input. A tap on a soft key never reaches the screen as a touch: it arrives as the key it stands for (`onInput` with `Key::Back`, `Up`, `Down` or `Select`); a tap on the content arrives as a touch, with the content area; a tap on the status bar, the notice line or the gap above the keys is nobody's and returns false. A screen keeps no words: every text is asked of the catalogs when it is drawn, so a change of language is complete at the next frame.
+`render()` first paints the whole display white, so nothing of an earlier frame shows through, and takes a snapshot of the core's state (`state()`), which the screen draws from. It draws the content before the bars, so that a screen whose title says how far it is (the reader's page) has its area and its lines when it is asked for it. `handle()` takes a snapshot again, so a decision is taken on the numbers of the moment of the input. A tap on a soft key never reaches the screen as a touch: it arrives as the key it stands for (`onInput` with `Key::Back`, `Up`, `Down` or `Select`); a tap on the content arrives as a touch, with the content area; a tap on the status bar, the notice line or the gap above the keys is nobody's and returns false. A screen keeps no words: every text is asked of the catalogs when it is drawn, so a change of language is complete at the next frame.
 
 `ScreenContext` is what the application hands every screen: the core, the translator, the navigation, the `Session` (the little data the screens of one task hand to each other: who a message goes to — the screen that asks writes it, the screen that composes reads it) and whether the device has a motion sensor (the core does not wrap the sensor, so the home screen learns it here).
 

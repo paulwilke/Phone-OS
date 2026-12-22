@@ -614,7 +614,9 @@ Not part of the core: an app built into the firmware behind `apps::Services` ([a
 | RDR-26 | Damaged chapters are passed over with bounded work a pass of the loop: the rest of a damaged chapter without reading, many damaged chapters a step a pass | `test_damaged_chapters_are_passed_over_with_bounded_work_a_call` | — | done |
 | RDR-27 | A book opened in a visit that found the state file only at its first save keeps the file's place until the visit reads past it; a write refused then keeps the visit's reading | `test_a_place_the_late_state_file_has_further_on_is_kept` | — | done |
 | RDR-28 | The title looked for while the late state file is taken goes to its own book | `test_a_title_looked_for_while_the_late_state_file_is_taken_goes_to_its_book` | — | done |
+| RDR-30 | Books with the same title, case aside, say their file names on the shelf; a title of its own is shown as it is | `test_books_with_the_same_title_say_their_file_names` | — | done |
 | RDR-29 | The reader says it runs from the start of its page, before the shelf's scan, to its end, so the crash lock covers the scan; its chapter line says the room left on the loop's stack | `test_the_reader_says_when_it_runs_and_the_room_on_the_stack` | — | done |
+| RDR-31 | How far a book is read counts the chapters before the one shown, wherever it is reached from, and rises page by page in every chapter | `test_the_progress_counts_the_chapters_before_and_rises_in_every_chapter` | — | done |
 
 
 ## Books from the parents' page (D-84)

@@ -5,13 +5,16 @@
 //   * Lines are justified: the room left in a line is shared out over its spaces, pixel by pixel. The last line of
 //     a paragraph and a line whose spaces would grow to more than three times their width stays flush left,
 //     because big holes read worse than a ragged edge.
-//   * A paragraph with forced line breaks is verse (a poem, a song, an address): it is set flush left, its words
-//     are not hyphenated, and a verse too long for the column goes on in a line indented by an em, so that the
-//     reader still sees where each verse begins.
+//   * A paragraph with forced line breaks is verse (a poem, a song, an address): it is set flush left and its words
+//     are not hyphenated. A verse a little too long for the column is set with its spaces narrowed, by up to a
+//     third, so that it stays one line; a verse longer still goes on in a line indented by half an em,
+//     so that the reader still sees where each verse begins, and on the same page. A verse broken in two leaves a line with a word or two and
+//     a hole beside it, and in a narrow column that is most verses of a poem (the owner, 2026-12-22).
 //   * A word that does not fit is broken where the book allows it: at a soft hyphen, after a hyphen it already has,
 //     or at a hyphenation point of its language (Liang's patterns, Hyphenator.h), with a hyphen drawn at the end.
 //     A break is only made when the line would otherwise be loose (its spaces more than twice as wide), and never
 //     on more than two lines in a row. A word wider than a whole line is cut where it must.
+//   * A dash standing alone between spaces never starts a line: the word before it goes over with it.
 //   * Headings are centred in the heading face, with room above and below, and are never left alone at the foot
 //     of a page.
 //   * Paragraphs are apart by half a line; an empty paragraph is a blank line. Space at the top of a page is
@@ -54,7 +57,8 @@ public:
   static constexpr uint8_t kHeading = 1;   // set in the heading face, centred
   static constexpr uint8_t kHyphen = 2;    // a hyphen is drawn after the line's last character
   static constexpr uint8_t kJustify = 4;   // the spaces are widened to fill the column
-  static constexpr uint8_t kIndent = 8;    // a verse goes on: the line starts an em in
+  static constexpr uint8_t kIndent = 8;    // a verse goes on: the line starts half an em in
+  static constexpr uint8_t kTight = 16;    // a verse set with narrower spaces, to stay one line
 
   // Lays out the whole flow. `hyphenate` may be empty: then words break only where the text itself allows it.
   void build(const std::string& flow, const Style& style, Hyphenate hyphenate);

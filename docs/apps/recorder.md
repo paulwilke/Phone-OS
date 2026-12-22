@@ -8,7 +8,7 @@ Decision D-77. An app is code of the firmware in `src/apps/`, behind a narrow in
 |---|---|---|
 | `apps::Services` | `src/apps/Services.h` | the conditions it must obey (a call, school time, the cable, the battery in mV), the wall clock of the device's zone, a line in the log |
 | `apps::Folder` | `src/apps/Services.h` | one folder of the card; names of letters, digits, dot, dash and underscore, at most 40, no leading dot; never a path. The book reader's folder takes names of any language with blanks (`Folder::Names::Unicode`, D-83, [reader.md](reader.md)) |
-| `apps::View` | `src/apps/AppView.h` | a page in the device's frame (`ui::AppHostScreen`): drawing in the content area, the soft keys, keys and taps, entering and leaving, whether the device stays awake |
+| `apps::View` | `src/apps/AppView.h` | a page in the device's frame (`ui::AppHostScreen`): drawing in the content area, the soft keys, keys and taps, entering and leaving, whether the device stays awake, a title for the status bar (`statusTitle`, the reader's) |
 | `Sound` | `src/hal/Sound.h` | the microphone and the speaker of the codec, as samples |
 
 An app gets no `AppCore`: it cannot dial, send a text, start an SOS or change a setting. `scripts/check_layers.py` follows every include of a file of `src/apps/` to its end and refuses one that reaches `src/app/`, `src/config/`, `src/web/`, `src/boot/`, `src/board/` or `src/drivers/`; `src/ui/` may include `src/apps/AppView.h` and nothing else of `src/apps/`. The firmware wires an app in `src/boot/Runtime` (`AppServices` fills in the conditions from the core; the battery is read at most every five seconds) and passes the device's parts in `boot::Capabilities`.

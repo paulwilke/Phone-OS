@@ -48,6 +48,12 @@ SYMBOL_GAP = {"small": 1, "text": 1, "tile": 2, "large": 2}
 # the blank row between the accent and the letter is taken out instead, so that one letter of one language does
 # not make the line of every font on every screen a pixel taller.
 SQUEEZE = {0x016E}
+# Fonts drawn a second time a pixel to the right (D-83): the small book font, whose strokes of one pixel the owner
+# found too thin on the panel (2026-12-22). A pixel is on or off, so there is no step between a stroke of one pixel
+# and one of two; Helvetica Bold of that size is not among the sources. The letters keep their advance, so that a
+# line holds as many words as before (a wider letter breaks twice as many verses of a poem): only a letter whose
+# ink already reaches its advance gets a pixel more, so that it does not run into the next one.
+EMBOLDEN = {"book-small"}
 
 NOTICE = """\
 // Copyright 1984-1989, 1994 Adobe Systems Incorporated. Copyright 1988, 1994 Digital Equipment
@@ -136,6 +142,11 @@ def read_symbols(path):
     return fonts
 
 
+def embolden(rows):
+    """Each row ORed with itself a pixel to the right: one column wider, every vertical stroke two pixels."""
+    return [[(row[x] if x < len(row) else 0) | (row[x - 1] if x > 0 else 0) for x in range(len(row) + 1)] for row in rows]
+
+
 def pack(rows, width):
     """Rows of 0/1 to bytes: each row starts on a byte boundary, leftmost pixel in the top bit."""
     out = bytearray()
@@ -206,6 +217,10 @@ def build(kind, cpp_name, bdf_name, symbol_sets):
                 del rows[k]
                 yo += 1
         entries[i] = (code, rows, xo, yo, adv)
+
+    if kind in EMBOLDEN:
+        entries = [(c, embolden(r), xo, yo, adv + (xo + len(r[0]) >= adv)) if any(any(row) for row in r)
+                   else (c, r, xo, yo, adv) for c, r, xo, yo, adv in entries]
 
     # Some accents reach above the font's ascent or below its descent; the line grows
     # to hold them, so that nothing a font draws is outside its line.

@@ -84,6 +84,32 @@ std::vector<Break> breaksOf(std::string_view text, size_t begin, size_t end, con
 
 }  // namespace
 
+namespace {
+
+// How far a verse that goes on starts in: half an em. A whole em left a hole on the left beside the hole the line
+// before leaves on the right, and in the large size took a word's room on every such line.
+int verseIndent(const ui::Font& font) { return font.glyph('M').advance / 2; }
+
+// A dash with spaces around it ("and so it ended. \u2013"): it belongs to the word before it.
+bool isLoneDash(std::string_view word) { return word == "\u2013" || word == "\u2014"; }
+
+// The narrowest a space of a verse may become: a third narrower, rounded so that it loses less. Half of it ran
+// the words of the small, bold face together.
+int tightSpace(int space) { return space - space / 3; }
+
+// Whether `text` fits into `width` with its spaces `tight` wide, looked at no further than what can fit.
+bool fitsTight(const ui::Font& font, std::string_view text, int width, int tight) {
+  int w = 0;
+  for (size_t pos = 0; pos < text.size() && w <= width;) {
+    const uint32_t cp = ui::text::decode(text, pos);
+    if (cp == ' ') w += tight;
+    else if (cp != flow::kSoftHyphen) w += font.glyph(cp).advance;
+  }
+  return w <= width;
+}
+
+}  // namespace
+
 int measure(const ui::Font& font, std::string_view text) {
   int w = 0;
   for (size_t pos = 0; pos < text.size();) {
@@ -181,11 +207,18 @@ void Layout::segment(size_t begin, size_t end, bool heading, bool verse) {
     // A line: words from `pos` while they fit.
     const bool goesOn = verse && pos != begin;
     const uint8_t base = (uint8_t)((heading ? kHeading : 0) | (goesOn ? kIndent : 0));
-    const int width = style_.width - (goesOn ? font.glyph('M').advance : 0);
+    const int width = style_.width - (goesOn ? verseIndent(font) : 0);
     const size_t lineStart = pos;
+    if (verse && !heading && measureCapped(font, text.substr(pos, end - pos), width) > width &&
+        fitsTight(font, text.substr(pos, end - pos), width, tightSpace(space))) {
+      emit(lineStart, end, (uint8_t)(base | kTight));
+      return;
+    }
     int x = 0;
     int words = 0;
     size_t lineEnd = pos;
+    size_t lastWord = pos;      // where the line's last word starts
+    size_t beforeLast = pos;    // where the line ends without it
     bool done = false;
     while (!done) {
       if (!spaceKnown || nextSpace < pos) {
@@ -201,6 +234,8 @@ void Layout::segment(size_t begin, size_t end, bool heading, bool verse) {
       if (x + gap + w <= width) {
         x += gap + w;
         ++words;
+        beforeLast = lineEnd;
+        lastWord = pos;
         lineEnd = wordEnd;
         if (wordEnd >= end) {
           emit(lineStart, lineEnd, base);   // the end of the run: flush left
@@ -209,7 +244,13 @@ void Layout::segment(size_t begin, size_t end, bool heading, bool verse) {
         pos = wordEnd + 1;
         continue;
       }
-      // The word does not fit. Break inside it when the line is short, else end the line before it.
+      // The word does not fit. A dash standing alone does not start a line: the word before it goes over with it.
+      if (words >= 2 && isLoneDash(text.substr(pos, wordEnd - pos))) {
+        emit(lineStart, beforeLast, (uint8_t)(base | justify));
+        pos = lastWord;
+        break;
+      }
+      // Break inside it when the line is short, else end the line before it.
       const int room = width - x - gap;
       const int gaps = words - 1;
       const bool loose = words == 0 || gaps == 0 || width - x > gaps * space;
@@ -281,7 +322,7 @@ void Layout::segment(size_t begin, size_t end, bool heading, bool verse) {
 }
 
 int Layout::indent(const Line& line) const {
-  return (line.flags & kIndent) ? style_.body->glyph('M').advance : 0;
+  return (line.flags & kIndent) ? verseIndent(*style_.body) : 0;
 }
 
 int Layout::lineHeight(const Line& line) const {
@@ -300,8 +341,12 @@ void Layout::paginate() {
   for (size_t i = 0; i < lines_.size(); ++i) {
     const int h = lineHeight(lines_[i]) + (i == first ? 0 : lines_[i].gap);
     if (i > first && y + h > style_.height) {
-      // A heading at the foot of the page goes over with the text it heads.
+      // A verse is not cut by the page: its first line goes over with the lines it goes on in, unless it began at
+      // the top of this page (it is longer than a page and goes on where the page ends). A heading at the foot of the
+      // page goes over with the text it heads.
       size_t start = i;
+      while (start > first && (lines_[start].flags & kIndent)) --start;
+      if (start == first) start = i;
       while (start > first + 1 && (lines_[start - 1].flags & kHeading)) --start;
       first = start;
       pages_.push_back(first);
@@ -343,6 +388,7 @@ int Layout::lineWidth(size_t index) const {
   const Line& line = lines_[index];
   const ui::Font& font = (line.flags & kHeading) ? *style_.heading : *style_.body;
   const int natural = measure(font, lineText(index));
+  if (line.flags & kTight) return indent(line) + std::min(natural, style_.width - indent(line));
   if (!(line.flags & kJustify)) return indent(line) + natural;
   int spaces = 0;
   for (size_t i = line.start; i < line.end; ++i)
@@ -381,13 +427,16 @@ void Layout::drawPage(ui::Display& display, size_t page, int x0, int y0) const {
     const int gaps = (int)words.size() - 1;
     int extra = 0;
     if ((line.flags & kJustify) && gaps > 0 && style_.width - natural <= kMaxStretch * gaps * space) extra = style_.width - natural;
+    // A tight verse: its spaces lose what it is too wide, the first ones a pixel more than the others.
+    if ((line.flags & kTight) && gaps > 0) extra = std::min(0, style_.width - indent(line) - natural);
     int x = x0 + indent(line);
     if (line.flags & kHeading) x = x0 + (style_.width - natural) / 2;
     for (size_t w = 0; w < words.size(); ++w) {
       if (w) {
         x += space;
         // The extra pixels go to the first gaps one more than to the others.
-        if (gaps) x += extra / gaps + ((int)w <= extra % gaps ? 1 : 0);
+        if (gaps && extra >= 0) x += extra / gaps + ((int)w <= extra % gaps ? 1 : 0);
+        if (gaps && extra < 0) x -= -extra / gaps + ((int)w <= -extra % gaps ? 1 : 0);
       }
       x += ui::text::draw(display, font, x, y, words[w]);
     }

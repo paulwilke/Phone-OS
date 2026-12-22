@@ -442,6 +442,7 @@ reader.empty = "Zatiaľ žiadne knihy. Rodičia ich pridajú na rodičovskej str
 reader.school-time = "Nie počas školy."
 reader.percent = "{percent} %"
 reader.the-end = "Koniec"
+reader.keys = "Medzerník: ďalej, $: späť"
 reader.options = "Možnosti"
 reader.larger = "Väčšie písmo"
 reader.smaller = "Menšie písmo"

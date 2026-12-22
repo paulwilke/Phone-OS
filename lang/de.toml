@@ -447,6 +447,7 @@ reader.empty = "Noch keine Bücher. Eltern fügen sie auf der Elternseite hinzu 
 reader.school-time = "Nicht während der Schulzeit."
 reader.percent = "{percent} %"
 reader.the-end = "Ende"
+reader.keys = "Leertaste: vor, $: zurück"
 reader.options = "Optionen"
 reader.larger = "Größere Schrift"
 reader.smaller = "Kleinere Schrift"

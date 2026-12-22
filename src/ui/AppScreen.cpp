@@ -9,11 +9,19 @@ void AppScreen::render(Display& display) {
   layout_ = ScreenLayout::standard(display.width(), display.height());
   display.fillRect({0, 0, display.width(), display.height()}, false);
 
-  drawStatusBar(display, layout_.status, statusModelOf(state_), t());
+  // The content first: a page that says what the bar says (statusTitle) knows it once it has been drawn in its area.
+  draw(display, layout_.content);
+
+  const StatusTitle title = statusTitle();
+  if (title.empty()) {
+    drawStatusBar(display, layout_.status, statusModelOf(state_), t());
+  } else {
+    // Low only on the battery alone: on a cable the number is the charge so far, not a warning.
+    const bool low = !state_.externalPower && state_.batteryPercent >= 0 && state_.batteryPercent <= kBatteryLowPercent;
+    drawTitleBar(display, layout_.status, title, statusModelOf(state_), low);
+  }
   notice_ = wording::notice(state_.notice, app().profile().contacts, t(), layout_.alert.w - kAlertBarMargin);
   drawAlertBar(display, layout_.alert, notice_);
-
-  draw(display, layout_.content);
 
   keys_ = keys();
   drawSoftKeys(display, layout_.softKeys, keys_);

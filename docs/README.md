@@ -132,7 +132,7 @@ A document marked "top" lives at the top of `docs/`, not in the folder, because 
 | [ui/screen-phone.md](ui/screen-phone.md) | the phone page: who is on it, what choosing does, the core's refusals |
 | [ui/screen-power.md](ui/screen-power.md) | the power page: switching off after a question |
 | [ui/screen-recorder.md](ui/screen-recorder.md) | the voice recorder's page: a minute or nonstop, Stop and a minute more, playing, deleting after a question |
-| [ui/screen-reader.md](ui/screen-reader.md) | the book reader's page: the shelf, a book's page and its footer, turning by key and tap, the options and the contents |
+| [ui/screen-reader.md](ui/screen-reader.md) | the book reader's page: the shelf, a book's page with its title and progress in the status bar, turning by key and tap, the options and the contents |
 | [ui/screen-radio.md](ui/screen-radio.md) | the radio page: head line, controls per state, contacts with way and age, writing to one |
 | [ui/screen-recipient.md](ui/screen-recipient.md) | whom to write to, and when a new number is possible |
 | [ui/screen-selftest.md](ui/screen-selftest.md) | the self-test page: eight checks, the key test without a soft key, the receiver given back |

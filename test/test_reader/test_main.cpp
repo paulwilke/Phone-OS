@@ -539,7 +539,7 @@ void test_pages_turn_through_the_chapters_of_an_epub() {
   TEST_ASSERT_TRUE(r.reader.open("buch.epub"));
   TEST_ASSERT_EQUAL_STRING("Ein kleines Buch", r.reader.title().c_str());
   TEST_ASSERT_EQUAL_size_t(3, r.reader.chapterCount());
-  TEST_ASSERT_EQUAL_STRING("Kapitel 1", r.reader.chapterTitle().c_str());
+  TEST_ASSERT_EQUAL_STRING("Kapitel 1", r.reader.contents()[r.reader.chapter()].c_str());
   TEST_ASSERT_TRUE(r.reader.next());
   TEST_ASSERT_EQUAL_size_t(1, r.reader.chapter());
   TEST_ASSERT_TRUE(r.reader.next());
@@ -647,6 +647,36 @@ void test_a_chapter_that_cannot_be_read_is_passed_over_with_a_notice() {
   TEST_ASSERT_TRUE(r.reader.skipped());
 }
 
+// How far a book of chapters is read counts the chapters before the one shown (the owner saw 0 % in the third
+// chapter of nine, 2026-12-22): nine chapters of one size start at a ninth each, wherever they are reached from,
+// and the number rises page by page inside every chapter.
+void test_the_progress_counts_the_chapters_before_and_rises_in_every_chapter() {
+  Rig r;
+  std::vector<std::string> chapters;
+  for (int c = 0; c < 9; ++c) chapters.push_back(novel(3000));
+  r.store.put("/books/streiche.epub", ziptest::epubWithChapters(chapters));
+  r.reader.enter();
+  TEST_ASSERT_TRUE(r.reader.open("streiche.epub"));
+  TEST_ASSERT_EQUAL_size_t(9, r.reader.chapterCount());
+  for (size_t c : {2u, 0u, 5u, 8u, 3u}) {   // from the contents, in any order
+    TEST_ASSERT_TRUE(r.reader.goToChapter(c));
+    TEST_ASSERT_EQUAL_size_t(c, r.reader.chapter());
+    TEST_ASSERT_UINT16_WITHIN(5, c * 1000 / 9, r.reader.perMille());
+  }
+  TEST_ASSERT_TRUE(r.reader.goToChapter(0));
+  uint16_t read = 0;
+  std::vector<int> rises(9, 0);
+  while (r.reader.next()) {
+    const uint16_t now = r.reader.perMille();
+    TEST_ASSERT_TRUE(now >= read);
+    if (r.reader.page() > 0 && now > read) ++rises[r.reader.chapter()];
+    if (r.reader.page() == 0) TEST_ASSERT_UINT16_WITHIN(5, r.reader.chapter() * 1000 / 9, now);
+    read = now;
+  }
+  for (size_t c = 0; c < 9; ++c) TEST_ASSERT_TRUE_MESSAGE(rises[c] >= 2, std::to_string(c).c_str());
+  TEST_ASSERT_EQUAL_UINT16(1000, r.reader.perMille());
+}
+
 // A novel in one XHTML file of 600 KB between a cover and a colophon opens on the cover and reads through all of
 // it, a part at a time (each part a chapter here, the contents naming the chapter once). Every chapter shown logs
 // one line with its times, for reading over USB.
@@ -745,6 +775,39 @@ void test_a_place_far_into_a_long_chapter_is_reached_over_several_passes() {
   TEST_ASSERT_EQUAL(BookError::Unreadable, third.lastError());
   TEST_ASSERT_TRUE(r.services.logged("Reader: a book could not be opened: the card gave no bytes"));
   r.store.failNextReads(0);
+}
+
+// Books with the same title, case aside, say their file names on the shelf; a title of its own is shown as it is.
+void test_books_with_the_same_title_say_their_file_names() {
+  const auto book = [](const char* name, const char* title) {
+    ShelfBook b;
+    b.name = name;
+    b.title = title;
+    return b;
+  };
+  const auto labels = [](const std::vector<ShelfBook>& books) {
+    std::string all;
+    for (const std::string& l : Shelf::labels(books)) all += l + "|";
+    return all;
+  };
+  // gedichte.txt begins with "Erlkönig", the title of erlkoenig.txt too.
+  TEST_ASSERT_EQUAL_STRING("Erlkönig (erlkoenig)|Erlkönig (gedichte)|Max und Moritz|",
+                           labels({book("erlkoenig.txt", "Erlkönig"), book("gedichte.txt", "Erlkönig"),
+                                   book("max.epub", "Max und Moritz")}).c_str());
+  // Case aside, the Czech and Slovak capitals too (Š, Ň, Ď).
+  TEST_ASSERT_EQUAL_STRING("DÁŠEŇKA (velka)|Dášeňka (mala)|ĎURKO (a)|ďurko (b)|",
+                           labels({book("velka.txt", "DÁŠEŇKA"), book("mala.txt", "Dášeňka"), book("a.txt", "ĎURKO"),
+                                   book("b.txt", "ďurko")}).c_str());
+  // Only the extension tells them apart: the whole file name.
+  TEST_ASSERT_EQUAL_STRING("Max und Moritz (Max.txt)|Max und Moritz (max.epub)|",
+                           labels({book("Max.txt", "Max und Moritz"), book("max.epub", "Max und Moritz")}).c_str());
+  // A book without a title, shown by its file name, that another book has as its title.
+  TEST_ASSERT_EQUAL_STRING("erlkönig.txt|Erlkönig (gedichte)|",
+                           labels({book("erlkönig.txt", ""), book("gedichte.txt", "Erlkönig")}).c_str());
+  TEST_ASSERT_EQUAL_STRING("anfang.txt|anfang.epub|kleines buch|",
+                           labels({book("anfang.txt", ""), book("anfang.epub", ""), book("kleines_buch.txt", "")}).c_str());
+  // Titles that only look alike stay as they are: a title is the same only letter for letter, case aside.
+  TEST_ASSERT_EQUAL_STRING("Erlkönig|Erlkonig|", labels({book("a.txt", "Erlkönig"), book("b.txt", "Erlkonig")}).c_str());
 }
 
 // The crash lock covers the reader from the start of its page, before the shelf's scan, to its end, after the last
@@ -1168,11 +1231,13 @@ int main(int, char**) {
   RUN_TEST(test_pages_turn_through_the_chapters_of_an_epub);
   RUN_TEST(test_going_back_into_a_chapter_shows_its_last_page);
   RUN_TEST(test_a_chapter_that_cannot_be_read_is_passed_over_with_a_notice);
+  RUN_TEST(test_the_progress_counts_the_chapters_before_and_rises_in_every_chapter);
   RUN_TEST(test_a_novel_in_one_file_reads_through_in_parts);
   RUN_TEST(test_a_place_far_into_a_long_chapter_is_reached_over_several_passes);
   RUN_TEST(test_a_book_that_cannot_be_read_from_its_place_or_its_start_is_closed);
   RUN_TEST(test_damaged_chapters_are_passed_over_with_bounded_work_a_call);
   RUN_TEST(test_the_reader_says_when_it_runs_and_the_room_on_the_stack);
+  RUN_TEST(test_books_with_the_same_title_say_their_file_names);
   RUN_TEST(test_a_place_the_late_state_file_has_further_on_is_kept);
   RUN_TEST(test_a_title_looked_for_while_the_late_state_file_is_taken_goes_to_its_book);
   RUN_TEST(test_the_place_is_kept_when_the_page_is_left_and_on_another_reader);
