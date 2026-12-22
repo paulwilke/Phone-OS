@@ -230,6 +230,7 @@ struct Linked : Rig {
     ctl.request(WifiMode::Station, 0);
     wifi.finishConnecting(true);
     ctl.poll(1);
+    lines.clear();  // the line of the connection itself; the tests below count what comes after it
   }
   bool said(const std::string& part) const {
     for (const std::string& l : lines) if (l.find(part) != std::string::npos) return true;
@@ -369,6 +370,63 @@ void test_the_idle_time_starts_when_the_station_has_connected() {
   TEST_ASSERT_FALSE(r.ctl.active());
 }
 
+// ---- what the log records about the link (seen 2026-12-22, D-86) ------------------------------------
+// Answers of the page stalled, the router lost the phone, and the log held nothing about the link: no line at the
+// connection, none from the radio, none when Wi-Fi switched itself off.
+
+void test_the_connection_is_logged_once_with_the_link_detail() {
+  Rig r;
+  std::vector<std::string> lines;
+  r.ctl.setLog([&lines](const std::string& line) { lines.push_back(line); });
+  r.wifi.setLinkDetail("status 3, rssi -61 dBm, channel 6, ps none");
+  r.ctl.request(WifiMode::Station, 0);
+  r.ctl.poll(1);
+  TEST_ASSERT_EQUAL(0, (int)lines.size());                          // still signing in
+  r.wifi.finishConnecting(true);
+  r.ctl.poll(2);
+  r.ctl.poll(3);
+  TEST_ASSERT_EQUAL(1, (int)lines.size());
+  TEST_ASSERT_EQUAL_STRING("Wi-Fi: connected (status 3, rssi -61 dBm, channel 6, ps none)", lines[0].c_str());
+}
+
+void test_the_radios_own_reports_are_logged_in_order_in_every_phase() {
+  Linked r;
+  r.wifi.report("STA_DISCONNECTED reason 200 (BEACON_TIMEOUT), rssi -82");
+  r.wifi.report("STA_LOST_IP");
+  r.ctl.poll(5);
+  TEST_ASSERT_EQUAL(2, (int)r.lines.size());
+  TEST_ASSERT_EQUAL_STRING("Wi-Fi: event STA_DISCONNECTED reason 200 (BEACON_TIMEOUT), rssi -82", r.lines[0].c_str());
+  TEST_ASSERT_EQUAL_STRING("Wi-Fi: event STA_LOST_IP", r.lines[1].c_str());
+  r.ctl.poll(6);
+  TEST_ASSERT_EQUAL(2, (int)r.lines.size());                        // each report once
+  // After Wi-Fi is off: the sign-out that the switch-off causes arrives later and is still written.
+  r.ctl.stop();
+  r.wifi.report("STA_DISCONNECTED reason 8 (ASSOC_LEAVE), rssi -60");
+  r.ctl.poll(7);
+  TEST_ASSERT_TRUE(r.said("Wi-Fi: event STA_DISCONNECTED reason 8 (ASSOC_LEAVE)"));
+}
+
+void test_switching_itself_off_after_the_idle_time_is_logged() {
+  Linked r;
+  r.ctl.poll(1 + 5 * 60 - 1);
+  TEST_ASSERT_EQUAL(0, (int)r.lines.size());
+  r.ctl.poll(1 + 5 * 60);
+  TEST_ASSERT_FALSE(r.ctl.active());
+  TEST_ASSERT_EQUAL(1, (int)r.lines.size());
+  TEST_ASSERT_EQUAL_STRING("Wi-Fi: switched itself off after 5 min without use", r.lines[0].c_str());
+  // Switched off by hand: that is in the log already (CON-14), the controller adds nothing.
+  Linked byHand;
+  byHand.ctl.request(WifiMode::Off, 10);
+  byHand.ctl.poll(11);
+  TEST_ASSERT_EQUAL(0, (int)byHand.lines.size());
+}
+
+void test_the_link_detail_is_handed_out_for_other_log_lines() {
+  Rig r;
+  r.wifi.setLinkDetail("status 3, rssi -71 dBm");
+  TEST_ASSERT_EQUAL_STRING("status 3, rssi -71 dBm", r.ctl.linkDetail().c_str());
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_the_settings_are_validated);
@@ -395,5 +453,9 @@ int main() {
   RUN_TEST(test_requesting_off_stops);
   RUN_TEST(test_a_lost_access_point_is_reported);
   RUN_TEST(test_the_idle_time_starts_when_the_station_has_connected);
+  RUN_TEST(test_the_connection_is_logged_once_with_the_link_detail);
+  RUN_TEST(test_the_radios_own_reports_are_logged_in_order_in_every_phase);
+  RUN_TEST(test_switching_itself_off_after_the_idle_time_is_logged);
+  RUN_TEST(test_the_link_detail_is_handed_out_for_other_log_lines);
   return UNITY_END();
 }

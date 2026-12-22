@@ -50,7 +50,11 @@ void WebServer::finish(End how, uint32_t now) {
 // One line in the log for a request that ended badly: an error status or a response that did not go out
 // completely, and a connection that closed without a request (the browser's spare connections, which is
 // what holds a one-connection server up). Method, path and the names of the query parameters, status and
-// bytes sent: nothing from a body, an Authorization header or a query value.
+// bytes queued: nothing from a body, an Authorization header or a query value.
+//
+// "queued" is what the network stack took, not what the browser received: the stack keeps up to its send
+// buffer (5760 bytes on the device) until the browser acknowledges it. An answer of up to that size is
+// therefore always "complete" here, and a stalled one may have reached the browser with up to that much less.
 void WebServer::report(End how, uint32_t now) {
   if (!log_) return;
   const size_t total = headLen_ + bodyLen_;
@@ -68,15 +72,19 @@ void WebServer::report(End how, uint32_t now) {
     // .../labels, .../help). When a field shows its key instead of its label, these lines say whether the device
     // was asked and answered. Three lines for a page load; nothing else that went well is logged.
     if (strcmp(method_, "GET") == 0 && strncmp(path_, "/api/lang/", 10) == 0) {
-      snprintf(line, sizeof(line), "WEB: GET %s -> %d, sent %u bytes", printable(path_, sizeof(path_)).c_str(), status_, (unsigned)sent_);
+      snprintf(line, sizeof(line), "WEB: GET %s -> %d, queued %u bytes", printable(path_, sizeof(path_)).c_str(), status_, (unsigned)sent_);
       emit(line, now);
     }
     return;
   }
   std::string target = printable(path_, sizeof(path_));
   if (!queryKeys_.empty()) target += "?" + queryKeys_;
-  snprintf(line, sizeof(line), "WEB: %s %s -> %d%s%s%s, sent %u of %u bytes", printable(method_, 7).c_str(), target.c_str(), status_,
+  snprintf(line, sizeof(line), "WEB: %s %s -> %d%s%s%s, queued %u of %u bytes", printable(method_, 7).c_str(), target.c_str(), status_,
            aborted ? ", aborted (" : "", aborted ? why : "", aborted ? ")" : "", (unsigned)sent_, (unsigned)total);
+  if (how == End::Stalled && linkDetail_) {
+    const std::string detail = linkDetail_();
+    if (!detail.empty()) return emit(std::string(line) + "; link: " + detail, now);
+  }
   emit(line, now);
 }
 

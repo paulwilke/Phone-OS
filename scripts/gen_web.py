@@ -100,6 +100,8 @@ WEB_KEYS = [
     "web.auth.wrong",
     "web.auth.locked",
     "web.lang.label",
+    "web.lang.missing",
+    "web.lang.retry",
 ]
 
 
@@ -208,6 +210,8 @@ pre{background:#222;color:#eee;padding:1rem;border-radius:6px;overflow:auto;
 .dl-label{color:#555;min-width:140px}
 .dl-value{font-weight:500}
 .note{font-size:.85rem;color:#555;margin-bottom:.75rem}
+.lang-missing{background:#fff3cd;color:#5c4400;padding:.5rem 1rem;display:flex;gap:.75rem;align-items:center;flex-wrap:wrap}
+.lang-missing[hidden]{display:none}
 .field input[type=checkbox]{width:auto;margin:0 .3rem}
 .days{display:flex;flex-wrap:wrap;gap:.3rem .8rem;margin-top:.25rem}
 .day{display:inline-flex;align-items:center;gap:.25rem;font-size:.9rem;color:#222}
@@ -233,11 +237,18 @@ var FALLBACK = {{
   'web.auth.enter': 'Enter',
   'web.auth.wrong': 'Wrong password.',
   'web.auth.locked': 'Too many attempts, wait one minute.',
-  'web.form.error': 'Error'
+  'web.form.error': 'Error',
+  'web.lang.missing': "The page's words did not arrive from the device. Try again, or reload the page.",
+  'web.lang.retry': 'Try again'
 }};
 var T = FALLBACK;
 var authHeader = '';
 var currentLang = '';
+// The language whose words did not all arrive ('' when they did): the line under the header says so, and the
+// words are asked for again from its button and whenever a tab is shown.
+var langMissing = '';
+var langRetry = null;
+var activePanel = '';
 
 function t(key) {{ return T[key] !== undefined ? T[key] : key; }}
 
@@ -258,13 +269,60 @@ function api(method, path, body) {{
   return fetch(path, opts);
 }}
 
+// A request that is lost on the way (the browser gives up on the connection: a TypeError, also when the body
+// stops in the middle) or that the device answers with 5xx is tried again after 0.5 s and after 1.5 s more.
+// On the device's home network one of the page's first requests was reset now and then, and a single lost
+// /api/lang left every label as its key for the whole visit (seen 2026-10-12 and 2026-12-22, D-86). Only GETs
+// are retried, which change nothing; 401, 404 and 429 are answers, not accidents, and are never repeated.
+var RETRY_DELAYS = [500, 1500];
+function withRetry(attempt) {{
+  var done = 0;
+  function run() {{
+    return attempt().catch(function(e) {{
+      if ((e && e.final) || done >= RETRY_DELAYS.length) throw e;
+      var ms = RETRY_DELAYS[done++];
+      return new Promise(function(res) {{ setTimeout(res, ms); }}).then(run);
+    }});
+  }}
+  return run();
+}}
+function getJson(path) {{
+  return withRetry(function() {{
+    return api('GET', path).then(function(r) {{
+      if (r.ok) return r.json();
+      var e = new Error(path + ' ' + r.status);
+      e.status = r.status; e.final = r.status < 500;
+      throw e;
+    }});
+  }});
+}}
+
+function showLangState() {{
+  document.getElementById('lang-missing').hidden = !langMissing;
+}}
+
+// Asks again for the words that did not arrive. When they come, the tab that is shown is built again with
+// them, without overwriting changes that are not saved yet.
+function retryLang() {{
+  if (!langMissing) return Promise.resolve();
+  if (!langRetry) {{
+    langRetry = loadLang(langMissing).catch(function() {{}}).then(function() {{
+      langRetry = null;
+      if (langMissing) return;
+      populateLangSelect(window._langs || []);
+      if (activePanel) loadPanel(activePanel, false);
+    }});
+  }}
+  return langRetry;
+}}
+
 function showPanel(name) {{
   document.querySelectorAll('.panel').forEach(function(p) {{ p.classList.remove('active'); }});
   document.querySelectorAll('#tabs button').forEach(function(b) {{
     b.classList.toggle('active', b.getAttribute('data-tab') === name);
   }});
   var p = document.getElementById('panel-' + name);
-  if (p) {{ p.classList.add('active'); loadPanel(name); }}
+  if (p) {{ p.classList.add('active'); activePanel = name; loadPanel(name); retryLang(); }}
 }}
 
 // The tabs that show a part of settings.toml: the [[group]] entries of config/schema.toml, a tab per group.
@@ -280,9 +338,7 @@ var helpLoaded = {{}};
 function loadHelp(tab) {{
   if (helpLoaded[tab]) return Promise.resolve();
   var code = currentLang;
-  return api('GET', '/api/lang/' + code + '/help?tab=' + encodeURIComponent(tab)).then(function(h) {{
-    return h.ok ? h.json() : null;
-  }}).catch(function() {{ return null; }}).then(function(help) {{
+  return getJson('/api/lang/' + code + '/help?tab=' + encodeURIComponent(tab)).catch(function() {{ return null; }}).then(function(help) {{
     if (!help || code !== currentLang) return;
     for (var k in help) T[k] = help[k];
     helpLoaded[tab] = true;
@@ -950,23 +1006,24 @@ document.getElementById('backup-restore').addEventListener('click', function() {
 
 // ---------- Language ----------
 // An answer that is not ok (401, 404, 429) is an error object, never a catalog; a language the
-// device does not have falls back to English.
+// device does not have falls back to English. Words that do not arrive after the retries leave the line
+// "did not arrive" under the header (langMissing): the page says so instead of showing keys without a word.
 function loadLang(code) {{
-  return api('GET', '/api/lang/' + code).then(function(r) {{
-    if (r.status === 404 && code !== 'en') return loadLang('en');
-    if (!r.ok) throw new Error('lang ' + r.status);
-    return r.json().then(function(d) {{
-      // A language comes in pieces, because all of it does not fit one response buffer on the device: the
-      // page's words, the labels of the form and, per tab, the help texts under its fields (loadHelp).
-      // Without the labels a field is named by its key in the file (label()), without the help texts it
-      // has no hint.
-      return api('GET', '/api/lang/' + code + '/labels').then(function(l) {{
-        return l.ok ? l.json() : {{}};
-      }}).catch(function() {{ return {{}}; }}).then(function(labels) {{
-        for (var k in labels) d[k] = labels[k];
-        T = d; currentLang = code; helpLoaded = {{}}; applyTranslations();
-      }});
+  return getJson('/api/lang/' + code).then(function(d) {{
+    // A language comes in pieces, because all of it does not fit one response buffer on the device: the
+    // page's words, the labels of the form and, per tab, the help texts under its fields (loadHelp).
+    // Without the labels a field is named by its key in the file (label()), without the help texts it
+    // has no hint. Missing labels leave the words in place and the line shown.
+    return getJson('/api/lang/' + code + '/labels').catch(function() {{ return null; }}).then(function(labels) {{
+      for (var k in labels) d[k] = labels[k];
+      T = d; currentLang = code; helpLoaded = {{}};
+      langMissing = labels ? '' : code;
+      applyTranslations(); showLangState();
     }});
+  }}, function(e) {{
+    if (e && e.status === 404 && code !== 'en') return loadLang('en');
+    langMissing = code; showLangState();
+    throw e;
   }});
 }}
 
@@ -981,15 +1038,18 @@ function populateLangSelect(langs) {{
   }});
 }}
 
+// The parent's choice is kept even when its words do not come at once: the line under the header offers to
+// ask again, and the next visit asks for the chosen language.
 document.getElementById('lang-select').addEventListener('change', function() {{
   var code = this.value;
-  loadLang(code).then(function() {{
-    localStorage.setItem('pp_lang', code);
+  localStorage.setItem('pp_lang', code);
+  return loadLang(code).then(function() {{
     populateLangSelect(window._langs || []);
-    var active = document.querySelector('.panel.active');
-    if (active) loadPanel(active.id.replace('panel-', ''), true);
-  }});
+    if (activePanel) loadPanel(activePanel, true);
+  }}).catch(function() {{}});
 }});
+
+document.getElementById('lang-retry').addEventListener('click', function() {{ retryLang(); }});
 
 // ---------- Auth ----------
 // The credential lives in sessionStorage: it dies with the tab. localStorage would keep it on the parent's
@@ -1027,7 +1087,7 @@ function init(state) {{
     || (state && state.language)
     || (navigator.language || '').split('-')[0] || 'en';
   loadLang(code).catch(function() {{}}).then(function() {{
-    return api('GET', '/api/languages').then(function(r) {{ return r.json(); }});
+    return getJson('/api/languages').catch(function() {{ return []; }});
   }}).then(function(langs) {{
     window._langs = langs;
     populateLangSelect(langs);
@@ -1082,6 +1142,10 @@ function init(state) {{
         '      <select id="lang-select"></select>',
         "    </label>",
         "  </header>",
+        '  <p id="lang-missing" class="lang-missing" hidden>',
+        '    <span data-t="web.lang.missing"></span>',
+        '    <button id="lang-retry" type="button" class="btn-secondary" data-t="web.lang.retry"></button>',
+        "  </p>",
         "",
         '  <nav id="tabs">',
         '    <button data-tab="status"   data-t="web.tab.status"></button>',

@@ -152,6 +152,16 @@ The PSRAM memory test of 8 MB costs about 1.9 s; initialising the PSRAM without 
 
 **Owner's check.** Open point 53: when a start says "Touch: not found", the log should say "Touch: CST66xx found later" soon after, and the screen works without a restart.
 
+## The page stalled in the home network, and the router forgot the phone
+
+**What was seen** (2026-12-22, station mode). Answers of the parents' page stopped in the middle: the log had `aborted (stalled)` lines whose count was the 176-byte head of the answer plus exactly lwIP's send buffer (5760 bytes), so the browser had acknowledged the head and none of the full-size segments after it, even after retransmission. Afterwards the router answered "Destination Host Unreachable" for the phone (no ARP entry), while the firmware ran on and `WiFi.status()` still read connected. In another session the page's first `/api/lang/de` was reset before it reached the server (`ERR_CONNECTION_RESET` in the browser) while the next two requests were answered, and the page kept every label as its key. A large answer does not kill the link every time: the whole page (72.8 KB on that build) went through in the same session.
+
+**Why it is easy to miss.** The firmware's view of the link is `WiFi.status()`, which reads connected for as long as the station is associated, whether data passes or not. The log had no line at the connection, nothing from the radio, no signal and no internal RAM (the heap figures count the 8 MB of PSRAM), and its "sent" meant "queued to lwIP": an answer of up to 5760 bytes always looked complete. Arduino 2.0.17 starts a station in modem sleep (`WIFI_PS_MIN_MODEM`) unless told otherwise, and nothing in the firmware said so.
+
+**Driver rule.** (D-86) Power save is off while Wi-Fi runs (`WIFI_PS_NONE`). The log records the connection with the signal, the channel, the power-save mode and the internal RAM, the radio's own reports with the reason of a sign-out, the switch-off after the idle time, and the link at the moment an answer stalls; the `WEB:` lines say "queued". A report of the radio arrives on the stack's own task and goes to the log through a ring, never directly. The page asks again for a request that is lost. The cause is not established: power save, the signal, the coexistence with the LTE modem next to the antenna, or the memory.
+
+**Owner's check.** Open point 54: with this build, `Wi-Fi: connected (... ps none ...)` at the start of a session, the page used for a few minutes with a ping running on the Mac, and the log read for stalls and sign-outs.
+
 ## Smaller facts that cost time
 
 - **The charger changed during the production series.** Newer boards carry an SY6970 on I2C address 0x6A, older ones a BQ25896 on 0x6B. A driver that looks at only one address treats the bus as broken.
