@@ -403,7 +403,11 @@ void test_school_time_closes_the_book_and_says_why() {
   Page page;
   page.open("Der lange Weg");
   TEST_ASSERT_TRUE(page.reader.isOpen());
+  TEST_ASSERT_TRUE(page.screen.wantsShift());
   page.services.c.schoolTime = true;
+  page.reader.poll(page.now += 100);   // the book is closed, the page not drawn yet: a Shift is no use any more
+  TEST_ASSERT_FALSE(page.reader.isOpen());
+  TEST_ASSERT_FALSE(page.screen.wantsShift());
   page.poll();
   TEST_ASSERT_FALSE(page.reader.isOpen());
   TEST_ASSERT_TRUE(page.says(page.rig.translator.get("reader.school-time")));

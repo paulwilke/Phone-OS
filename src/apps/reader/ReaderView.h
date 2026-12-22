@@ -6,9 +6,9 @@
 //                  where it was left. Of books with the same title, one not named after it is shown by its file's
 //                  name (Shelf::labels)
 //   a book         a page of text, justified and hyphenated (Layout.h), the whole height between the status bar and
-//                  the soft keys. The status bar says the book's title and how far it is read instead of the network,
-//                  the date and the battery (the battery stays when it is low; statusTitle()). Next page: Space
-//                  or a tap on the lower two thirds of the page; previous page: either Shift key tapped alone
+//                  the soft keys. The status bar says the book's shelf name and how far it is read instead of the
+//                  network, the date and the battery (the battery stays when it is low; statusTitle()). Next page:
+//                  Space or a tap on the lower two thirds of the page; previous page: either Shift key tapped alone
 //                  (Key::Shift) or a tap on the upper third. Until the first turn of a visit the status bar names
 //                  those two keys instead of the title and the progress. Up and Down (the $ and microphone keys) do
 //                  not turn: the owner chose the two keys at the edges, and one of the pair alone would surprise.
@@ -50,7 +50,8 @@ public:
   // ten minutes after the last key or tap, then it locks as everywhere else (D-83).
   static constexpr uint32_t kAwakeWhileReadingMs = 10 * 60 * 1000;
   bool keepsAwake() const override;
-  bool wantsShift() const override { return page_ == Page::Book; }   // back a page
+  // Back a page, while a book is open: after school time closed it the page is still the book's until it is drawn.
+  bool wantsShift() const override { return page_ == Page::Book && reader_.isOpen(); }
   std::vector<ui::Rect> targets(const ui::Rect& area) override;
 
   // "37 %" in the language's way.
