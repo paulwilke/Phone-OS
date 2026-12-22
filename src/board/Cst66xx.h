@@ -99,9 +99,11 @@ private:
 // and on a bus that hangs about 1.2 s, bounded by the 50 ms timeout of each transfer. The loop's watchdog
 // (30 s) is far, and only the pass that holds a try is that much longer.
 //
-// After a failed try the chip's reset line (expander leg 7) is held low for kResetLowMs and released. It
-// comes after the try, not before it: the chip then has the whole pause until the next try to start its
-// firmware, instead of the 50 ms settle that powerUp() gives it. Without an expander only begin() is tried.
+// After a failed try the chip's reset line (expander leg 7) is held low for kResetLowMs and released. The
+// pulse is meant for a chip stuck in a bad state, not for one that is late: powerUp() resets it seconds
+// before start() asks, and on the two starts it still did not answer. It comes after the try, not before
+// it, so the chip has the whole pause until the next try to start its firmware out of the reset, and the
+// try that finds the chip is never followed by one. Without an expander only begin() is tried.
 class TouchRecovery {
 public:
   static constexpr uint32_t kFastEveryMs = 2000;

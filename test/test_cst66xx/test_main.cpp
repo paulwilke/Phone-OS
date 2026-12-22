@@ -391,8 +391,12 @@ void test_a_chip_missing_at_start_is_found_later_and_read_without_a_restart() {
   b.touchChipAppears();
   TEST_ASSERT_TRUE(b.recovery.service(1999) == Event::None);  // not due yet
   TEST_ASSERT_FALSE(b.touch.ready());
+  const size_t resetsBefore = b.resetLevels().size();
   TEST_ASSERT_TRUE(b.recovery.service(2000) == Event::Found);
   TEST_ASSERT_TRUE(b.touch.ready());
+  // A reset after the try that found the chip would undo its normal mode, and no try would follow.
+  TEST_ASSERT_EQUAL(resetsBefore, b.resetLevels().size());
+  TEST_ASSERT_TRUE(b.expander.level(leg::kTouchReset));
   TEST_ASSERT_FALSE(b.recovery.retrying());
   TEST_ASSERT_EQUAL(2, b.recovery.tries());
   TEST_ASSERT_EQUAL(2000, b.recovery.foundAfterMs());
@@ -486,11 +490,35 @@ void test_a_failed_try_is_followed_by_a_reset_that_is_released() {
     if (t.address == kAddr && t.isWrite && t.data == kInfoCmd) lastInfoAt = t.atMs;
   TEST_ASSERT_TRUE(lastInfoAt <= levels[0].first);
 
+  const uint32_t serviceFrom = b.delay.elapsedMs();
   b.recovery.service(2000);
   levels = b.resetLevels();
   TEST_ASSERT_EQUAL(4, levels.size());
   TEST_ASSERT_FALSE(levels[2].second);
   TEST_ASSERT_TRUE(levels[3].second);
+  TEST_ASSERT_TRUE(b.expander.level(leg::kTouchReset));
+  // The same order at a try of the loop: every identify read of it comes before its reset.
+  int infoReads = 0;
+  for (const auto& t : b.bus.transactions())
+    if (t.address == kAddr && t.isWrite && t.data == kInfoCmd && t.atMs >= serviceFrom) {
+      ++infoReads;
+      TEST_ASSERT_TRUE(t.atMs <= levels[2].first);
+    }
+  TEST_ASSERT_EQUAL(5, infoReads);
+}
+
+// A release that failed once leaves the chip in reset, and with it every later try. The next failed try writes
+// the release even when its own low level is refused.
+void test_the_release_is_written_even_when_the_low_level_was_refused() {
+  Board b;
+  b.recovery.start(0);
+  b.expander.set(leg::kTouchReset, false);  // as if the release of the last pulse had been refused
+  const size_t before = b.resetLevels().size();
+  b.bus.silentFor(i2c::kExpander, 1);  // the low level of the next pulse is refused
+  b.recovery.service(2000);
+  const auto levels = b.resetLevels();
+  TEST_ASSERT_EQUAL(before + 1, levels.size());
+  TEST_ASSERT_TRUE(levels.back().second);
   TEST_ASSERT_TRUE(b.expander.level(leg::kTouchReset));
 }
 
@@ -564,6 +592,7 @@ int main(int, char**) {
   RUN_TEST(test_a_chip_that_comes_late_is_found_and_left_alone_afterwards);
   RUN_TEST(test_a_chip_found_at_start_is_not_tried_again);
   RUN_TEST(test_a_failed_try_is_followed_by_a_reset_that_is_released);
+  RUN_TEST(test_the_release_is_written_even_when_the_low_level_was_refused);
   RUN_TEST(test_a_try_is_short_even_on_a_chip_that_answers_with_nonsense);
   RUN_TEST(test_without_an_expander_the_chip_is_still_tried);
   RUN_TEST(test_the_wrap_of_the_millisecond_counter_keeps_the_pause_between_tries);

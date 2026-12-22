@@ -385,9 +385,13 @@ void setup() {
 
   power->begin((uint16_t)batteryMah, gaugeWriter, eventLog);
   eventLog.log(keyboard.begin() ? "Keyboard: answers" : "Keyboard: does not answer");
+  using board::TouchRecovery;
   eventLog.log(touchRecovery.start(millis())
-                   ? "Touch: CST66xx found"
-                   : "Touch: not found or not a CST66xx; trying again every 2 s, after a minute every 30 s");
+                   ? std::string("Touch: CST66xx found")
+                   : "Touch: not found or not a CST66xx; trying again every " +
+                         std::to_string(TouchRecovery::kFastEveryMs / 1000) + " s, after " +
+                         std::to_string(TouchRecovery::kFastForMs / 1000) + " s every " +
+                         std::to_string(TouchRecovery::kSlowEveryMs / 1000) + " s");
   motion.begin();
   modemUart.begin();
   gnssUart.begin();
