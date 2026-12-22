@@ -75,9 +75,9 @@
 #include "ShippedCatalogs.h"
 #include "Sleep.h"
 
-// The loop task's stack: 16 KB, not the Arduino core's 8 KB. A call into the card's file system (VFS, FatFs, the
-// SD driver over SPI) takes about 3 KB of it by itself, and with the reader's way down to the card on top a stack
-// overflow at the shelf's scan was seen on the device (2026-12-22, D-83). The core makes the loop task with this
+// The loop task's stack: 16 KB, not the Arduino core's 8 KB. A call into the card's file system (VFS, FatFs with its
+// long names on the stack, the SD driver over SPI) takes an estimated 2 to 3 KB of it by itself; a stack overflow
+// there at the shelf's scan was seen on the device (2026-12-22, D-83), the reader's frames on the way taking 7 KB. The core makes the loop task with this
 // size from internal RAM at start, of which the firmware's own data takes 49 KB of 320 KB; the "Loop:" line and
 // the reader's chapter line say the room left (the high-water mark). At global scope: it replaces the core's
 // weak definition.
