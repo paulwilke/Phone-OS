@@ -13,6 +13,8 @@ namespace {
 // one empty paragraph in a row, none at the start.
 class Writer {
 public:
+  // The flow is no longer than its source without the markup: room for that much once, not a string that doubles.
+  void reserve(size_t bytes) { out_.reserve(bytes); }
   void character(uint32_t cp) {
     switch (cp) {
       case ' ': case '\t': case '\r': case '\n': case 0x2002: case 0x2003: case 0x2004: case 0x2005: case 0x2006:
@@ -128,6 +130,7 @@ constexpr uint16_t kWindows1252[32] = {0x20AC, 0,      0x201A, 0x0192, 0x201E, 0
 
 std::string fromXhtml(std::string_view x) {
   Writer w;
+  w.reserve(x.size());
   int skip = 0;   // inside <head>, <script>, <style>, <svg>: nothing of it is text of the book
   int pre = 0;
   size_t pos = 0;
@@ -215,12 +218,49 @@ bool validUtf8(std::string_view text, bool sampleMayEndInside) {
   return true;
 }
 
-TextStyle textStyleOf(std::string_view sample) {
+std::string utf8FromUtf16(std::string_view bytes, bool bigEndian) {
+  std::string out;
+  out.reserve(bytes.size() + bytes.size() / 2);
+  auto unit = [&](size_t at) -> uint32_t {
+    const uint8_t a = (uint8_t)bytes[at], b = (uint8_t)bytes[at + 1];
+    return bigEndian ? (uint32_t)(a << 8 | b) : (uint32_t)(b << 8 | a);
+  };
+  size_t at = 0;
+  if (bytes.size() >= 2 && unit(0) == 0xFEFF) at = 2;
+  while (at + 1 < bytes.size()) {
+    uint32_t cp = unit(at);
+    at += 2;
+    if (cp >= 0xD800 && cp <= 0xDBFF && at + 1 < bytes.size() && unit(at) >= 0xDC00 && unit(at) <= 0xDFFF) {
+      cp = 0x10000 + ((cp - 0xD800) << 10) + (unit(at) - 0xDC00);
+      at += 2;
+    } else if (cp >= 0xD800 && cp <= 0xDFFF) {
+      cp = ui::text::kReplacementChar;
+    }
+    xml::appendUtf8(out, cp);
+  }
+  return out;
+}
+
+namespace {
+
+TextStyle::Utf16 utf16Of(std::string_view sample) {
+  if (sample.size() >= 2 && (uint8_t)sample[0] == 0xFF && (uint8_t)sample[1] == 0xFE) return TextStyle::Utf16::LittleEndian;
+  if (sample.size() >= 2 && (uint8_t)sample[0] == 0xFE && (uint8_t)sample[1] == 0xFF) return TextStyle::Utf16::BigEndian;
+  return TextStyle::Utf16::No;
+}
+
+}  // namespace
+
+TextStyle textStyleOf(std::string_view raw) {
   TextStyle style;
+  style.utf16 = utf16Of(raw);
+  std::string decoded;
+  if (style.utf16 != TextStyle::Utf16::No) decoded = utf8FromUtf16(raw, style.utf16 == TextStyle::Utf16::BigEndian);
+  const std::string_view sample = style.utf16 != TextStyle::Utf16::No ? std::string_view(decoded) : raw;
   style.windows1252 = !validUtf8(sample, true);
   // A text broken at a fixed width (as Project Gutenberg's are): most lines between 50 and 80 characters, the
   // paragraphs apart by blank lines. Verse is shorter, a file with a line per paragraph has longer lines.
-  int lines = 0, filled = 0, blank = 0;
+  int lines = 0, filled = 0, blank = 0, longer = 0;
   size_t start = 0;
   while (start < sample.size()) {
     size_t end = sample.find('\n', start);
@@ -232,14 +272,20 @@ TextStyle textStyleOf(std::string_view sample) {
     } else {
       ++lines;
       if (len >= 50 && len <= 82) ++filled;
+      if (len > 82) ++longer;
     }
     start = end + 1;
   }
   style.unwrap = lines >= 20 && filled * 10 >= lines * 6 && blank > 0;
+  // Longer than a line that was broken at a fixed width, and so longer than a line on the page at every size.
+  style.lineIsParagraph = !style.unwrap && longer * 2 > lines;
   return style;
 }
 
-std::string fromText(std::string_view text, const TextStyle& style) {
+std::string fromText(std::string_view raw, const TextStyle& style) {
+  std::string decoded;
+  if (style.utf16 != TextStyle::Utf16::No) decoded = utf8FromUtf16(raw, style.utf16 == TextStyle::Utf16::BigEndian);
+  const std::string_view text = style.utf16 != TextStyle::Utf16::No ? std::string_view(decoded) : raw;
   Writer w;
   int blankLines = 0;
   bool lineHasText = false;
@@ -258,6 +304,8 @@ std::string fromText(std::string_view text, const TextStyle& style) {
         ++blankLines;
       } else if (style.unwrap) {
         w.character(' ');
+      } else if (style.lineIsParagraph) {
+        w.endParagraph();
       } else {
         w.lineBreak();
       }

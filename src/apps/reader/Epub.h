@@ -18,7 +18,9 @@ namespace reader {
 
 class Epub {
 public:
-  static constexpr size_t kMaxChapter = 4u * 1024u * 1024u;   // one XHTML file, unpacked
+  // One XHTML file, unpacked. With its flow, the lines and the chapter before, a chapter of this size takes up to
+  // about four times as much memory at its peak: a quarter of the 8 MB of PSRAM (docs/apps/reader.md).
+  static constexpr size_t kMaxChapter = 512u * 1024u;
   static constexpr size_t kMaxPackage = 1024u * 1024u;        // the container, the package, the contents
 
   enum class Error : uint8_t {

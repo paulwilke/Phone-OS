@@ -13,6 +13,7 @@
 #include <apps/reader/Reader.h>
 #include <apps/reader/Shelf.h>
 #include <fakes/FakeConfigStore.h>
+#include <ui/Text.h>
 
 using namespace apps;
 using namespace apps::reader;
@@ -153,6 +154,115 @@ void test_a_damaged_state_file_is_ignored() {
   TEST_ASSERT_EQUAL_size_t(4, r.reader.shelf().books().size());
 }
 
+// A card that refuses to read the state file is not a card without one: the saved places are not written over,
+// and come back once the file can be read. The counter-check: a missing file is written at once.
+void test_a_state_file_that_cannot_be_read_is_never_written_over() {
+  Rig r;
+  r.reader.enter();
+  TEST_ASSERT_TRUE(r.reader.open("lang.txt"));
+  for (int i = 0; i < 4; ++i) r.reader.next();
+  r.reader.setTextSize(2);
+  const size_t page = r.reader.page();
+  r.reader.leave();
+  const std::string saved = r.state();
+  TEST_ASSERT_TRUE(saved.find("lang.txt") != std::string::npos);
+  // Another start of the device, on a card that refuses every read of it for a while.
+  Reader fresh(r.folder, r.services);
+  fresh.setArea(228, 200);
+  r.store.failNextReads(3);
+  fresh.enter();
+  TEST_ASSERT_EQUAL_INT(Shelf::kDefaultSize, fresh.textSize());
+  fresh.setTextSize(0);
+  TEST_ASSERT_TRUE(fresh.open("kurz.txt"));
+  fresh.next();
+  fresh.leave();
+  for (int i = 0; i < 10; ++i) fresh.poll(Reader::kSaveEveryMs * (i + 2));
+  TEST_ASSERT_EQUAL_STRING(saved.c_str(), r.state().c_str());   // nothing written over
+  // The card answers again: the next visit has the places and the size.
+  fresh.enter();
+  TEST_ASSERT_EQUAL_INT(2, fresh.textSize());
+  TEST_ASSERT_TRUE(fresh.open("lang.txt"));
+  TEST_ASSERT_EQUAL_size_t(page, fresh.page());
+  // The counter-check: without a state file the shelf saves.
+  FakeConfigStore store;
+  store.put("/books/kurz.txt", prose(3));
+  Folder folder(store, "/books", Folder::Names::Unicode);
+  Reader empty(folder, r.services);
+  empty.setArea(228, 200);
+  empty.enter();
+  TEST_ASSERT_TRUE(empty.open("kurz.txt"));
+  empty.leave();
+  std::string written;
+  TEST_ASSERT_TRUE(store.read("/books/reader.pos", written, 100000));
+  TEST_ASSERT_TRUE(written.find("kurz.txt") != std::string::npos);
+}
+
+// A full card refuses the save: leaving and coming back (a call) keeps the place and the size from memory, which
+// are newer than the file. A listing that fails leaves the shelf as it was.
+void test_a_refused_save_loses_nothing_while_the_device_runs() {
+  Rig r;
+  r.reader.enter();
+  TEST_ASSERT_TRUE(r.reader.open("lang.txt"));
+  r.reader.leave();
+  r.reader.enter();   // the state file exists now and has been read
+  r.store.failAllWrites(true);
+  for (int i = 0; i < 6; ++i) r.reader.next();
+  r.reader.setTextSize(0);
+  const size_t page = r.reader.page();
+  TEST_ASSERT_TRUE(page > 0);
+  r.reader.leave();   // the save is refused
+  r.reader.enter();
+  TEST_ASSERT_TRUE(r.reader.isOpen());
+  TEST_ASSERT_EQUAL_INT(0, r.reader.textSize());
+  TEST_ASSERT_EQUAL_size_t(page, r.reader.page());
+  r.reader.leave();
+  r.reader.enter();
+  r.reader.close();
+  TEST_ASSERT_TRUE(r.reader.shelf().find("lang.txt")->offset > 0);
+  // The card stops answering a listing: the shelf stays.
+  const size_t books = r.reader.shelf().books().size();
+  r.store.failLists(true);
+  r.reader.leave();
+  r.reader.enter();
+  TEST_ASSERT_EQUAL_size_t(books, r.reader.shelf().books().size());
+  TEST_ASSERT_TRUE(r.reader.shelf().find("lang.txt")->offset > 0);
+  // The card takes writes again: the place reaches it.
+  r.store.failLists(false);
+  r.store.failAllWrites(false);
+  r.reader.leave();
+  Shelf onCard(r.folder);
+  onCard.scan();
+  TEST_ASSERT_EQUAL_INT(0, onCard.textSize());
+  TEST_ASSERT_TRUE(onCard.find("lang.txt")->offset > 0);
+}
+
+// An EPUB is marked as looked into on the card before it is opened for its title: one that brings the device down
+// is not opened again at the next visit. A card that refuses the mark gets no EPUB opened.
+void test_an_epub_is_marked_on_the_card_before_it_is_opened_for_its_title() {
+  {
+    Rig r;
+    r.store.failAllWrites(true);
+    r.reader.enter();
+    r.poll(10);
+    TEST_ASSERT_EQUAL_STRING("Ein Titel", r.reader.shelf().find("kurz.txt")->title.c_str());   // text files go on
+    TEST_ASSERT_EQUAL_STRING("", r.reader.shelf().find("buch.epub")->title.c_str());       // no EPUB was opened
+  }
+  Rig r;
+  r.reader.enter();
+  // Pass by pass: whenever an EPUB has its title, the card already had its mark before.
+  for (int i = 0; i < 10; ++i) {
+    const std::string before = r.state();
+    r.poll();
+    for (const char* name : {"buch.epub", "kaputt.epub"}) {
+      const ShelfBook* b = r.reader.shelf().find(name);
+      if (b->titleKnown && before.find(name) == std::string::npos)
+        TEST_ASSERT_TRUE_MESSAGE(r.state().find(name) != std::string::npos, name);
+    }
+  }
+  TEST_ASSERT_EQUAL_STRING("Ein kleines Buch", r.reader.shelf().find("buch.epub")->title.c_str());
+  TEST_ASSERT_TRUE(r.reader.shelf().find("kaputt.epub")->titleKnown);
+}
+
 // ---- text files in parts ---------------------------------------------------------------------------------
 
 void test_a_long_text_file_is_read_in_parts_that_lose_nothing() {
@@ -178,6 +288,52 @@ void test_a_long_text_file_is_read_in_parts_that_lose_nothing() {
     TEST_ASSERT_TRUE(all.find(start, at + 1) == std::string::npos);
     TEST_ASSERT_TRUE(all.find("zu brechen.", at) < all.find('\n', at));
   }
+}
+
+// A UTF-16 file is cut into parts between whole characters, at blank lines (also of Windows line ends): nothing is
+// lost or doubled, no paragraph of two lines is cut, and the title comes from its first line.
+void test_a_long_utf16_text_file_is_read_in_parts_that_lose_nothing() {
+  for (bool big : {false, true}) {
+    FakeConfigStore store;
+    std::string utf8;
+    for (const char c : prose(400)) {
+      if (c == '\n' && !big) utf8 += '\r';   // Windows line ends in one of the two
+      utf8 += c;
+    }
+    for (size_t at; (at = utf8.find("Walde. Er")) != std::string::npos;) utf8.replace(at, 9, big ? "Walde.\nEr" : "Walde.\r\nEr");
+    std::string bytes = big ? std::string("\xfe\xff") : std::string("\xff\xfe");
+    for (size_t pos = 0; pos < utf8.size();) {
+      const uint32_t cp = ui::text::decode(utf8, pos);   // all of the first plane
+      bytes += big ? (char)(cp >> 8) : (char)(cp & 0xFF);
+      bytes += big ? (char)(cp & 0xFF) : (char)(cp >> 8);
+    }
+    store.put("/books/breit.txt", bytes);
+    Folder folder(store, "/books", Folder::Names::Unicode);
+    TextBook book(folder, "breit.txt");
+    TEST_ASSERT_EQUAL(BookError::None, book.open());
+    TEST_ASSERT_EQUAL_STRING("Ein Titel", book.firstLine().c_str());
+    TEST_ASSERT_TRUE(book.chapterCount() >= 4);
+    std::string all;
+    for (size_t c = 0; c < book.chapterCount(); ++c) {
+      std::string flow;
+      TEST_ASSERT_EQUAL(BookError::None, book.chapter(c, flow));
+      all += flow;
+    }
+    for (int i = 0; i < 400; ++i) {
+      const std::string start = "Absatz " + std::to_string(i) + ": ";
+      const size_t at = all.find(start);
+      TEST_ASSERT_TRUE_MESSAGE(at != std::string::npos, start.c_str());
+      TEST_ASSERT_TRUE(all.find(start, at + 1) == std::string::npos);
+      TEST_ASSERT_TRUE(all.find("zu brechen.", at) < all.find('\n', at));
+    }
+  }
+  // A character whose UTF-16 holds the byte of a line end (U+010A, bytes 0A 01) does not end the title.
+  FakeConfigStore store;
+  store.put("/books/c.txt", std::string("\xff\xfe\x0a\x01\x69\x00\x0a\x00\x0a\x00\x54\x00", 12));
+  Folder folder(store, "/books", Folder::Names::Unicode);
+  TextBook book(folder, "c.txt");
+  TEST_ASSERT_EQUAL(BookError::None, book.open());
+  TEST_ASSERT_EQUAL_STRING("\xc4\x8ai", book.firstLine().c_str());
 }
 
 // ---- reading ---------------------------------------------------------------------------------------------
@@ -217,6 +373,34 @@ void test_going_back_into_a_chapter_shows_its_last_page() {
   TEST_ASSERT_EQUAL_size_t(0, r.reader.chapter());
   TEST_ASSERT_EQUAL_size_t(turns - 1, r.reader.page());
   TEST_ASSERT_EQUAL_size_t(r.reader.layout().pageCount() - 1, r.reader.page());
+}
+
+// A chapter that cannot be read leaves the reader where it was, on the same page, and its error is over once
+// another chapter is read: it does not stop the turning of pages later (a chapter of pictures alone is passed
+// over). The book: a long chapter, a damaged one, a short one, one of pictures, a last one.
+void test_a_chapter_that_cannot_be_read_neither_moves_the_page_nor_stops_later_turns() {
+  Rig r;
+  std::string longText;
+  for (int i = 0; i < 30; ++i) longText += "<p>Absatz " + std::to_string(i) + ": Es war einmal ein armer Holzhacker, der wohnte vor einem grossen Walde.</p>";
+  ziptest::ZipEntryOptions damaged;
+  damaged.method = 12;
+  r.store.put("/books/luecke.epub", ziptest::epubWithChapters({longText, "<p>kaputt</p>", "<p>Kurz.</p>",
+                                                               "<p><img src=\"a.png\"/></p>", "<p>Das Ende.</p>"},
+                                                              {{}, damaged}));
+  r.reader.enter();
+  TEST_ASSERT_TRUE(r.reader.open("luecke.epub"));
+  for (int i = 0; i < 3; ++i) TEST_ASSERT_TRUE(r.reader.next());
+  TEST_ASSERT_EQUAL_size_t(3, r.reader.page());
+  TEST_ASSERT_FALSE(r.reader.goToChapter(1));
+  TEST_ASSERT_TRUE(r.reader.lastError() != BookError::None);
+  TEST_ASSERT_EQUAL_size_t(0, r.reader.chapter());
+  TEST_ASSERT_EQUAL_size_t(3, r.reader.page());   // still on its page
+  TEST_ASSERT_TRUE(r.reader.goToChapter(2));
+  TEST_ASSERT_EQUAL(BookError::None, r.reader.lastError());
+  TEST_ASSERT_FALSE(r.reader.goToChapter(1));   // an error while in chapter 2
+  TEST_ASSERT_TRUE(r.reader.next());            // the next turn is not stopped by it
+  TEST_ASSERT_EQUAL_size_t(4, r.reader.chapter());
+  TEST_ASSERT_EQUAL(BookError::None, r.reader.lastError());
 }
 
 void test_the_place_is_kept_when_the_page_is_left_and_on_another_reader() {
@@ -336,9 +520,14 @@ int main(int, char**) {
   RUN_TEST(test_titles_are_found_one_a_pass_and_kept);
   RUN_TEST(test_a_replaced_file_forgets_its_place);
   RUN_TEST(test_a_damaged_state_file_is_ignored);
+  RUN_TEST(test_a_state_file_that_cannot_be_read_is_never_written_over);
+  RUN_TEST(test_a_refused_save_loses_nothing_while_the_device_runs);
+  RUN_TEST(test_an_epub_is_marked_on_the_card_before_it_is_opened_for_its_title);
   RUN_TEST(test_a_long_text_file_is_read_in_parts_that_lose_nothing);
+  RUN_TEST(test_a_long_utf16_text_file_is_read_in_parts_that_lose_nothing);
   RUN_TEST(test_pages_turn_through_the_chapters_of_an_epub);
   RUN_TEST(test_going_back_into_a_chapter_shows_its_last_page);
+  RUN_TEST(test_a_chapter_that_cannot_be_read_neither_moves_the_page_nor_stops_later_turns);
   RUN_TEST(test_the_place_is_kept_when_the_page_is_left_and_on_another_reader);
   RUN_TEST(test_the_place_is_saved_every_minute_while_reading);
   RUN_TEST(test_a_larger_text_keeps_the_place);

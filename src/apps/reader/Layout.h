@@ -58,6 +58,8 @@ public:
 
   // Lays out the whole flow. `hyphenate` may be empty: then words break only where the text itself allows it.
   void build(const std::string& flow, const Style& style, Hyphenate hyphenate);
+  // Gives back the memory of the lines and pages; pageCount() is 0 until the next build().
+  void clear();
 
   size_t pageCount() const { return pages_.size(); }
   // The byte offset in the flow where a page starts.

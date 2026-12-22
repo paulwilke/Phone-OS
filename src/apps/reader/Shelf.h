@@ -42,8 +42,14 @@ public:
 
   explicit Shelf(Folder& folder) : folder_(folder) {}
 
-  // Reads the folder and the state file. The books come in the order of the shelf: the one read last first, then
-  // the ones never read by title, without regard to case.
+  // Reads the folder, and the state file the first time. The books come in the order of the shelf: the one read last
+  // first, then the ones never read by title, without regard to case.
+  //
+  // What the shelf holds is never thrown away by a card that does not answer: a listing that fails leaves the shelf
+  // as it is; once the state file has been read, a later scan takes the places from memory (they are as new as the
+  // file or newer, when a save was refused), and the file is read again only while it could not be read. A state
+  // file that the folder lists but that cannot be read (tried three times) is never written over: save() refuses
+  // until a scan has read it, so a refused read costs the places of this visit at most, never the saved ones.
   void scan();
   std::vector<ShelfBook>& books() { return books_; }
   ShelfBook* find(const std::string& name);
@@ -53,7 +59,8 @@ public:
 
   // The book was opened: it goes to the top.
   void touch(ShelfBook& book);
-  // Writes the state file when something changed. False when the card refused it (it stays to be written).
+  // Writes the state file when something changed. False when the card refused it (it stays to be written), and
+  // while the file the card has could not be read (see scan()).
   bool save();
   bool dirty() const { return dirty_; }
   void markDirty() { dirty_ = true; }
@@ -64,13 +71,14 @@ public:
 
 private:
   void sort();
-  void load(std::vector<ShelfBook>& saved);
+  bool load(std::vector<ShelfBook>& saved);
 
   Folder& folder_;
   std::vector<ShelfBook> books_;
   int size_ = kDefaultSize;
   uint32_t counter_ = 0;
   bool dirty_ = false;
+  bool loaded_ = false;   // the state file was read, or the folder had none: the places in memory are the truth
 };
 
 }  // namespace reader

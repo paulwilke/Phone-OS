@@ -44,6 +44,10 @@ FONTS = [
 LETTERS_ONLY = {"book-small", "book-large"}
 # Blank columns after a symbol: the letters carry their spacing in their advance.
 SYMBOL_GAP = {"small": 1, "text": 1, "tile": 2, "large": 2}
+# Letters whose accent the Helvetica files draw a row above every other letter (the ring of the Czech capital U):
+# the blank row between the accent and the letter is taken out instead, so that one letter of one language does
+# not make the line of every font on every screen a pixel taller.
+SQUEEZE = {0x016E}
 
 NOTICE = """\
 // Copyright 1984-1989, 1994 Adobe Systems Incorporated. Copyright 1988, 1994 Digital Equipment
@@ -186,6 +190,22 @@ def build(kind, cpp_name, bdf_name, symbol_sets):
     unused = set(art) - set(symbols) if kind not in LETTERS_ONLY else set()
     if unused:
         raise FontError(f"{SYMBOL_FILE}: font {kind} draws symbols charset.txt does not know: {sorted(unused)}")
+
+    # A SQUEEZE letter that reaches above all the others loses blank rows inside it (between its accent and the
+    # letter), as many as it reaches above them, and moves down by as many.
+    highest = min(e[3] for e in entries if e[0] not in SQUEEZE)
+    for i, (code, rows, xo, yo, adv) in enumerate(entries):
+        if code not in SQUEEZE or yo >= highest:
+            continue
+        rows = list(rows)
+        inked = [k for k, r in enumerate(rows) if any(r)]
+        for k in range(len(rows) - 1, -1, -1):
+            if yo >= highest:
+                break
+            if not any(rows[k]) and inked and inked[0] < k < inked[-1]:
+                del rows[k]
+                yo += 1
+        entries[i] = (code, rows, xo, yo, adv)
 
     # Some accents reach above the font's ascent or below its descent; the line grows
     # to hold them, so that nothing a font draws is outside its line.

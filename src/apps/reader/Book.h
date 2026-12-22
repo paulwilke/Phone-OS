@@ -92,6 +92,7 @@ private:
   size_t parts_ = 0;
   flow::TextStyle style_;
   std::string firstLine_;
+  bool utf16PartStart(uint64_t nominal, const std::string& window, uint64_t& at) const;
 };
 
 // "book.epub" and "book.txt", in any case.

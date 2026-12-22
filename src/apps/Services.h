@@ -92,12 +92,19 @@ public:
 
   // The files of the folder (no directories); empty when the folder does not exist yet.
   std::vector<Entry> list() {
-    std::vector<FileEntry> all;
     std::vector<Entry> out;
-    if (!store_.list(dir_, all)) return out;
+    list(out);
+    return out;
+  }
+  // The same, false when the card gave no listing (a missing folder or a card that did not answer): `out` is
+  // empty then, which a caller must not take for a folder without files.
+  bool list(std::vector<Entry>& out) {
+    out.clear();
+    std::vector<FileEntry> all;
+    if (!store_.list(dir_, all)) return false;
     for (const FileEntry& e : all)
       if (!e.isDir && valid(e.name)) out.push_back({e.name, (int64_t)e.size});
-    return out;
+    return true;
   }
   int64_t size(const std::string& name) { return valid(name) ? store_.fileSize(path(name)) : -1; }
   bool read(const std::string& name, uint64_t offset, std::string& out, size_t max) {

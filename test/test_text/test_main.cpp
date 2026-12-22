@@ -168,7 +168,7 @@ void test_decode_always_makes_progress_on_every_byte_pair() {
 void test_every_font_has_exactly_the_characters_of_the_charset() {
   std::set<uint32_t> symbols;
   const std::set<uint32_t> wanted = charsetFromFile(&symbols);
-  TEST_ASSERT_EQUAL(240, wanted.size());   // 228, the power symbol and the eleven marks of books (D-83)
+  TEST_ASSERT_EQUAL(241, wanted.size());   // 228, the power symbol, the eleven marks of books and the capital Ů (D-83)
   TEST_ASSERT_EQUAL(11, symbols.size());
   for (FontSize s : kSizes) {
     const Font& f = font(s);
@@ -244,8 +244,8 @@ void test_a_font_lookup_does_not_confuse_neighbouring_ranges() {
     TEST_ASSERT_TRUE(f.find(0x151) == nullptr);
     TEST_ASSERT_TRUE(f.find(0x152) != nullptr && f.find(0x155) != nullptr);
     TEST_ASSERT_TRUE(f.find(0x156) == nullptr);
-    TEST_ASSERT_TRUE(f.find(0x16E) == nullptr);   // the capital U with ring is left out (D-60)
-    TEST_ASSERT_TRUE(f.find(0x16F) != nullptr);
+    TEST_ASSERT_TRUE(f.find(0x16D) == nullptr);
+    TEST_ASSERT_TRUE(f.find(0x16E) != nullptr && f.find(0x16F) != nullptr);   // the capital U with ring since D-83
     TEST_ASSERT_TRUE(f.find(0x177) == nullptr);
     TEST_ASSERT_TRUE(f.find(0x178) != nullptr);
     TEST_ASSERT_TRUE(f.find(0x179) == nullptr);

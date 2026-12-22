@@ -46,6 +46,9 @@ struct ZipEntryOptions {
   bool deflate = false;
   bool encrypted = false;
   uint16_t method = 0xFFFF;   // 0xFFFF: from `deflate`
+  // Sizes the directory gives instead of the true ones (a damaged or crafted directory); -1: the true ones.
+  int64_t directoryPacked = -1;
+  int64_t directorySize = -1;
 };
 
 class ZipBuilder {
@@ -56,7 +59,9 @@ public:
     const bool deflate = options.deflate;
     const std::string packed = deflate ? deflateFixed(data) : data;
     Item item{name, (uint16_t)(options.method != 0xFFFF ? options.method : deflate ? 8 : 0), options.encrypted,
-              (uint32_t)packed.size(), (uint32_t)data.size(), (uint32_t)body_.size()};
+              (uint32_t)packed.size(), (uint32_t)data.size(), (uint32_t)body_.size(),
+              options.directoryPacked >= 0 ? (uint32_t)options.directoryPacked : (uint32_t)packed.size(),
+              options.directorySize >= 0 ? (uint32_t)options.directorySize : (uint32_t)data.size()};
     u32(body_, 0x04034b50);
     u16(body_, 20);
     u16(body_, item.encrypted ? 1 : 0);
@@ -85,8 +90,8 @@ public:
       u16(out, item.method);
       u32(out, 0);
       u32(out, 0);
-      u32(out, item.packed);
-      u32(out, item.size);
+      u32(out, item.directoryPacked);
+      u32(out, item.directorySize);
       u16(out, (uint16_t)item.name.size());
       u16(out, 0);
       u16(out, 0);
@@ -117,6 +122,8 @@ private:
     uint32_t packed;
     uint32_t size;
     uint32_t local;
+    uint32_t directoryPacked;
+    uint32_t directorySize;
   };
   static void u16(std::string& s, uint16_t v) {
     s += (char)(v & 0xFF);
@@ -139,9 +146,11 @@ public:
     if (unreadable_ || offset > data_.size() || n > data_.size() - offset) return false;
     out.assign(data_, (size_t)offset, n);
     ++reads;
+    if (n > largestRead) largestRead = n;
     return true;
   }
   int reads = 0;
+  size_t largestRead = 0;
 
 private:
   std::string data_;
@@ -181,6 +190,31 @@ inline std::string smallEpub(int chapters = 2, bool deflate = true, const std::s
           {deflate});
   zip.add("OEBPS/nav.xhtml", "<html xmlns:epub=\"http://www.idpf.org/2007/ops\"><body>" + nav + "</body></html>", {deflate});
   if (!extraName.empty()) zip.add(extraName, extraData, {deflate});
+  return zip.build();
+}
+
+// An EPUB 3 whose chapters have the given bodies (the XHTML inside <body>), each stored with its own options.
+inline std::string epubWithChapters(const std::vector<std::string>& bodies,
+                                    const std::vector<ZipEntryOptions>& options = {}) {
+  ZipBuilder zip;
+  zip.add("mimetype", "application/epub+zip");
+  zip.add("META-INF/container.xml",
+          "<?xml version=\"1.0\"?><container version=\"1.0\" xmlns=\"urn:oasis:names:tc:opendocument:xmlns:container\">"
+          "<rootfiles><rootfile full-path=\"content.opf\" media-type=\"application/oebps-package+xml\"/></rootfiles>"
+          "</container>");
+  std::string manifest, spine;
+  for (size_t i = 0; i < bodies.size(); ++i) {
+    const std::string n = std::to_string(i + 1);
+    manifest += "<item id=\"c" + n + "\" href=\"c" + n + ".xhtml\" media-type=\"application/xhtml+xml\"/>";
+    spine += "<itemref idref=\"c" + n + "\"/>";
+    zip.add("c" + n + ".xhtml", "<html xmlns=\"http://www.w3.org/1999/xhtml\"><body>" + bodies[i] + "</body></html>",
+            i < options.size() ? options[i] : ZipEntryOptions{});
+  }
+  zip.add("content.opf",
+          "<?xml version=\"1.0\"?><package xmlns=\"http://www.idpf.org/2007/opf\" version=\"3.0\">"
+          "<metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>Kapitel</dc:title>"
+          "<dc:language>de</dc:language></metadata><manifest>" + manifest + "</manifest><spine>" + spine +
+              "</spine></package>");
   return zip.build();
 }
 

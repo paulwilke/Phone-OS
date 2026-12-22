@@ -39,6 +39,7 @@ char 0160   # Š
 char 0161   # š
 char 0164   # Ť
 char 0165   # ť
+char 016E   # Ů
 char 016F   # ů
 char 017D   # Ž
 char 017E   # ž
