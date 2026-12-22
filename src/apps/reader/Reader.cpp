@@ -56,6 +56,7 @@ void Reader::poll(uint32_t nowMs) {
     ++waitPasses_;
     const bool failed = waitFailed_;
     const bool fallback = waitFallback_;
+    const bool opening = waitOpening_;
     bool shown = show(waitChapter_, waitDirection_);
     skipped_ = skipped_ || (shown && !waiting_ && failed);
     if (!waiting_) {
@@ -63,11 +64,12 @@ void Reader::poll(uint32_t nowMs) {
         services_.log("Reader: reached after " + std::to_string(waitPasses_) + " passes of the loop, " +
                       std::to_string(services_.uptimeMs() - waitStartMs_) + " ms");
       if (!shown && fallback && error_ != BookError::Unreadable) {
+        waitFallback_ = false;   // the start is the last try, also when it has to wait
         wantOffset_ = 0;
         shown = show(0, 1);
         skipped_ = shown;
       }
-      if (!shown && !waiting_ && fallback) {
+      if (!shown && !waiting_ && opening) {
         if (error_ == BookError::None) error_ = BookError::Empty;
         services_.log(std::string("Reader: a book could not be opened: ") + errorName(error_));
         book_.reset();
@@ -142,6 +144,7 @@ bool Reader::open(const std::string& name) {
   bool shown = show(chapter, 1);
   if (waiting_) {
     waitFallback_ = true;
+    waitOpening_ = true;
     return true;
   }
   if (!shown && chapter > 0 && error_ != BookError::Unreadable) {
@@ -149,7 +152,10 @@ bool Reader::open(const std::string& name) {
     wantOffset_ = 0;
     shown = show(0, 1);
     skipped_ = shown;
-    if (waiting_) return true;
+    if (waiting_) {
+      waitOpening_ = true;
+      return true;
+    }
   }
   if (!shown) {
     if (error_ == BookError::None) error_ = BookError::Empty;
@@ -182,6 +188,7 @@ bool Reader::show(size_t chapter, int direction) {
       skipped_ = failed;
       waitFailed_ = false;
       waitFallback_ = false;
+      waitOpening_ = false;
       ensureLayout();
       return true;
     }
@@ -214,6 +221,7 @@ void Reader::close() {
   waiting_ = false;
   waitFailed_ = false;
   waitFallback_ = false;
+  waitOpening_ = false;
   skipped_ = false;
   shelf_.save();
   savedMs_ = nowMs_;

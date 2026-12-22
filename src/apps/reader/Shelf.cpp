@@ -190,6 +190,7 @@ void Shelf::scan() {
       read = load(saved);
     }
     loaded_ = read || !there;   // no file yet: nothing to lose
+    absentSeen_ = !there;
     if (loaded_) {
       // The file's places, and those of books read in this run that it does not have yet.
       for (ShelfBook& k : known_) {
@@ -233,6 +234,11 @@ void Shelf::scan() {
     }
     books_.push_back(std::move(b));
   }
+  for (ShelfBook& k : known_) {
+    bool listed = false;
+    for (const Folder::Entry& e : entries) listed = listed || e.name == k.name;
+    k.missed = listed ? 0 : (uint8_t)std::min(k.missed + 1, 255);
+  }
   sort();
 }
 
@@ -249,13 +255,32 @@ bool Shelf::save() {
   if (!dirty_) return true;
   remember();                   // kept in memory, to be written once the file can be
   if (!loaded_) return false;   // the card has a state file that could not be read: it is not written over
+  if (absentSeen_) {
+    // The scan found no state file. The card is asked once more before anything is written: if it has one after
+    // all, its places come first, and this visit's go with them for the books it does not have.
+    std::vector<ShelfBook> saved;
+    const bool there = folder_.size(kStateFile) >= 0;
+    if (load(saved)) {
+      for (ShelfBook& k : known_) {
+        bool inFile = false;
+        for (const ShelfBook& s : saved) inFile = inFile || s.name == k.name;
+        if (!inFile) saved.push_back(std::move(k));
+      }
+      known_ = std::move(saved);
+    } else if (there) {
+      loaded_ = false;   // there, and not readable: the next scan reads it, or heals it (scan())
+      absentSeen_ = false;
+      return false;
+    }
+  }
   std::string text = "reader 1\nsize " + std::to_string(size_) + "\n";
   std::vector<ShelfBook> kept;
   for (ShelfBook& b : known_) {
     if (!b.titleKnown && b.lastRead == 0) continue;
     if (kept.size() >= kMaxBooks) break;
-    // A book the last listing did not show is kept while the card still has it under its name and size.
-    if (!find(b.name) && folder_.size(b.name) != b.bytes) continue;
+    // A book the listings did not show is kept while the card still has it under its name and size, and until
+    // kMissedListings listings in a row left it out.
+    if (!find(b.name) && b.missed >= kMissedListings && folder_.size(b.name) != b.bytes) continue;
     kept.push_back(std::move(b));
   }
   known_ = std::move(kept);
@@ -265,6 +290,7 @@ bool Shelf::save() {
             clean(b.title) + "\n";
   }
   if (!folder_.write(kStateFile, text)) return false;
+  absentSeen_ = false;
   dirty_ = false;
   return true;
 }

@@ -32,6 +32,7 @@ struct ShelfBook {
   uint32_t offset = 0;
   uint16_t perMille = 0;     // how far it was read, 0 to 1000
   uint32_t lastRead = 0;     // 0: never opened
+  uint8_t missed = 0;        // listings in a row that did not show it (in memory only)
 };
 
 class Shelf {
@@ -44,6 +45,10 @@ public:
   // After this many visits at which the state file could not be read it is written anew from what the shelf
   // holds: a file that can never be read (a bad block) must not stop the places from being saved for good.
   static constexpr int kUnreadableVisits = 3;
+  // A book's line goes from the state file only after this many listings in a row did not show it and the card
+  // does not give its size: a card that cuts a listing short and refuses a size answers like a card without the
+  // book, and one such answer must not cost a place.
+  static constexpr int kMissedListings = 3;
 
   Shelf(Folder& folder, Services& services) : folder_(folder), services_(services) {}
 
@@ -57,7 +62,8 @@ public:
   // and a book missing from a listing keeps its place in memory for when it is listed again. A state file that
   // cannot be read (tried three times) is never written over: save() refuses until a scan has read it, so a refused
   // read costs the places of this visit at most, never the saved ones; after kUnreadableVisits such visits it is
-  // written anew, and the log says so.
+  // written anew, and the log says so. A state file the scan found nowhere (not listed, no size, no text) is asked
+  // for once more by the first save before it is written: a card may have refused all three.
   void scan();
   std::vector<ShelfBook>& books() { return books_; }
   ShelfBook* find(const std::string& name);
@@ -93,6 +99,7 @@ private:
   uint32_t counter_ = 0;
   bool dirty_ = false;
   bool loaded_ = false;   // the state file was read, or the folder had none: the places in memory are the truth
+  bool absentSeen_ = false;   // the scan found no state file, and nothing was written since
 };
 
 }  // namespace reader
