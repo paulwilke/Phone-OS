@@ -3,6 +3,8 @@
 #include "apps/reader/Hyphenator.h"
 #include "ui/Fonts.h"
 
+#include <algorithm>
+
 namespace apps {
 namespace reader {
 
@@ -172,8 +174,11 @@ bool Reader::show(size_t chapter, int direction) {
   error_ = BookError::None;
   skipped_ = false;
   bool failed = false;
+  // The work of this call, the way to far parts and the parts that failed together: a book of many damaged parts is
+  // passed a step a pass, like a long way to one part.
+  uint64_t budget = kStepBytes;
   for (;;) {
-    if (!book_->prepare(chapter, kStepBytes)) {
+    if (budget == 0 || !book_->prepare(chapter, budget)) {
       if (!resuming) {
         waitStartMs_ = services_.uptimeMs();
         waitPasses_ = 0;
@@ -194,10 +199,17 @@ bool Reader::show(size_t chapter, int direction) {
     }
     if (error_ == BookError::Unreadable) break;   // the card did not answer: stay, and say so
     if (error_ != BookError::None) failed = true;
+    // A failed try costs about the part it read, at least a little, so that the tries a call makes are bounded.
+    const uint64_t cost = std::max<uint64_t>(book_->weight(chapter), kStepBytes / 32);
+    budget = cost >= budget ? 0 : budget - cost;
     if (direction == 0) break;
     if (direction > 0) {
-      if (chapter + 1 >= book_->chapterCount()) break;
-      ++chapter;
+      // Damaged data: the rest of that chapter of the book lies behind it and is passed over without reading.
+      const bool damaged = error_ == BookError::NotEpub || error_ == BookError::TooLarge;
+      size_t next = chapter + 1;
+      while (damaged && next < book_->chapterCount() && !book_->startsChapter(next)) ++next;
+      if (next >= book_->chapterCount()) break;
+      chapter = next;
       wantOffset_ = 0;
       wantLast_ = false;
     } else {

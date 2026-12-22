@@ -51,9 +51,10 @@ public:
   virtual std::string chapterTitle(size_t chapter) const = 0;
   // A chapter of the book's own, not a further part of one: only these are in the contents.
   virtual bool startsChapter(size_t) const { return true; }
-  // Gets ready to read `chapter` with at most about `budget` bytes of work now. True once chapter() costs no more
-  // than the chapter itself; false while more passes of the loop are needed (far into a long EPUB chapter).
-  virtual bool prepare(size_t, uint64_t) { return true; }
+  // Gets ready to read `chapter` with at most about `budget` bytes of work now, and takes what it spent off
+  // `budget`. True once chapter() costs no more than the chapter itself; false while more passes of the loop are
+  // needed (far into a long EPUB chapter).
+  virtual bool prepare(size_t, uint64_t&) { return true; }
   // The language of the text, as a tag ("de", "cs-CZ"); empty when the book does not say.
   virtual std::string language() const = 0;
   virtual BookError chapter(size_t index, std::string& flow) = 0;
@@ -68,7 +69,7 @@ public:
   uint64_t weight(size_t chapter) const override;
   std::string chapterTitle(size_t chapter) const override;
   bool startsChapter(size_t chapter) const override { return chapter < sections_.size() && sections_[chapter].part == 0; }
-  bool prepare(size_t chapter, uint64_t budget) override;
+  bool prepare(size_t chapter, uint64_t& budget) override;
   std::string language() const override { return epub_.language(); }
   BookError chapter(size_t index, std::string& flow) override;
 

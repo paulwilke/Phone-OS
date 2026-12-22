@@ -11,6 +11,8 @@
 // There are no other control characters, no tabs, no runs of spaces and no space at either end of a line.
 // Pictures, tables, styles and links are dropped: the screen has one weight of one face.
 
+#include "apps/reader/Xml.h"
+
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -60,23 +62,32 @@ public:
 private:
   // Text that may end in the middle of a character or an entity waits for the next piece.
   static constexpr size_t kHold = 16;
+  // The opening of a tag kept when the tag is too long ("</" and the name): longer names are none the flow knows.
+  static constexpr size_t kMaxName = 64;
   // Where a tag, comment or section ends, read a byte at a time, so that it can go on in the next piece.
   struct TagEnd {
     enum class Kind : uint8_t { Tag, Comment, Section, Other };
     Kind kind = Kind::Tag;
     char quote = 0;
-    uint8_t run = 0;   // '-' or ']' just before
+    uint8_t run = 0;      // '-' or ']' just before
+    bool slash = false;   // a tag: '/' just before, outside quotes ("/>")
     // The bytes of the opening ("<", "<!--", ...) at the start of `rest`, which has at least 9 bytes.
     size_t begin(std::string_view rest);
     // True at the last byte.
     bool step(char c);
   };
   void process(bool final);
+  // What a tag does to the flow (a paragraph, a heading, a part left out).
+  void apply(const xml::Tag& t);
+  // A tag of more than kMaxTag bytes is left out but for what it does: its name (from its first bytes), whether
+  // it closes, and whether it ends in "/>".
+  void applyLong(const TagEnd& end);
 
   std::unique_ptr<Writer> w_;
   std::string pending_;   // bytes fed and not taken yet: an unfinished tag, or the held text
   bool dropping_ = false; // inside a tag of more than kMaxTag bytes: passed over up to its end
   TagEnd drop_;
+  std::string dropName_;   // the dropped tag's opening: "<name" or "</name", empty when it is not a tag
   int skip_ = 0;          // inside <head>, <script>, <style>, <svg>: nothing of it is text of the book
   int pre_ = 0;
   uint64_t taken_ = 0;

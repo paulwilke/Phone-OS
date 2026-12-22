@@ -292,6 +292,7 @@ void test_a_short_listing_costs_no_place() {
 void test_a_state_file_the_card_hides_at_a_start_is_asked_for_again_before_it_is_written() {
   Rig r;
   r.reader.enter();
+  TEST_ASSERT_TRUE(r.reader.open("kurz.txt"));   // in the file at its start
   TEST_ASSERT_TRUE(r.reader.open("lang.txt"));
   for (int i = 0; i < 6; ++i) r.reader.next();
   r.reader.leave();
@@ -305,11 +306,26 @@ void test_a_state_file_the_card_hides_at_a_start_is_asked_for_again_before_it_is
   fresh.enter();
   TEST_ASSERT_EQUAL_UINT32(0, fresh.shelf().find("lang.txt")->offset);   // not known in this visit
   r.store.refuseReads("");
+  // The child picks a size and reads in another book; closing it saves (the first save), the titles of the EPUBs
+  // are looked for (more saves), and leaving saves again: the file's places stay, and so does this visit's reading
+  // and its size.
+  const int size = fresh.textSize() == 0 ? 2 : 0;
+  fresh.setTextSize(size);
   TEST_ASSERT_TRUE(fresh.open("kurz.txt"));
   fresh.next();
+  const uint32_t read = fresh.shelf().find("kurz.txt")->offset;
+  TEST_ASSERT_TRUE(read > 0);
+  fresh.close();
+  for (int i = 0; i < 4; ++i) fresh.poll(Reader::kSaveEveryMs * (i + 2));
+  TEST_ASSERT_TRUE(fresh.shelf().find("buch.epub")->titleKnown);
+  TEST_ASSERT_TRUE(fresh.shelf().find("lang.txt")->offset > 0);   // shown again from the file
+  fresh.leave();
+  fresh.enter();
   fresh.leave();
   TEST_ASSERT_EQUAL_STRING(before.c_str(), r.line("lang.txt").c_str());
-  TEST_ASSERT_FALSE(r.line("kurz.txt").empty());
+  TEST_ASSERT_TRUE(r.line("kurz.txt").find("\t" + std::to_string(read) + "\t") != std::string::npos);
+  TEST_ASSERT_TRUE(r.state().find("size " + std::to_string(size) + "\n") != std::string::npos);
+  TEST_ASSERT_EQUAL_STRING("kurz.txt", fresh.shelf().books()[0].name.c_str());   // read last, first on the shelf
   // The same, and at the save the card gives the file's size but still not its text: it is not written over.
   const std::string whole = (r.store.refuseReads(""), r.state());
   Reader again(r.folder, r.services);
@@ -727,6 +743,86 @@ void test_a_place_far_into_a_long_chapter_is_reached_over_several_passes() {
   r.store.failNextReads(0);
 }
 
+// A chapter whose data stops early but whose directory claims 8 MB (64 parts), then a short one: opening it reads
+// the damaged part once and passes over the rest of that chapter without reading, to the next. Many damaged
+// chapters in a row are passed a step a pass of the loop, never all in one call.
+void test_damaged_chapters_are_passed_over_with_bounded_work_a_call() {
+  Rig r;
+  ziptest::ZipEntryOptions claims;
+  claims.deflate = true;
+  claims.directorySize = 8 * 1024 * 1024;
+  r.store.put("/books/kaputt-lang.epub", ziptest::epubWithChapters({novel(100 * 1024), "<p>Ende.</p>"}, {claims, {}}));
+  r.reader.enter();
+  uint64_t before = r.store.bytesRead();
+  TEST_ASSERT_TRUE(r.reader.open("kaputt-lang.epub"));
+  TEST_ASSERT_FALSE(r.reader.waiting());
+  TEST_ASSERT_TRUE(r.reader.skipped());
+  TEST_ASSERT_EQUAL_size_t(r.reader.chapterCount() - 1, r.reader.chapter());
+  TEST_ASSERT_TRUE_MESSAGE(r.store.bytesRead() - before < 1024 * 1024, std::to_string(r.store.bytesRead() - before).c_str());
+  TEST_ASSERT_TRUE(r.services.count("could not be read") <= 2);
+  r.reader.close();
+  // Parts of pictures only are no damage: the text after them in the same chapter is still found.
+  std::string pictures;
+  while (pictures.size() < 300 * 1024) pictures += "<div><img src=\"bild.png\" alt=\"\"/></div>\n";
+  r.store.put("/books/bilderbuch.epub", ziptest::epubWithChapters({pictures + novel(300 * 1024), "<p>Danach.</p>"}));
+  r.reader.leave();
+  r.reader.enter();
+  TEST_ASSERT_TRUE(r.reader.open("bilderbuch.epub"));
+  while (r.reader.waiting()) r.poll();
+  TEST_ASSERT_TRUE(r.reader.chapter() > 0 && r.reader.chapter() < r.reader.chapterCount() - 1);
+  r.reader.close();
+  // A hundred damaged chapters (a method the reader does not know), then a good one: a step a pass.
+  std::vector<std::string> bodies(100, "<p>kaputt</p>");
+  bodies.push_back("<p>Endlich.</p>");
+  ziptest::ZipEntryOptions unknown;
+  unknown.method = 12;
+  std::vector<ziptest::ZipEntryOptions> options(100, unknown);
+  options.push_back({});
+  r.store.put("/books/hundert.epub", ziptest::epubWithChapters(bodies, options));
+  r.reader.leave();
+  r.reader.enter();
+  TEST_ASSERT_TRUE(r.reader.open("hundert.epub"));
+  TEST_ASSERT_TRUE(r.reader.waiting());
+  int passes = 0;
+  while (r.reader.waiting() && passes < 50) {
+    r.poll();
+    ++passes;
+  }
+  TEST_ASSERT_TRUE(passes >= 2);
+  TEST_ASSERT_FALSE(r.reader.waiting());
+  TEST_ASSERT_EQUAL_size_t(100, r.reader.chapter());
+  TEST_ASSERT_TRUE(r.reader.skipped());
+  // Back into a long chapter whose last parts lie behind the end of its data: each part tried is a new way from
+  // the chapter's start, and the ways of one pass share its budget. The bytes a pass reads stay bounded (the
+  // chapter is packed without back references, so its bytes on the card are about its XHTML).
+  ziptest::ZipEntryOptions literal;
+  literal.deflate = true;
+  literal.directorySize = 2 * 1024 * 1024;
+  r.store.put("/books/rueckwaerts.epub", ziptest::epubWithChapters({novel(1536 * 1024), "<p>Ende.</p>"}, {literal, {}}));
+  r.reader.leave();
+  r.reader.enter();
+  TEST_ASSERT_TRUE(r.reader.open("rueckwaerts.epub"));
+  const size_t last = r.reader.chapterCount() - 1;
+  while (r.reader.waiting()) r.poll();
+  TEST_ASSERT_TRUE(r.reader.goToChapter(last));
+  while (r.reader.waiting()) r.poll();
+  r.reader.previous();
+  uint64_t most = 0, total = 0;   // bytes read in the slowest pass, and in all
+  int back = 0;
+  for (; back < 200 && r.reader.waiting(); ++back) {
+    const uint64_t at = r.store.bytesRead();
+    r.poll();
+    most = std::max(most, r.store.bytesRead() - at);
+    total += r.store.bytesRead() - at;
+  }
+  TEST_ASSERT_FALSE(r.reader.waiting());
+  TEST_ASSERT_TRUE(r.reader.chapter() < last - 1);   // a part before the end of the data
+  // The budget of a pass, and what its last step goes past it to the end of a part (here 29 KB; 127 KB more
+  // when a pass does not take off what its way to a part spent).
+  TEST_ASSERT_TRUE_MESSAGE(most <= Reader::kStepBytes + 64 * 1024, std::to_string(most).c_str());
+  TEST_ASSERT_TRUE(total / (uint64_t)back <= Reader::kStepBytes);
+}
+
 // A book whose place is far into a chapter that ends early (its data stops before the size the directory gives),
 // and whose start is pictures only: the place cannot be reached, nor can anything from the start on, and the way
 // from the start waits too. The book is closed with the reason, after a bounded number of passes, not tried again
@@ -889,6 +985,7 @@ int main(int, char**) {
   RUN_TEST(test_a_novel_in_one_file_reads_through_in_parts);
   RUN_TEST(test_a_place_far_into_a_long_chapter_is_reached_over_several_passes);
   RUN_TEST(test_a_book_that_cannot_be_read_from_its_place_or_its_start_is_closed);
+  RUN_TEST(test_damaged_chapters_are_passed_over_with_bounded_work_a_call);
   RUN_TEST(test_the_place_is_kept_when_the_page_is_left_and_on_another_reader);
   RUN_TEST(test_the_place_is_saved_every_minute_while_reading);
   RUN_TEST(test_a_larger_text_keeps_the_place);

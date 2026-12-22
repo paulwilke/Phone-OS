@@ -3,6 +3,8 @@
 #include "apps/reader/Flow.h"
 #include "apps/reader/Xml.h"
 
+#include <algorithm>
+
 namespace apps {
 namespace reader {
 
@@ -116,15 +118,24 @@ Epub::Error Epub::package() {
       ncxId = xml::attr(t, "toc");
     } else if (xml::is(t, "itemref")) {
       if (xml::attr(t, "linear") != "no") spine.push_back(xml::attr(t, "idref"));
+      if (spine.size() > kMaxSections) return Error::NotEpub;
     }
   }
+  // The manifest by id (the first of an id, as a reader of the package in order finds it).
+  std::vector<uint32_t> byId(manifest.size());
+  for (uint32_t i = 0; i < byId.size(); ++i) byId[i] = i;
+  std::stable_sort(byId.begin(), byId.end(), [&](uint32_t a, uint32_t b) { return manifest[a].id < manifest[b].id; });
+  size_t sections = 0;
   for (const std::string& id : spine) {
-    for (const Item& item : manifest) {
-      if (item.id != id) continue;
-      const Zip::Entry* file = zip_.find(item.href);
-      if (file) chapters_.push_back({item.href, file->size, std::string()});
-      break;
-    }
+    const auto at = std::lower_bound(byId.begin(), byId.end(), id,
+                                     [&](uint32_t i, const std::string& v) { return manifest[i].id < v; });
+    if (at == byId.end() || manifest[*at].id != id) continue;
+    const Item& item = manifest[*at];
+    const Zip::Entry* file = zip_.find(item.href);
+    if (!file) continue;
+    chapters_.push_back({item.href, file->size, Zip::plausible(*file), std::string()});
+    sections += parts(chapters_.size() - 1);
+    if (sections > kMaxSections) return Error::NotEpub;
   }
   if (chapters_.empty()) return Error::NoChapters;
   // The table of contents only gives the chapters their titles; a missing or broken one costs nothing else.
@@ -147,16 +158,20 @@ void Epub::contents(const std::string& path, bool nav) {
   const Zip::Entry* entry = zip_.find(path);
   std::string x;
   if (!entry || zip_.read(*entry, x, kMaxPackage) != Zip::Error::None) return;
+  // The chapters by path (the first of a path, as in the spine's order), so that each name of the contents is one
+  // search, however many there are.
+  std::vector<uint32_t> byPath(chapters_.size());
+  for (uint32_t i = 0; i < byPath.size(); ++i) byPath[i] = i;
+  std::stable_sort(byPath.begin(), byPath.end(), [&](uint32_t a, uint32_t b) { return chapters_[a].path < chapters_[b].path; });
   auto name = [&](const std::string& href, const std::string& label) {
     const std::string target = xml::resolve(path, href);
     const std::string text = xml::trimmed(label);
     if (text.empty()) return;
-    for (Chapter& c : chapters_) {
-      if (c.path == target) {
-        if (c.title.empty()) c.title = text;
-        return;
-      }
-    }
+    const auto at = std::lower_bound(byPath.begin(), byPath.end(), target,
+                                     [&](uint32_t i, const std::string& v) { return chapters_[i].path < v; });
+    if (at == byPath.end() || chapters_[*at].path != target) return;
+    Chapter& c = chapters_[*at];
+    if (c.title.empty()) c.title = text;
   };
   int navDepth = 0;   // inside <nav epub:type="toc">
   bool inLabel = false;
@@ -203,7 +218,8 @@ void Epub::contents(const std::string& path, bool nav) {
 
 size_t Epub::parts(size_t chapter) const {
   if (chapter >= chapters_.size()) return 0;
-  if (chapters_[chapter].size > kMaxChapter) return 1;   // refused whole: no parts to keep for it
+  // Refused whole (too large, or a size its data cannot have): no parts to keep for it.
+  if (chapters_[chapter].size > kMaxChapter || !chapters_[chapter].plausible) return 1;
   const size_t n = (size_t)(chapters_[chapter].size / kPart);
   return n ? n : 1;
 }
@@ -292,17 +308,21 @@ Epub::Error Epub::step(std::string* sink) {
   return Error::None;
 }
 
-bool Epub::prepare(size_t chapter, size_t part, uint64_t budget) {
+bool Epub::prepare(size_t chapter, size_t part, uint64_t budget, uint64_t* spentOut) {
   if (chapter >= chapters_.size() || part >= parts(chapter)) return true;
   failed_ = Failed();
   Error e = seek(chapter, part);
   uint64_t spent = 0;
   while (e == Error::None && cursor_.part < part) {
-    if (spent >= budget) return false;
+    if (spent >= budget) {
+      if (spentOut) *spentOut = spent;
+      return false;
+    }
     const uint64_t from = cursor_.at;
     e = step(nullptr);
     spent += cursor_.at - from;
   }
+  if (spentOut) *spentOut = spent;
   if (e != Error::None) {
     live_ = SIZE_MAX;
     marks_.clear();

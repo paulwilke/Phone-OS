@@ -5,6 +5,7 @@
 #include <unity.h>
 
 #include <algorithm>
+#include <chrono>
 #include <string>
 #include <vector>
 
@@ -402,6 +403,147 @@ void test_epub_refuses_a_chapter_beyond_its_limit() {
   TEST_ASSERT_TRUE(Epub::kMaxChapter >= 8u * 1024u * 1024u);
 }
 
+// A book with the given manifest and spine (the inside of each), its files, and a nav document.
+std::string packaged(const std::string& manifest, const std::string& spine,
+                     const std::vector<std::pair<std::string, std::string>>& files, const std::string& nav = "",
+                     ZipBuilder::Options options = {}) {
+  ZipBuilder zip;
+  zip.add("mimetype", "application/epub+zip");
+  zip.add("META-INF/container.xml", "<container><rootfiles><rootfile full-path=\"content.opf\"/></rootfiles></container>");
+  for (const auto& f : files) zip.add(f.first, f.second, options);
+  std::string items = manifest;
+  if (!nav.empty()) items += "<item id=\"nav\" href=\"nav.xhtml\" properties=\"nav\"/>";
+  zip.add("content.opf", "<package><metadata/><manifest>" + items + "</manifest><spine>" + spine + "</spine></package>");
+  if (!nav.empty()) zip.add("nav.xhtml", "<html><body><nav epub:type=\"toc\"><ol>" + nav + "</ol></nav></body></html>");
+  return zip.build();
+}
+
+// A package that names one large file many times would make thousands of parts: over kMaxSections parts in all,
+// or more spine entries than that, the book is refused before they are kept.
+void test_epub_refuses_a_book_of_too_many_parts() {
+  std::string text;
+  while (text.size() < 10000) text += "<p>Ein Absatz.</p>";
+  ZipBuilder::Options claims;
+  claims.deflate = true;
+  claims.directorySize = (int64_t)Epub::kMaxChapter;   // 64 parts, from 10 KB on the card
+  auto spineOf = [](size_t n) {
+    std::string spine;
+    for (size_t i = 0; i < n; ++i) spine += "<itemref idref=\"a\"/>";
+    return spine;
+  };
+  const std::string manifest = "<item id=\"a\" href=\"a.xhtml\"/>";
+  const size_t fits = Epub::kMaxSections / 64;
+  StringSource most(packaged(manifest, spineOf(fits), {{"a.xhtml", text}}, "", claims));
+  Epub epub;
+  TEST_ASSERT_EQUAL(Epub::Error::None, epub.open(most));
+  TEST_ASSERT_EQUAL_size_t(fits, epub.chapters().size());
+  TEST_ASSERT_EQUAL_size_t(64, epub.parts(0));
+  StringSource over(packaged(manifest, spineOf(fits + 1), {{"a.xhtml", text}}, "", claims));
+  Epub refused;
+  TEST_ASSERT_EQUAL(Epub::Error::NotEpub, refused.open(over));
+  TEST_ASSERT_TRUE(refused.chapters().size() <= fits + 1);
+  // Spine entries, of small files or none: kMaxSections of them, and one more.
+  const std::string small = "<item id=\"b\" href=\"b.xhtml\"/>";
+  std::string spine;
+  for (size_t i = 0; i < Epub::kMaxSections; ++i) spine += "<itemref idref=\"b\"/>";
+  StringSource full(packaged(small, spine, {{"b.xhtml", "<p>x</p>"}}));
+  TEST_ASSERT_EQUAL(Epub::Error::None, epub.open(full));
+  TEST_ASSERT_EQUAL_size_t(Epub::kMaxSections, epub.chapters().size());
+  StringSource longer(packaged(small, spine + "<itemref idref=\"zz\"/>", {{"b.xhtml", "<p>x</p>"}}));
+  TEST_ASSERT_EQUAL(Epub::Error::NotEpub, epub.open(longer));
+}
+
+// A size in the directory that the packed data cannot unpack to (deflate packs at most 1032 to 1; stored data is
+// its own size) is not trusted for the parts: the chapter is one part, refused when read.
+void test_epub_does_not_trust_a_size_the_data_cannot_have() {
+  std::string flow;
+  ZipBuilder::Options deflate;
+  deflate.deflate = true;
+  std::string body;
+  while (body.size() < 400) body += "<p>Kurz.</p>";   // over 128 KB at 1032 to 1
+  ZipBuilder::Options most = deflate, over = deflate, stored;
+  const uint64_t packed = ziptest::deflateFixed("<html xmlns=\"http://www.w3.org/1999/xhtml\"><body>" + body + "</body></html>").size();
+  most.directorySize = (int64_t)std::min<uint64_t>(packed * 1032, Epub::kMaxChapter);
+  over.directorySize = (int64_t)(packed * 1032 + 1);
+  stored.directorySize = 4 * 1024 * 1024;   // stored, 50 bytes on the card
+  StringSource a(ziptest::epubWithChapters({body, body, body}, {most, over, stored}));
+  Epub epub;
+  TEST_ASSERT_EQUAL(Epub::Error::None, epub.open(a));
+  TEST_ASSERT_TRUE(epub.parts(0) > 1);
+  TEST_ASSERT_EQUAL_size_t(1, epub.parts(1));
+  TEST_ASSERT_EQUAL_size_t(1, epub.parts(2));
+  TEST_ASSERT_TRUE(epub.part(1, 0, flow) != Epub::Error::None);
+  TEST_ASSERT_TRUE(epub.part(2, 0, flow) != Epub::Error::None);
+  TEST_ASSERT_TRUE(Zip::plausible({"x", 8, false, 1000, 1032000, 0}));
+  TEST_ASSERT_FALSE(Zip::plausible({"x", 8, false, 1000, 1032001, 0}));
+  TEST_ASSERT_FALSE(Zip::plausible({"x", 0, false, 1000, 1001, 0}));
+}
+
+// A crafted package of as many manifest entries, spine entries and names in the contents as its 1 MB holds is
+// read in about the time of reading it: each lookup is a search in a sorted index, not a walk through all.
+void test_epub_a_package_of_many_entries_opens_quickly() {
+  std::string manifest, spine, nav;
+  std::vector<std::pair<std::string, std::string>> files;
+  const size_t chapters = 4000;
+  for (size_t i = 0; i < chapters; ++i) {
+    const std::string n = std::to_string(i);
+    manifest += "<item id=\"c" + n + "\" href=\"c" + n + ".xhtml\"/>";
+    spine += "<itemref idref=\"c" + n + "\"/>";
+    files.push_back({"c" + n + ".xhtml", "<p>" + n + "</p>"});
+  }
+  // Manifest entries the spine does not name, before the ones it does, and names in the contents of chapters that
+  // are not there: each a lookup that finds nothing.
+  std::string unnamed;
+  for (size_t i = 0; manifest.size() + unnamed.size() < 700 * 1024; ++i)
+    unnamed += "<item id=\"u" + std::to_string(i) + "\" href=\"u.xhtml\"/>";
+  for (size_t i = 0; nav.size() < 900 * 1024; ++i)
+    nav += "<li><a href=\"x" + std::to_string(i) + ".xhtml\">N</a></li>";
+  nav += "<li><a href=\"c7.xhtml\">Sieben</a></li>";
+  StringSource source(packaged(unnamed + manifest, spine, files, nav));
+  Epub epub;
+  const auto start = std::chrono::steady_clock::now();
+  TEST_ASSERT_EQUAL(Epub::Error::None, epub.open(source));
+  const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
+  TEST_ASSERT_EQUAL_size_t(chapters, epub.chapters().size());
+  TEST_ASSERT_EQUAL_STRING("Sieben", epub.chapters()[7].title.c_str());
+  TEST_ASSERT_EQUAL_STRING("c3999.xhtml", epub.chapters()[3999].path.c_str());
+  printf("open %lld ms\n", (long long)ms);
+  TEST_ASSERT_TRUE_MESSAGE(ms < 1500, std::to_string(ms).c_str());
+}
+
+// A name twice (in the directory, the manifest, or the spine): the first is the one, as a reader in order finds it.
+void test_epub_a_name_given_twice_is_the_first() {
+  // Many times, among names that sort before and after it, so that a sort that does not keep the order of equal
+  // names would mix them up.
+  ZipBuilder zip;
+  zip.add("mimetype", "application/epub+zip");
+  zip.add("META-INF/container.xml", "<container><rootfiles><rootfile full-path=\"content.opf\"/></rootfiles></container>");
+  std::string manifest = "<item id=\"nav\" href=\"nav.xhtml\" properties=\"nav\"/>";
+  std::string spine;
+  for (int i = 0; i < 300; ++i) {
+    const std::string n = std::to_string(299 - i);
+    zip.add("b" + n + ".xhtml", "<p>b</p>");
+    zip.add("a.xhtml", i == 0 ? "<p>Erstes.</p>" : "<p>Weiteres.</p>");
+    manifest += "<item id=\"b" + n + "\" href=\"b" + n + ".xhtml\"/>";
+    manifest += "<item id=\"x\" href=\"" + std::string(i == 0 ? "a.xhtml" : "b" + n + ".xhtml") + "\"/>";
+    spine += "<itemref idref=\"x\"/>";
+  }
+  zip.add("content.opf", "<package><metadata/><manifest>" + manifest + "</manifest><spine>" + spine + "</spine></package>");
+  zip.add("nav.xhtml", "<html><body><nav epub:type=\"toc\"><ol><li><a href=\"a.xhtml\">Titel</a></li></ol></nav></body></html>");
+  StringSource source(zip.build());
+  Epub epub;
+  TEST_ASSERT_EQUAL(Epub::Error::None, epub.open(source));
+  TEST_ASSERT_EQUAL_size_t(300, epub.chapters().size());
+  std::string flow;
+  for (size_t c = 0; c < 300; c += 37) {
+    TEST_ASSERT_EQUAL_STRING("a.xhtml", epub.chapters()[c].path.c_str());
+    TEST_ASSERT_EQUAL(Epub::Error::None, epub.part(c, 0, flow));
+    TEST_ASSERT_TRUE(flow.find("Erstes.") != std::string::npos);
+  }
+  TEST_ASSERT_EQUAL_STRING("Titel", epub.chapters()[0].title.c_str());
+  for (size_t c = 1; c < 300; ++c) TEST_ASSERT_EQUAL_STRING("", epub.chapters()[c].title.c_str());
+}
+
 // ---- EPUB ------------------------------------------------------------------------------------------------
 
 void test_epub_reads_title_language_chapters_and_their_titles() {
@@ -495,6 +637,10 @@ int main(int, char**) {
   RUN_TEST(test_epub_reads_a_long_chapter_in_parts_that_join_to_the_whole);
   RUN_TEST(test_epub_reaches_a_far_part_step_by_step_and_goes_back_cheaply);
   RUN_TEST(test_epub_refuses_a_chapter_beyond_its_limit);
+  RUN_TEST(test_epub_refuses_a_book_of_too_many_parts);
+  RUN_TEST(test_epub_does_not_trust_a_size_the_data_cannot_have);
+  RUN_TEST(test_epub_a_package_of_many_entries_opens_quickly);
+  RUN_TEST(test_epub_a_name_given_twice_is_the_first);
   RUN_TEST(test_epub_a_part_that_cannot_be_reached_is_said_without_reading_again);
   RUN_TEST(test_epub_reads_title_language_chapters_and_their_titles);
   RUN_TEST(test_epub_titles_from_an_ncx_and_a_spine_that_skips_extras);
