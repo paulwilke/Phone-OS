@@ -782,6 +782,83 @@ void test_a_parent_who_keeps_using_the_page_is_never_cut_off_and_a_stranger_cann
   TEST_ASSERT_TRUE(w.runtime->core().state().wifiPhase == WifiPhase::Off);    // ten minutes after the parent's last request
 }
 
+// A Shift tapped alone (ui::Key::Shift) is for the screens that ask for it, the book page and the key test. On every
+// other screen it is no input at all: capitals typed with tapped Shifts still switch off and restart on the status
+// page, it breaks neither the lock's Enter Enter nor the power-off box in Settings, and it does not keep the device
+// from locking itself.
+void test_a_shift_tapped_alone_is_no_input_where_no_screen_asks_for_it() {
+  const ui::Input shift = ui::Input::pressed(ui::Key::Shift);
+  {
+    World w;
+    FrameBuffer fb;
+    w.boot(fb);
+    w.run(3);
+    w.runtime->stack().open(ui::screen::kStatus);
+    for (char c : {'X', 'X'}) {
+      w.runtime->input(shift, w.ms);
+      w.runtime->input(ui::Input::text(static_cast<uint32_t>(c)), w.ms);
+    }
+    TEST_ASSERT_TRUE(w.runtime->core().powerOffRequested());
+  }
+  {
+    World w;
+    FrameBuffer fb;
+    w.boot(fb);
+    w.run(3);
+    w.runtime->stack().open(ui::screen::kStatus);
+    for (char c : {'R', 'R'}) {
+      w.runtime->input(shift, w.ms);
+      w.runtime->input(ui::Input::text(static_cast<uint32_t>(c)), w.ms);
+    }
+    TEST_ASSERT_TRUE(w.runtime->restartRequested());
+  }
+  {
+    World w;
+    FrameBuffer fb;
+    w.boot(fb);
+    w.run(3);
+    w.runtime->stack().lock();
+    TEST_ASSERT_TRUE(w.runtime->stack().locked());
+    w.runtime->input(ui::Input::pressed(ui::Key::Select), w.ms);
+    w.runtime->input(shift, w.ms);
+    w.runtime->input(ui::Input::pressed(ui::Key::Select), w.ms);
+    TEST_ASSERT_FALSE(w.runtime->stack().locked());
+  }
+  {
+    World w;
+    FrameBuffer fb;
+    w.boot(fb);
+    w.run(3);
+    w.runtime->stack().open(ui::screen::kSettings);
+    for (int i = 0; i < 10; ++i) w.runtime->input(ui::Input::pressed(ui::Key::Down), w.ms);   // the last box
+    w.runtime->input(ui::Input::pressed(ui::Key::Select), w.ms);
+    w.runtime->input(shift, w.ms);
+    TEST_ASSERT_FALSE(w.runtime->core().powerOffRequested());
+    w.runtime->input(ui::Input::pressed(ui::Key::Select), w.ms);
+    TEST_ASSERT_TRUE(w.runtime->core().powerOffRequested());
+  }
+  {
+    World w;
+    FrameBuffer fb;
+    w.boot(fb);
+    w.run(3);
+    w.runtime->input(ui::Input::pressed(ui::Key::Down), w.ms);   // a real key: the time without input starts here
+    w.run(boot::Runtime::kAutoLockSeconds - 2);
+    w.runtime->input(shift, w.ms);
+    TEST_ASSERT_FALSE(w.runtime->stack().locked());
+    w.run(3);
+    TEST_ASSERT_TRUE(w.runtime->stack().locked());
+    w.run(PowerPolicy::kIdleSeconds + 5);                         // locked and quiet: the modem sleeps
+    TEST_ASSERT_TRUE(w.state().modemAsleep);
+    w.runtime->input(shift, w.ms);                                // wakes nothing
+    w.run(1);
+    TEST_ASSERT_TRUE(w.state().modemAsleep);
+    w.runtime->input(ui::Input::pressed(ui::Key::Select), w.ms);  // a real key does
+    w.run(1);
+    TEST_ASSERT_FALSE(w.state().modemAsleep);
+  }
+}
+
 void test_a_restart_asked_by_the_web_interface_reaches_the_host() {
   World w;
   FrameBuffer fb;
@@ -845,6 +922,7 @@ int main() {
   RUN_TEST(test_the_page_keeps_an_answer_going_through_a_link_glitch);
   RUN_TEST(test_silence_switches_wifi_and_the_page_off_after_the_idle_time);
   RUN_TEST(test_a_parent_who_keeps_using_the_page_is_never_cut_off_and_a_stranger_cannot_keep_it_on);
+  RUN_TEST(test_a_shift_tapped_alone_is_no_input_where_no_screen_asks_for_it);
   RUN_TEST(test_a_restart_asked_by_the_web_interface_reaches_the_host);
   return UNITY_END();
 }

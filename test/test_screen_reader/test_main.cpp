@@ -176,6 +176,7 @@ void test_a_book_shows_its_title_and_progress_in_the_bar_and_turns_by_key_and_by
   // verse ends; the text looked stuck to the left one).
   const Rect col = apps::reader::ReaderView::column(kContent);
   TEST_ASSERT_EQUAL_INT(kContent.h - 8, col.h);
+  TEST_ASSERT_EQUAL_INT(234, col.h);   // 10 lines of the small size (22 pixels), 11 of 21 (D-83)
   TEST_ASSERT_EQUAL_INT(kContent.x + 8, col.x);
   TEST_ASSERT_EQUAL_INT(kContent.w - 14, col.w);
   TEST_ASSERT_EQUAL_size_t(0, page.reader.page());
@@ -190,6 +191,7 @@ void test_a_book_shows_its_title_and_progress_in_the_bar_and_turns_by_key_and_by
   TEST_ASSERT_EQUAL_size_t(1, page.reader.page());
   page.key(Key::Up);
   TEST_ASSERT_EQUAL_size_t(1, page.reader.page());
+  TEST_ASSERT_TRUE(page.screen.wantsShift());     // the stack gives the book page a Shift tapped alone
   page.key(Key::Shift);                           // either Shift key, tapped alone
   TEST_ASSERT_EQUAL_size_t(0, page.reader.page());
   page.space();
@@ -290,6 +292,7 @@ void test_books_with_the_same_title_are_told_apart_on_the_shelf() {
     plain = plain || page.says("Der lange Weg");
     page.key(Key::Up);
   }
+  TEST_ASSERT_FALSE(page.screen.wantsShift());   // the shelf has no use for it
   TEST_ASSERT_TRUE(gedichte);
   TEST_ASSERT_TRUE(erlkoenig);
   TEST_ASSERT_TRUE(plain);
@@ -298,6 +301,9 @@ void test_books_with_the_same_title_are_told_apart_on_the_shelf() {
   TEST_ASSERT_TRUE(page.reader.isOpen());
   TEST_ASSERT_TRUE(page.says("reitet"));   // gedichte.txt, not erlkoenig.txt
   TEST_ASSERT_FALSE(page.says("Vater"));
+  page.space();                            // the bar says the book's name as the shelf does
+  TEST_ASSERT_TRUE(page.barSays("Gedichte"));
+  TEST_ASSERT_FALSE(page.barSays("Erlkönig"));
 }
 
 void test_options_change_the_size_and_open_the_contents() {

@@ -69,11 +69,13 @@ public:
   }
   bool wantsHardwareKeys() const override { return rawKeys; }
   bool preventsAutoLock() const override { return keepAwake; }
+  bool wantsShift() const override { return shift; }
 
   bool visible = false;
   bool consumes = true;
   bool rawKeys = false;
   bool keepAwake = false;
+  bool shift = false;
   int entered = 0, rendered = 0, ticked = 0;
   std::vector<Input> handled;
   std::function<void()> onEnterHook, onLeaveHook, onTickHook;
@@ -567,6 +569,29 @@ void test_input_restarts_the_idle_time() {
   TEST_ASSERT_TRUE(r.stack.locked());
 }
 
+// A Shift tapped alone reaches only a screen that asks for it, and only there is it input that restarts the idle time.
+void test_a_shift_tapped_alone_reaches_only_a_screen_that_asks_for_it() {
+  Rig r;
+  r.stack.setAutoLockSeconds(120);
+  r.stack.begin(0);
+  TEST_ASSERT_FALSE(r.stack.takes(Input::pressed(Key::Shift)));
+  TEST_ASSERT_TRUE(r.stack.takes(Input::pressed(Key::Down)));
+  TEST_ASSERT_FALSE(r.stack.handle(Input::pressed(Key::Shift), 100));
+  TEST_ASSERT_EQUAL_size_t(0, r.home.handled.size());
+  r.stack.poll(120);
+  TEST_ASSERT_TRUE(r.stack.locked());   // the Shift at 100 was no input
+  Rig reader;
+  reader.home.shift = true;
+  reader.stack.setAutoLockSeconds(120);
+  reader.stack.begin(0);
+  TEST_ASSERT_TRUE(reader.stack.takes(Input::pressed(Key::Shift)));
+  TEST_ASSERT_TRUE(reader.stack.handle(Input::pressed(Key::Shift), 100));
+  TEST_ASSERT_EQUAL_size_t(1, reader.home.handled.size());
+  TEST_ASSERT_TRUE(reader.home.handled[0].isKey(Key::Shift));
+  reader.stack.poll(219);
+  TEST_ASSERT_FALSE(reader.stack.locked());
+}
+
 void test_poll_ticks_the_visible_screen_only() {
   Rig r;
   r.start();
@@ -678,6 +703,7 @@ int main() {
   RUN_TEST(test_navigating_from_inside_onleave_is_ignored);
   RUN_TEST(test_the_device_locks_after_the_idle_time);
   RUN_TEST(test_input_restarts_the_idle_time);
+  RUN_TEST(test_a_shift_tapped_alone_reaches_only_a_screen_that_asks_for_it);
   RUN_TEST(test_poll_ticks_the_visible_screen_only);
   RUN_TEST(test_poll_ticks_the_lock_screen_while_locked_and_nothing_before_begin);
   RUN_TEST(test_the_idle_check_after_a_tick_asks_the_screen_that_is_visible_now);

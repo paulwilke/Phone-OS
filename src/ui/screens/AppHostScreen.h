@@ -16,6 +16,7 @@ public:
   void onEnter() override { view_.enter(); }
   void onLeave() override { view_.leave(); }
   bool preventsAutoLock() const override { return view_.keepsAwake(); }
+  bool wantsShift() const override { return view_.wantsShift(); }
 
 protected:
   void draw(Display& display, const Rect& area) override { view_.draw(display, area); }

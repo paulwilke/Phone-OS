@@ -197,6 +197,20 @@ void test_a_shift_tapped_alone_is_the_shift_key_when_let_go() {
   both.hold(kRightShift);
   TEST_ASSERT_FALSE(both.decoder.decode({kRightShift, false}, in));
   TEST_ASSERT_FALSE(both.decoder.decode({kLeftShift, false}, in));
+  Rig layer;   // Alt or Sym pressed while it is down
+  for (uint8_t key : {kAlt, kSym}) {
+    layer.hold(kLeftShift);
+    layer.hold(key);
+    layer.let(key);
+    TEST_ASSERT_FALSE(layer.decoder.decode({kLeftShift, false}, in));
+    layer.decoder.reset();
+  }
+  Rig symbol;   // a layer symbol typed while it is down
+  symbol.hold(kSym);
+  symbol.let(kSym);
+  symbol.hold(kRightShift);
+  TEST_ASSERT_EQUAL('1', symbol.typed(9));
+  TEST_ASSERT_FALSE(symbol.decoder.decode({kRightShift, false}, in));
   Rig again;   // after both, a tap alone counts again
   again.hold(kLeftShift);
   again.hold(kRightShift);

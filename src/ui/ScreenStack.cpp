@@ -99,8 +99,14 @@ void ScreenStack::endInterrupt(ScreenId id) {
   });
 }
 
+bool ScreenStack::takes(const Input& input) const {
+  if (!input.isKey(Key::Shift)) return true;
+  const Screen* shown = screen(visibleId());
+  return shown && shown->wantsShift();
+}
+
 bool ScreenStack::handle(const Input& input, uint32_t nowSeconds) {
-  if (!begun_ || transitioning_) return false;
+  if (!begun_ || transitioning_ || !takes(input)) return false;
   lastInput_ = nowSeconds;
   Screen* shown = screen(visibleId());
   if (!shown) return false;
