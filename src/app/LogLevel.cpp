@@ -6,11 +6,14 @@ namespace loglevel {
 namespace {
 
 // Lines that must stay on every level. "web:" marks actions on the parents' page; "wi-fi: link" is the explanation of a link that
-// dropped, which is only worth anything if it is still there when somebody looks.
+// dropped, which is only worth anything if it is still there when somebody looks. The connection with its link detail, the
+// radio's own reports and the switch-off after the idle time explain the same thing (D-86): a log that drops them at "events"
+// cannot tell a dead link from the idle time.
 const char* const kAlways[] = {"command", "remote query", "sos",      "quiet hours", "restart",
                                "firmware", "shutdown",     "config",   "web:",
                                "not in the contact book", "number withheld",
-                               "not the configured radio peer", "wi-fi: link"};
+                               "not the configured radio peer", "wi-fi: link", "wi-fi: event", "wi-fi: connected",
+                               "wi-fi: switched itself off"};
 
 const char* const kError[] = {"failed", "rejected",        "not found", "not responding", "error",
                               "not established", "crash", "blocked",   "cannot"};

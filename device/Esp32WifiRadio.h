@@ -67,8 +67,15 @@ public:
   // (signal, channel, the power-save mode the chip really has) and the memory: a link that reads "not connected",
   // or an answer that stalls, has to be explained afterwards from this line alone.
   std::string linkDetail() override {
+    // The power save belongs to the station: with the access point alone the chip still reports the SDK's
+    // default (min), which setSleep never touched and which does not apply.
+    const wifi_mode_t mode = WiFi.getMode();
     wifi_ps_type_t ps = WIFI_PS_NONE;
-    const char* psName = esp_wifi_get_ps(&ps) != ESP_OK ? "?" : ps == WIFI_PS_NONE ? "none" : ps == WIFI_PS_MIN_MODEM ? "min" : "max";
+    const char* psName = !(mode & WIFI_MODE_STA)      ? ((mode & WIFI_MODE_AP) ? "n/a (AP)" : "n/a (off)")
+                         : esp_wifi_get_ps(&ps) != ESP_OK ? "?"
+                         : ps == WIFI_PS_NONE             ? "none"
+                         : ps == WIFI_PS_MIN_MODEM        ? "min"
+                                                          : "max";
     char text[96];
     std::snprintf(text, sizeof(text), "status %d, rssi %d dBm, channel %u, ps %s, ", (int)WiFi.status(), (int)WiFi.RSSI(),
                   (unsigned)WiFi.channel(), psName);
