@@ -485,7 +485,7 @@ bool WebApi::commit(const char* path, const char* data, size_t len,
     jsonError(res, 500, "Write to card failed");
     return false;
   }
-  char line[128];
+  char line[64 + safepath::kMaxPath];
   snprintf(line, sizeof(line), "WEB: %s written (%u bytes)", path, (unsigned)len);
   app_.log(line);
   if (safepath::sameFile(path, kSettingsPath)) app_.settingsReplacedOnCard();
@@ -516,6 +516,24 @@ void WebApi::putConfigJson(const char* path, const http::Request& req, http::Res
 // File browser
 // ---------------------------------------------------------------------------
 
+namespace {
+
+// A decimal (base 10) or hexadecimal (base 16) number of query parameter `name`: digits only, at most 16.
+bool queryNumber(const char* query, const char* name, int base, uint64_t& out) {
+  char text[20];
+  if (!queryValue(query, name, text, sizeof(text)) || !text[0] || strlen(text) > 16) return false;
+  out = 0;
+  for (const char* p = text; *p; ++p) {
+    const int d = base == 16 ? hexDigit(*p) : (*p >= '0' && *p <= '9' ? *p - '0' : -1);
+    if (d < 0) return false;
+    out = out * (uint64_t)base + (uint64_t)d;
+  }
+  return true;
+}
+
+}  // namespace
+
+
 bool WebApi::queryPath(const http::Request& req, char* out, size_t size, http::Response& res) {
   if (!queryValue(req.query, "path", out, size) || !safepath::valid(out)) {
     jsonError(res, 400, "path= missing or not a valid path");
@@ -525,39 +543,57 @@ bool WebApi::queryPath(const http::Request& req, char* out, size_t size, http::R
 }
 
 void WebApi::listFiles(const http::Request& req, http::Response& res) {
-  char path[safepath::kMaxLength + 1];
+  char path[safepath::kMaxPath + 1];
   if (!queryValue(req.query, "path", path, sizeof(path))) snprintf(path, sizeof(path), "/");
   if (!safepath::valid(path)) return jsonError(res, 400, "Not a valid path");
+
+  // from=<index>: the entries from there on. A folder whose list does not fit one answer (a books folder of a few
+  // hundred long names) comes in pieces: an answer that stops early says where the next one starts ("next").
+  uint64_t from = 0;
+  char any[sizeof(req.query)];   // any value fits: it is part of the query
+  if (queryValue(req.query, "from", any, sizeof(any)) && !queryNumber(req.query, "from", 10, from))
+    return jsonError(res, 400, "from= is not a number");
 
   std::vector<FileEntry> entries;
   if (!store_.list(path, entries)) return jsonError(res, 404, "Directory not found");
 
   size_t n = 0;
   auto puts = [&](const char* s) { while (*s && n + 1 < sizeof(resp_)) resp_[n++] = *s++; };
+  constexpr size_t kTail = 32;   // room kept for `],"next":<index>}`
 
   puts("{\"path\":");
   appendJsonStr(resp_, sizeof(resp_), n, path);
   puts(",\"entries\":[");
-  bool first = true;
-  for (const auto& e : entries) {
-    if (!first) puts(",");
-    first = false;
-    puts("{\"name\":");
-    appendJsonStr(resp_, sizeof(resp_), n, e.name);
-    char tmp[32];
-    snprintf(tmp, sizeof(tmp), ",\"size\":%llu,\"dir\":", (unsigned long long)e.size);
-    puts(tmp);
-    puts(e.isDir ? "true}" : "false}");
+  size_t i = from < entries.size() ? (size_t)from : entries.size();
+  const size_t first = i;
+  for (; i < entries.size(); ++i) {
+    const FileEntry& e = entries[i];
+    char one[64 + 6 * safepath::kMaxPath];
+    size_t m = 0;
+    if (i > first) one[m++] = ',';
+    memcpy(one + m, "{\"name\":", 8);
+    m += 8;
+    appendJsonStr(one, sizeof(one), m, e.name);
+    m += (size_t)snprintf(one + m, sizeof(one) - m, ",\"size\":%llu,\"dir\":%s}", (unsigned long long)e.size,
+                          e.isDir ? "true" : "false");
+    if (n + m + kTail >= sizeof(resp_)) break;
+    memcpy(resp_ + n, one, m);
+    n += m;
   }
-  puts("]}");
-  if (n + 1 >= sizeof(resp_)) return jsonError(res, 500, "Too many entries");
+  if (i < entries.size()) {
+    char tail[kTail];
+    snprintf(tail, sizeof(tail), "],\"next\":%u}", (unsigned)i);
+    puts(tail);
+  } else {
+    puts("]}");
+  }
   resp_[n] = '\0';
 
   jsonResp(res, 200, resp_);
 }
 
 void WebApi::getFile(const http::Request& req, http::Response& res) {
-  char path[safepath::kMaxLength + 1];
+  char path[safepath::kMaxPath + 1];
   if (!queryPath(req, path, sizeof(path), res)) return;
   const int64_t size = store_.fileSize(path);
   if (size < 0) return jsonError(res, 404, "File not found");
@@ -601,7 +637,7 @@ void WebApi::getFile(const http::Request& req, http::Response& res) {
 }
 
 void WebApi::putFile(const http::Request& req, http::Response& res) {
-  char path[safepath::kMaxLength + 1];
+  char path[safepath::kMaxPath + 1];
   if (!queryPath(req, path, sizeof(path), res)) return;
   if (strlen(path) < 2 || path[strlen(path) - 1] == '/')
     return jsonError(res, 400, "A file name is required");
@@ -615,14 +651,14 @@ void WebApi::putFile(const http::Request& req, http::Response& res) {
 }
 
 void WebApi::deleteFile(const http::Request& req, http::Response& res) {
-  char path[safepath::kMaxLength + 1];
+  char path[safepath::kMaxPath + 1];
   if (!queryPath(req, path, sizeof(path), res)) return;
   if (safepath::sameFile(path, kSecretsPath))
     return jsonError(res, 403, "secrets.toml holds the web password and cannot be deleted here");
   if (store_.fileSize(path) < 0) return jsonError(res, 404, "File not found");
   if (!store_.remove(path)) return jsonError(res, 500, "Delete failed");
 
-  char line[128];
+  char line[64 + safepath::kMaxPath];
   snprintf(line, sizeof(line), "WEB: %s %s deleted",
            safepath::endsWith(path, ".log") ? "log" : "file", path);
   app_.log(line);
@@ -632,23 +668,6 @@ void WebApi::deleteFile(const http::Request& req, http::Response& res) {
 // ---------------------------------------------------------------------------
 // Books (D-84)
 // ---------------------------------------------------------------------------
-
-namespace {
-
-// A decimal (base 10) or hexadecimal (base 16) number of query parameter `name`: digits only, at most 16.
-bool queryNumber(const char* query, const char* name, int base, uint64_t& out) {
-  char text[20];
-  if (!queryValue(query, name, text, sizeof(text)) || !text[0] || strlen(text) > 16) return false;
-  out = 0;
-  for (const char* p = text; *p; ++p) {
-    const int d = base == 16 ? hexDigit(*p) : (*p >= '0' && *p <= '9' ? *p - '0' : -1);
-    if (d < 0) return false;
-    out = out * (uint64_t)base + (uint64_t)d;
-  }
-  return true;
-}
-
-}  // namespace
 
 void WebApi::bookError(web::BookUpload::Result r, http::Response& res) {
   using R = web::BookUpload::Result;

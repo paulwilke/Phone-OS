@@ -60,7 +60,9 @@ Result check(const char* path) {
     const size_t suffix = strlen(kTempSuffix);
     if (length >= suffix && sameIgnoringCase(name + length - suffix, kTempSuffix, suffix)) return Result::Reserved;
     if (length > kMaxBookName) return Result::SegmentTooLong;
-    return validBookName(name, length) ? Result::Ok : Result::BadCharacter;
+    if (validBookName(name, length)) return Result::Ok;
+    const bool macLeftover = length > 2 && name[0] == '.' && name[1] == '_' && validBookName(name + 2, length - 2);
+    return macLeftover ? Result::Ok : Result::BadCharacter;
   }
   if (n > kMaxLength) return Result::TooLong;
   if (n == 1) return Result::Ok;  // the root

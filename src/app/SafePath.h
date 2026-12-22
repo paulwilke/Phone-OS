@@ -12,7 +12,9 @@
 // One folder is different: the books of the book reader (D-83) keep the names people gave them on a computer,
 // "Grimms M\u00e4rchen.epub" with its blanks and letters of any language. A file directly in /books/ may have such
 // a name (UTF-8, up to kMaxBookName bytes), still never a path: no slash or backslash, no name of dots, no
-// control character, none of the characters FAT refuses, no blank or dot at its end (FAT would drop them).
+// control character, none of the characters FAT refuses, no blank or dot at its end (FAT would drop them). The
+// files a Mac leaves next to each book it copies ("._" and the book's name) pass too, so that the parents' page
+// lists them and can delete them; the reader does not take them for books (validBookName refuses them).
 //
 // The card is FAT, which does not tell upper from lower case, so everything that
 // compares names (the scratch-file suffix, the configuration directory, file
@@ -30,6 +32,8 @@ constexpr size_t kMaxSegment = 40;
 // The books folder and the longest name of a file in it, in bytes (D-83).
 constexpr const char* kBooksDir = "/books/";
 constexpr size_t kMaxBookName = 120;
+// The longest path any rule allows, a book's: what a buffer that holds a path must take.
+constexpr size_t kMaxPath = sizeof("/books/") - 1 + kMaxBookName;
 
 // Suffix of the scratch file a safe write goes through. It belongs to the
 // storage code, not to whoever sends a path, so a path ending in it is refused.

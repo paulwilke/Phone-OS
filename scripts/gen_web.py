@@ -952,6 +952,20 @@ function macLeftover(e) {{ return (!e.dir && e.name.indexOf('._') === 0) || (e.d
 // Files of 3.2 that 4.0 neither reads nor writes (docs/upgrading.md); they may be deleted.
 var UNUSED_32 = ['firmware.txt'];
 
+// The entries of a folder. A list that does not fit one answer of the device (a books folder of a few hundred
+// long names) comes in pieces: each answer that stops early names where the next starts.
+function listFolder(dir) {{
+  var all = [];
+  function piece(from) {{
+    return api('GET', '/api/files?path=' + encodeURIComponent(dir) + (from ? '&from=' + from : '')).then(filesOk)
+      .then(function(r) {{ return r.json(); }}).then(function(d) {{
+        all = all.concat(d.entries || []);
+        return typeof d.next === 'number' && d.next > from ? piece(d.next) : all;
+      }});
+  }}
+  return piece(0);
+}}
+
 function loadFiles(dir) {{
   if (typeof dir === 'string') filesDir = dir;
   var showHidden = document.getElementById('files-show-hidden').checked;
@@ -962,9 +976,8 @@ function loadFiles(dir) {{
   emptyEl.hidden = true;
   filesError('');
   document.getElementById('files-path').textContent = shown;
-  api('GET', '/api/files?path=' + encodeURIComponent(shown)).then(filesOk)
-    .then(function(r) {{ return r.json(); }}).then(function(d) {{
-      var entries = (d.entries || []).filter(function(e) {{ return showHidden || !macLeftover(e); }});
+  listFolder(shown).then(function(list) {{
+      var entries = list.filter(function(e) {{ return showHidden || !macLeftover(e); }});
       emptyEl.hidden = entries.length > 0;
       if (shown !== '/') tbody.appendChild(fileRow(shown, {{ up: true }}));
       entries.forEach(function(e) {{ tbody.appendChild(fileRow(shown, e)); }});
@@ -995,10 +1008,9 @@ function removeMacLeftovers() {{
   filesError('');
   var files = [], folders = [];
   function walk(dir, depth) {{
-    return api('GET', '/api/files?path=' + encodeURIComponent(dir)).then(filesOk)
-      .then(function(r) {{ return r.json(); }}).then(function(d) {{
+    return listFolder(dir).then(function(list) {{
         var below = [];
-        (d.entries || []).forEach(function(e) {{
+        list.forEach(function(e) {{
           if (!e.dir && e.name.indexOf('._') === 0) files.push(joinPath(dir, e.name));
           else if (e.dir && MAC_FOLDERS.indexOf(e.name) >= 0) folders.push(joinPath(dir, e.name));
           else if (e.dir && depth < 2) below.push(joinPath(dir, e.name));

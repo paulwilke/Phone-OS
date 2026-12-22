@@ -1095,6 +1095,43 @@ const overlayWords = (pg) => pg.dataT.filter((e) => e.attrs['data-t'].startsWith
     'the parent reads how many and which folders are left: ' + pg.els['files-status'].textContent);
 }
 
+// (p2) a folder whose list does not fit one answer of the device comes in pieces (from=, next): the Files tab shows
+// every file, and "Remove Mac leftovers" finds the ._ files of the books folder on its later pieces too (D-84)
+{
+  const auth = 'Basic ' + Buffer.from(':' + PASSWORD).toString('base64');
+  const books = [];
+  for (let i = 0; i < 7; i++) books.push({ name: 'Buch ' + i + '.epub', size: 100, dir: false }, { name: '._Buch ' + i + '.epub', size: 4096, dir: false });
+  const tree = { '/': [{ name: 'books', size: 0, dir: true }, { name: 'system.log', size: 30, dir: false }], '/books': books };
+  const onFetch = (path, opts, reply) => {
+    const url = new URL(path, 'http://device');
+    if (url.pathname === '/api/files') {
+      const all = tree[url.searchParams.get('path')] || [];
+      const from = Number(url.searchParams.get('from') || 0);
+      const answer = { path: url.searchParams.get('path'), entries: all.slice(from, from + 3) };
+      if (from + 3 < all.length) answer.next = from + 3;
+      return reply(200, answer);
+    }
+    if (url.pathname === '/api/file' && opts.method === 'DELETE') return reply(200, { ok: true });
+    return null;
+  };
+  const walkP = (el, out = []) => { for (const c of el.children || []) { out.push(c); walkP(c, out); } return out; };
+  const pg = await runPage({ storedAuth: auth, storedLang: 'en', catalogs: { en, de }, rich: true, onFetch });
+  pg.dataT.find((e) => e.attrs['data-tab'] === 'files').listeners.click();
+  await pg.settle();
+  const booksButton = walkP(pg.els['files-tbody']).find((c) => c.tag === 'button' && c.textContent === 'books/');
+  booksButton.listeners.click();
+  await pg.settle(); await pg.settle();
+  const shown = pg.els['files-tbody'].children.map((tr) => tr.children[0].textContent).filter((x) => /Buch/.test(x));
+  assert(shown.length === 7 && shown.every((x) => !x.startsWith('._')), 'all seven books of five pieces are shown, their ._ files hidden: ' + shown.join('|'));
+  const asked = pg.calls.filter((c) => c.path.startsWith('/api/files') && decodeURIComponent(c.path).includes('/books')).map((c) => decodeURIComponent(c.path));
+  assert(asked.length === 5 && asked[1].endsWith('&from=3') && asked[4].endsWith('&from=12'), 'the pieces are asked for in order: ' + asked.join(' '));
+  pg.context.confirm = () => true;
+  pg.els['files-remove-mac'].listeners.click();
+  for (let i = 0; i < 6; i++) await pg.settle();
+  const deleted = pg.calls.filter((c) => c.method === 'DELETE').map((c) => decodeURIComponent(c.path.split('path=')[1])).sort();
+  assert(deleted.length === 7 && deleted.every((x) => x.startsWith('/books/._Buch ')), 'the seven ._ files of the books folder are deleted, the last on the fifth piece: ' + deleted.join('|'));
+}
+
 // (q) the backup is a ZIP file of the device, downloaded with the password; a restore sends the chosen file back
 // as it is to /api/restore (4.0 sent it to /api/backup, a route the device does not have)
 {

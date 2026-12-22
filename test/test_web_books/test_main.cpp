@@ -6,12 +6,14 @@
 
 #include <unity.h>
 
+#include <algorithm>
 #include <cstring>
 #include <string>
 #include <vector>
 
 #include <app/AppCore.h>
 #include <app/Crc32.h>
+#include <app/SafePath.h>
 #include <app/WifiController.h>
 #include <fakes/FakeClock.h>
 #include <fakes/FakeConfigStore.h>
@@ -307,6 +309,88 @@ void test_the_list_shows_only_books_sorted() {
   TEST_ASSERT_TRUE(f.body.size() < WebApi::kResponseMax);
 }
 
+// Every byte that is not a letter or a digit as %XX, as the page's encodeURIComponent does with the bytes of UTF-8.
+std::string urlEncoded(const std::string& s) {
+  std::string out;
+  for (unsigned char c : s) {
+    if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) {
+      out += (char)c;
+    } else {
+      char hex[4];
+      snprintf(hex, sizeof(hex), "%%%02X", c);
+      out += hex;
+    }
+  }
+  return out;
+}
+
+// A book with the longest name the books folder takes, all of it letters of two bytes, goes through the Files tab:
+// listed, fetched and deleted with its path percent-encoded (each byte three characters in the query).
+void test_a_book_with_the_longest_name_works_in_the_files_tab() {
+  Fixture f;
+  std::string name;
+  while (name.size() + 2 + 4 <= safepath::kMaxBookName) name += "\xC4\x8C";   // Č, 58 of them
+  name += ".txt";
+  TEST_ASSERT_EQUAL_size_t(safepath::kMaxBookName, name.size());
+  const std::string path = "/books/" + name;
+  TEST_ASSERT_TRUE(safepath::valid(path.c_str()));
+  f.store.put(path, "Es war einmal.");
+  TEST_ASSERT_EQUAL(200, f.call("GET", "/api/files?path=" + urlEncoded("/books"), ""));
+  TEST_ASSERT_TRUE(f.has(name.c_str()));
+  TEST_ASSERT_EQUAL(200, f.call("GET", "/api/file?path=" + urlEncoded(path), ""));
+  TEST_ASSERT_EQUAL_STRING("Es war einmal.", f.body.c_str());
+  TEST_ASSERT_EQUAL(200, f.call("DELETE", "/api/file?path=" + urlEncoded(path), ""));
+  TEST_ASSERT_EQUAL(-1, f.store.fileSize(path));
+  TEST_ASSERT_TRUE(f.log.contains("WEB: file " + path + " deleted"));
+}
+
+// A folder whose list does not fit one answer comes in pieces: each answer fits, says where the next starts, and
+// all of them together have every file once. A start that is not a number is refused.
+void test_a_long_folder_list_comes_in_pieces() {
+  Fixture f;
+  for (int i = 0; i < 300; ++i) f.store.put("/books/" + std::string(100, 'b') + std::to_string(1000 + i) + ".epub", "x");
+  TEST_ASSERT_EQUAL(200, f.call("GET", "/api/files?path=%2Fbooks", ""));
+  TEST_ASSERT_TRUE(f.has("\"next\":"));   // the counter-check: one answer does not hold them
+  std::vector<std::string> seen;
+  long long from = 0;
+  int answers = 0;
+  while (from >= 0 && answers < 100) {
+    TEST_ASSERT_EQUAL(200, f.call("GET", "/api/files?path=%2Fbooks&from=" + std::to_string(from), ""));
+    ++answers;
+    TEST_ASSERT_TRUE(f.body.size() < WebApi::kResponseMax);
+    for (size_t at = 0; (at = f.body.find("\"name\":\"", at)) != std::string::npos;) {
+      at += 8;
+      seen.push_back(f.body.substr(at, f.body.find('"', at) - at));
+    }
+    const long long next = f.number("next");
+    TEST_ASSERT_TRUE(next < 0 || next > from);
+    from = next;
+  }
+  TEST_ASSERT_TRUE(answers >= 3);
+  std::sort(seen.begin(), seen.end());
+  TEST_ASSERT_EQUAL_size_t(300, seen.size());
+  TEST_ASSERT_TRUE(std::unique(seen.begin(), seen.end()) == seen.end());
+  TEST_ASSERT_EQUAL(200, f.call("GET", "/api/files?path=%2Fbooks&from=999", ""));
+  TEST_ASSERT_TRUE(f.has("\"entries\":[]}"));
+  TEST_ASSERT_EQUAL(400, f.call("GET", "/api/files?path=%2Fbooks&from=x", ""));
+}
+
+// What a Mac leaves next to each book it copies ("._" and the book's name) is listed in the Files tab and can be
+// deleted there; it is never a book: not in the books list, and no upload may take such a name.
+void test_mac_leftovers_in_the_books_folder_are_seen_and_removed_but_never_books() {
+  Fixture f;
+  f.store.put("/books/Grimm.epub", "book");
+  f.store.put("/books/._Grimm.epub", "apple double");
+  TEST_ASSERT_EQUAL(200, f.call("GET", "/api/files?path=%2Fbooks", ""));
+  TEST_ASSERT_TRUE(f.has("\"name\":\"._Grimm.epub\""));
+  TEST_ASSERT_EQUAL(200, f.call("GET", "/api/books", ""));
+  TEST_ASSERT_FALSE(f.has("._Grimm"));
+  TEST_ASSERT_EQUAL(400, f.start("._Neu.epub", 5));
+  TEST_ASSERT_EQUAL(200, f.call("DELETE", "/api/file?path=" + urlEncoded("/books/._Grimm.epub"), ""));
+  TEST_ASSERT_EQUAL(-1, f.store.fileSize("/books/._Grimm.epub"));
+  TEST_ASSERT_TRUE(f.file("/books/Grimm.epub") == "book");
+}
+
 // The routes keep the rules of every other route: the password, and the header that a foreign page cannot send.
 void test_the_book_routes_need_the_password_and_the_header() {
   Fixture f;
@@ -337,6 +421,9 @@ int main(int, char**) {
   RUN_TEST(test_a_failing_card_leaves_the_books_as_they_were);
   RUN_TEST(test_a_book_is_deleted_only_in_the_books_folder);
   RUN_TEST(test_the_list_shows_only_books_sorted);
+  RUN_TEST(test_a_book_with_the_longest_name_works_in_the_files_tab);
+  RUN_TEST(test_a_long_folder_list_comes_in_pieces);
+  RUN_TEST(test_mac_leftovers_in_the_books_folder_are_seen_and_removed_but_never_books);
   RUN_TEST(test_the_book_routes_need_the_password_and_the_header);
   return UNITY_END();
 }

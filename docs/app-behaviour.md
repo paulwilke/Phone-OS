@@ -620,6 +620,9 @@ The parents' page sends a book to the reader's folder in pieces ([web/web-interf
 | BUP-10 | A book is deleted only in the books folder | `test_a_book_is_deleted_only_in_the_books_folder` | — | done |
 | BUP-11 | The list shows only books, sorted, and says when it is not all | `test_the_list_shows_only_books_sorted` | — | done |
 | BUP-12 | The book routes need the password and the header | `test_the_book_routes_need_the_password_and_the_header` | — | done |
+| BUP-13 | A book with the longest name is listed, fetched and deleted in the Files tab | `test_a_book_with_the_longest_name_works_in_the_files_tab` | — | done |
+| BUP-14 | A folder list too long for one answer comes in pieces that hold every file once | `test_a_long_folder_list_comes_in_pieces` | — | done |
+| BUP-15 | Mac leftovers in the books folder are seen and removed, never taken for books | `test_mac_leftovers_in_the_books_folder_are_seen_and_removed_but_never_books` | — | done |
 
 ## Not ported
 
