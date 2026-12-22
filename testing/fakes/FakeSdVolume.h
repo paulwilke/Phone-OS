@@ -9,6 +9,7 @@
 // A write:     failNextWrite()                         the next writeFile/appendFile takes half of the data and fails
 //              failAllWrites(bool)                     every write fails before it starts (a write-protected card)
 //              failRenames(bool), failRemoves(bool)    renames/removes refuse
+//              failRenamesAfter(n, count)              the next n renames happen, then `count` refuse (-1: all)
 //              failReads(bool)                         every readAt fails (a card that gave up in the middle)
 //              failReadsAt(offset, times)              the next `times` readAt calls at that offset fail, then it reads
 //                                                      (a block whose open fails now and then); they count in readCount()
@@ -128,6 +129,14 @@ public:
   bool rename(const std::string& from, const std::string& to) override {
     if (!mutate("rename " + from + " " + to)) return false;
     if (failRenames_) return false;
+    if (renamesLeft_ >= 0) {
+      if (renamesLeft_ > 0) {
+        --renamesLeft_;
+      } else if (renameRefusals_ != 0) {
+        if (renameRefusals_ > 0) --renameRefusals_;
+        return false;
+      }
+    }
     const auto it = nodes_.find(key(from));
     if (it == nodes_.end() || nodes_.count(key(to)) || !parentExists(to)) return false;
     Node n = it->second;
@@ -174,7 +183,8 @@ public:
   void setCapacity(int64_t bytes) { capacity_ = bytes; }
   void failNextWrite() { failNext_ = true; }
   void failAllWrites(bool fail) { failAll_ = fail; }
-  void failRenames(bool fail) { failRenames_ = fail; }
+  void failRenames(bool fail) { failRenames_ = fail; renamesLeft_ = -1; }
+  void failRenamesAfter(int n, int count = -1) { renamesLeft_ = n; renameRefusals_ = count; }
   void failRemoves(bool fail) { failRemoves_ = fail; }
   void failReads(bool fail) { failReads_ = fail; }
   void failReadsAt(uint64_t offset, int times) { readFailures_[offset] = times; }
@@ -251,6 +261,8 @@ private:
   bool failNext_ = false;
   bool failAll_ = false;
   bool failRenames_ = false;
+  int renamesLeft_ = -1;     // -1: renames are not counted
+  int renameRefusals_ = 0;   // after renamesLeft_ reached 0: how many refuse (-1: all)
   bool failRemoves_ = false;
   bool failReads_ = false;
   std::map<uint64_t, int> readFailures_;

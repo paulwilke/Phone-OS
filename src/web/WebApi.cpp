@@ -744,11 +744,13 @@ void WebApi::bookPart(const http::Request& req, http::Response& res) {
     snprintf(resp_, sizeof(resp_), "{\"ok\":true,\"received\":%llu}", (unsigned long long)books_.received());
     return jsonResp(res, 200, resp_);
   }
-  if (r != web::BookUpload::Result::Done) return bookError(r, res);
-  char line[200];
-  snprintf(line, sizeof(line), "WEB: book %s added (%llu bytes)", books_.path().c_str(),
-           (unsigned long long)books_.received());
-  app_.log(line);
+  if (r != web::BookUpload::Result::Done && r != web::BookUpload::Result::DoneBefore) return bookError(r, res);
+  if (r == web::BookUpload::Result::Done) {   // the same last piece again (a lost answer) is logged once
+    char line[200];
+    snprintf(line, sizeof(line), "WEB: book %s added (%llu bytes)", books_.path().c_str(),
+             (unsigned long long)books_.received());
+    app_.log(line);
+  }
   snprintf(resp_, sizeof(resp_), "{\"ok\":true,\"received\":%llu,\"done\":true}",
            (unsigned long long)books_.received());
   jsonResp(res, 200, resp_);
@@ -759,7 +761,7 @@ void WebApi::deleteBook(const http::Request& req, http::Response& res) {
   const auto r = books_.remove(std::string_view(req.body ? req.body : "", req.contentLength));
   if (r != web::BookUpload::Result::Done) return bookError(r, res);
   char line[200];
-  snprintf(line, sizeof(line), "WEB: book %s deleted", books_.path().c_str());
+  snprintf(line, sizeof(line), "WEB: book %s deleted", books_.removed().c_str());
   app_.log(line);
   ok(res);
 }

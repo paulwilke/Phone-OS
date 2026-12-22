@@ -68,9 +68,10 @@ public:
     return false;
   }
   // Gives the whole file `from` the name `to` in the same directory, replacing a file of that name (a book sent
-  // again over the parents' page, D-84). A file under `to` is removed first: a failure after that leaves the data
-  // complete under `from`, never half of it under `to`. False when `from` does not exist or cannot be renamed; a
-  // store that cannot rename returns false, which is what this default does.
+  // again over the parents' page, D-84). At every moment, a power loss included, one whole copy of each is on the
+  // medium: on false both are as they were (the data complete under `from`, the old file under `to`); on true
+  // `to` has the new data. False when `from` does not exist or cannot be renamed; a store that cannot rename
+  // returns false, which is what this default does.
   virtual bool rename(const std::string& from, const std::string& to) {
     (void)from, (void)to;
     return false;

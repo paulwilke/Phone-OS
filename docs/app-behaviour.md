@@ -628,6 +628,10 @@ The parents' page sends a book to the reader's folder in pieces ([web/web-interf
 | BUP-13 | A book with the longest name is listed, fetched and deleted in the Files tab | `test_a_book_with_the_longest_name_works_in_the_files_tab` | — | done |
 | BUP-14 | A folder list too long for one answer comes in pieces that hold every file once | `test_a_long_folder_list_comes_in_pieces` | — | done |
 | BUP-15 | Mac leftovers in the books folder are seen and removed, never taken for books | `test_mac_leftovers_in_the_books_folder_are_seen_and_removed_but_never_books` | — | done |
+| BUP-16 | The last piece sent again after a lost answer is done, logged once, and ends with a new upload or a delete | `test_the_last_piece_again_after_a_lost_answer_is_done` | — | done |
+| BUP-17 | A book deleted while another is sent leaves that upload under its own name | `test_a_delete_during_an_upload_leaves_the_upload_alone` | — | done |
+| BUP-18 | The scratch file of an unfinished upload counts as free space | `test_a_stale_scratch_file_counts_as_free` | — | done |
+| BUP-19 | Replacing a book on the card keeps the old one or the new one through refused renames and a power loss | `test_replacing_a_book_on_the_card_never_loses_both` | — | done |
 
 ## Not ported
 

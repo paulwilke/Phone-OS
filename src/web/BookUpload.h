@@ -10,7 +10,11 @@
 //                              the whole book.
 // The pieces collect in one scratch file (kScratch), which the shelf does not show. Only when every byte has
 // arrived and the size and the CRC-32 agree does the scratch file get the book's name, replacing a book of
-// that name. Anything that goes wrong on the way removes the scratch file and leaves the books as they were.
+// that name (ConfigStore::rename keeps a whole copy of the old book until the new one has its name). Anything
+// that goes wrong on the way removes the scratch file and leaves the books as they were.
+//
+// The answer to the last piece may get lost after the book is in place; the page then sends that piece again,
+// and it is answered DoneBefore, never "no such upload". A book deleted meanwhile, or a new upload, ends that.
 //
 // Every name is a file name directly in /books/ (safepath::validBookName: letters of any language and blanks,
 // at most 120 bytes, never a "/" or a "..") that ends in .txt or .epub. Nothing outside /books/ is ever written
@@ -38,6 +42,7 @@ public:
   enum class Result {
     Ok,           // the piece arrived; more are to come
     Done,         // the book is in place
+    DoneBefore,   // the last piece again, after Done: the book was already in place
     BadName,      // not a book name (see above)
     BadSize,      // 0 or more than kMaxBook, or a piece that goes past the size
     NoRoom,       // the card has not enough space
@@ -57,15 +62,21 @@ public:
   Result start(std::string_view name, uint64_t size, uint32_t& id);
   // `crc` is used only on the last piece, where `hasCrc` must be true.
   Result part(uint32_t id, uint64_t at, std::string_view data, bool hasCrc, uint32_t crc);
+  // Deletes a book; an upload that is going on is not touched (it may even be the same name, which it then
+  // gets back when it is done).
   Result remove(std::string_view name);
   // The books on the card, sorted by name: the .txt and .epub files directly in /books/. A folder the card does
   // not have is an empty list.
   bool list(std::vector<FileEntry>& books);
 
   uint64_t received() const { return received_; }
-  int64_t freeBytes() { return store_.freeBytes(); }
+  // The card's free space as an upload would have it: a scratch file left by an upload that did not finish (a
+  // restart, a page that was closed) counts as free, because the next start() removes it.
+  int64_t freeBytes();
   // The book's path once Done, for the log.
   const std::string& path() const { return path_; }
+  // The path of the book remove() deleted, for the log.
+  const std::string& removed() const { return removed_; }
 
 private:
   void abort();
@@ -78,6 +89,11 @@ private:
   uint64_t size_ = 0;
   uint64_t received_ = 0;
   uint32_t crc_ = 0;
+  // The upload that was done last (doneId_ 0: none), so that its last piece can come again.
+  uint32_t doneId_ = 0;
+  uint64_t doneAt_ = 0;
+  uint32_t doneCrc_ = 0;
+  std::string removed_;
 };
 
 }  // namespace web

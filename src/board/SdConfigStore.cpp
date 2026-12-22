@@ -128,14 +128,28 @@ bool SdConfigStore::rename(const std::string& from, const std::string& to) {
     return false;
   SdVolume& v = card_.volume();
   if (!v.exists(from) || v.isDirectory(from) || v.isDirectory(to)) return false;
-  if (v.exists(to) && !v.removeFile(to)) {  // FAT does not rename over a file
+  // FAT does not rename over a file, and the file under `to` must not be lost before `from` has its name: it is
+  // set aside under the scratch name of `to` first, which recover() puts back after a power loss (a scratch
+  // file without its target), and removed only once `from` is in place (a scratch file next to its target is
+  // removed by recover() too).
+  const std::string aside = to + safepath::kTempSuffix;
+  const bool replacing = v.exists(to);
+  if (replacing) {
+    if (v.exists(aside)) v.removeFile(aside);   // left by an earlier attempt: `to` is the whole file
+    if (!v.rename(to, aside) && !v.rename(to, aside)) {
+      card_.operationFailed();
+      return false;
+    }
+  }
+  const bool ok = v.rename(from, to) || v.rename(from, to);   // a card on a shared bus refuses now and then
+  if (!ok) {
+    if (replacing && !v.rename(aside, to)) v.rename(aside, to);   // the old file back; else recover() does it
     card_.operationFailed();
     return false;
   }
-  const bool ok = v.rename(from, to);
-  if (ok) card_.operationSucceeded();
-  else card_.operationFailed();
-  return ok;
+  if (replacing) v.removeFile(aside);   // a refusal leaves it next to its target, for recover()
+  card_.operationSucceeded();
+  return true;
 }
 
 int64_t SdConfigStore::freeBytes() { return card_.ready() ? card_.volume().freeBytes() : -1; }

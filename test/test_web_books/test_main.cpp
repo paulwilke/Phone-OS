@@ -15,6 +15,7 @@
 #include <app/Crc32.h>
 #include <app/SafePath.h>
 #include <app/WifiController.h>
+#include <BoardStorageRigs.h>
 #include <fakes/FakeClock.h>
 #include <fakes/FakeConfigStore.h>
 #include <fakes/FakeEventLog.h>
@@ -298,8 +299,9 @@ void test_the_list_shows_only_books_sorted() {
   f.store.put("/books/b.TXT", "bb");
   f.store.put("/books/a.epub", "aaa");
   TEST_ASSERT_EQUAL(200, f.call("GET", "/api/books", ""));
+  // the stale upload.part is no book, and its byte counts as free (test_a_stale_scratch_file_counts_as_free)
   TEST_ASSERT_EQUAL_STRING(
-      "{\"free\":123456789,\"max\":33554432,\"books\":[{\"name\":\"a.epub\",\"size\":3},{\"name\":\"b.TXT\",\"size\":2}],"
+      "{\"free\":123456790,\"max\":33554432,\"books\":[{\"name\":\"a.epub\",\"size\":3},{\"name\":\"b.TXT\",\"size\":2}],"
       "\"complete\":true}",
       f.body.c_str());
   // more books than one answer holds: the first ones, and the answer says it is not all
@@ -392,6 +394,113 @@ void test_mac_leftovers_in_the_books_folder_are_seen_and_removed_but_never_books
 }
 
 // The routes keep the rules of every other route: the password, and the header that a foreign page cannot send.
+// The answer to the last piece got lost after the book was in place: the same piece again is "done", logged once,
+// and nothing changes on the card. A different piece, or one after a new upload began, is no upload.
+void test_the_last_piece_again_after_a_lost_answer_is_done() {
+  Fixture f;
+  const std::string b = book(5000);   // one piece, as every book of 8 KB or less
+  TEST_ASSERT_EQUAL(200, f.start("small.txt", b.size()));
+  const long long id = f.number("id");
+  TEST_ASSERT_EQUAL(200, f.part(id, 0, b, Fixture::crcOf(b)));
+  TEST_ASSERT_EQUAL(200, f.part(id, 0, b, Fixture::crcOf(b)));   // the answer was lost: the page sends it again
+  TEST_ASSERT_TRUE(f.has("\"done\":true"));
+  TEST_ASSERT_EQUAL(5000, f.number("received"));
+  TEST_ASSERT_TRUE(f.file("/books/small.txt") == b);
+  const std::vector<std::string> lines = f.log.lines();
+  TEST_ASSERT_EQUAL(1, (int)std::count_if(lines.begin(), lines.end(), [](const std::string& l) {
+                      return l.find("WEB: book /books/small.txt added") != std::string::npos;
+                    }));
+  TEST_ASSERT_EQUAL(409, f.part(id, 0, b, "deadbeef"));          // another CRC-32 is not that piece
+  TEST_ASSERT_EQUAL(409, f.part(id + 1, 0, b, Fixture::crcOf(b)));
+  // the book deleted meanwhile: the piece again is no longer "done"
+  TEST_ASSERT_EQUAL(200, f.call("POST", "/api/books/delete", "small.txt"));
+  TEST_ASSERT_EQUAL(409, f.part(id, 0, b, Fixture::crcOf(b)));
+  // a new upload ends it too, even one that fails
+  TEST_ASSERT_EQUAL(200, f.start("again.txt", b.size()));
+  const long long again = f.number("id");
+  TEST_ASSERT_EQUAL(200, f.part(again, 0, b, Fixture::crcOf(b)));
+  TEST_ASSERT_EQUAL(200, f.start("third.txt", b.size()));   // the same size: only the start tells them apart
+  TEST_ASSERT_EQUAL(422, f.part(f.number("id"), 0, b, "deadbeef"));
+  TEST_ASSERT_EQUAL(409, f.part(again, 0, b, Fixture::crcOf(b)));
+}
+
+// A book deleted while another one is being sent: the upload goes on under its own name, the log names the
+// deleted one.
+void test_a_delete_during_an_upload_leaves_the_upload_alone() {
+  Fixture f;
+  f.store.put("/books/Old.txt", "old");
+  const std::string b = book(10000);
+  TEST_ASSERT_EQUAL(200, f.start("Grimm.epub", b.size()));
+  const long long id = f.number("id");
+  TEST_ASSERT_EQUAL(200, f.part(id, 0, b.substr(0, 8192)));
+  TEST_ASSERT_EQUAL(200, f.call("POST", "/api/books/delete", "Old.txt"));
+  TEST_ASSERT_TRUE(f.log.contains("WEB: book /books/Old.txt deleted"));
+  TEST_ASSERT_EQUAL(200, f.part(id, 8192, b.substr(8192), Fixture::crcOf(b)));
+  TEST_ASSERT_TRUE(f.file("/books/Grimm.epub") == b);
+  TEST_ASSERT_EQUAL(-1, f.store.fileSize("/books/Old.txt"));
+  TEST_ASSERT_TRUE(f.log.contains("WEB: book /books/Grimm.epub added (10000 bytes)"));
+}
+
+// The scratch file of an upload that never finished (a restart, a page that was closed) is space the next
+// upload gets back, so the page counts it as free.
+void test_a_stale_scratch_file_counts_as_free() {
+  Fixture f;
+  f.store.setFreeBytes(1000000);
+  f.store.put(web::BookUpload::kScratch, std::string(300000, 'x'));
+  TEST_ASSERT_EQUAL(200, f.call("GET", "/api/books", ""));
+  TEST_ASSERT_EQUAL(1300000, f.number("free"));
+  TEST_ASSERT_EQUAL(200, f.start("a.txt", 20000));   // while an upload goes on, its file is not free
+  TEST_ASSERT_EQUAL(200, f.part(f.number("id"), 0, book(8192)));
+  TEST_ASSERT_EQUAL(200, f.call("GET", "/api/books", ""));
+  TEST_ASSERT_EQUAL(1000000 - 8192, f.number("free"));   // what the card has left, the piece written
+}
+
+// Replacing a book on the real card store: a card that refuses the rename, and a power loss at every step, keep
+// a whole book under the name, the old one or the new one.
+void test_replacing_a_book_on_the_card_never_loses_both() {
+  const std::string b = book(10000);
+  const auto sendAll = [&](web::BookUpload& up) {
+    uint32_t id = 0;
+    if (up.start("a.txt", b.size(), id) != web::BookUpload::Result::Ok) return web::BookUpload::Result::WriteFailed;
+    up.part(id, 0, b.substr(0, 8192), false, 0);
+    return up.part(id, 8192, b.substr(8192), true, checksum::crc32(reinterpret_cast<const uint8_t*>(b.data()), b.size()));
+  };
+  {
+    SdStack s;
+    s.volume.put("/books/a.txt", "the old one");
+    board::SdConfigStore store(s.card);
+    web::BookUpload up(store);
+    s.volume.failRenamesAfter(1, 2);   // the old one is set aside, the new one is refused twice
+    TEST_ASSERT_TRUE(sendAll(up) == web::BookUpload::Result::WriteFailed);
+    TEST_ASSERT_EQUAL_STRING("the old one", s.volume.file("/books/a.txt").c_str());
+  }
+  {
+    SdStack s;
+    s.volume.put("/books/a.txt", "the old one");
+    board::SdConfigStore store(s.card);
+    web::BookUpload up(store);
+    s.volume.failRenamesAfter(1, 1);   // refused once, then taken
+    TEST_ASSERT_TRUE(sendAll(up) == web::BookUpload::Result::Done);
+    TEST_ASSERT_TRUE(s.volume.file("/books/a.txt") == b);
+  }
+  for (int steps = 0; steps <= 6; ++steps) {
+    SdStack s;
+    s.volume.put("/books/a.txt", "the old one");
+    {
+      board::SdConfigStore store(s.card);
+      web::BookUpload up(store);
+      s.volume.loseCardAfter(steps);
+      sendAll(up);
+    }
+    s.volume.powerBack();
+    s.card.begin(s.bootLog);
+    board::SdConfigStore restarted(s.card);
+    restarted.recover();
+    const std::string now = s.volume.file("/books/a.txt");
+    TEST_ASSERT_TRUE_MESSAGE(now == "the old one" || now == b, std::to_string(steps).c_str());
+  }
+}
+
 void test_the_book_routes_need_the_password_and_the_header() {
   Fixture f;
   f.store.put("/books/a.txt", "a book");
@@ -424,6 +533,10 @@ int main(int, char**) {
   RUN_TEST(test_a_book_with_the_longest_name_works_in_the_files_tab);
   RUN_TEST(test_a_long_folder_list_comes_in_pieces);
   RUN_TEST(test_mac_leftovers_in_the_books_folder_are_seen_and_removed_but_never_books);
+  RUN_TEST(test_the_last_piece_again_after_a_lost_answer_is_done);
+  RUN_TEST(test_a_delete_during_an_upload_leaves_the_upload_alone);
+  RUN_TEST(test_a_stale_scratch_file_counts_as_free);
+  RUN_TEST(test_replacing_a_book_on_the_card_never_loses_both);
   RUN_TEST(test_the_book_routes_need_the_password_and_the_header);
   return UNITY_END();
 }

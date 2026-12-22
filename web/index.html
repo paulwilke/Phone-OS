@@ -44,6 +44,7 @@ legend{font-weight:600;padding:0 .5rem;color:#444}
 .btn-secondary{background:#666;color:#fff}
 .status-msg{font-size:.85rem;color:#080}
 .status-err{font-size:.85rem;color:#c00}
+.book-results{list-style:none;padding:0;margin:.3rem 0}
 table{width:100%;border-collapse:collapse;margin-bottom:.75rem}
 th,td{padding:.4rem .6rem;text-align:left;border-bottom:1px solid #eee;font-size:.85rem}
 th{background:#f0f0f0;font-weight:600}
@@ -146,6 +147,7 @@ fieldset > .hint{font-size:.78rem;color:#777;margin-bottom:.5rem}
       <p id="books-free"></p>
       <p id="books-status" class="status-msg" hidden></p>
       <progress id="books-progress" max="100" value="0" hidden style="width:100%"></progress>
+      <ul id="books-results" class="book-results"></ul>
       <table>
         <thead><tr>
           <th data-t="web.books.name"></th>
@@ -1085,7 +1087,9 @@ function init(state) {
 // byte. A request carries at most 8192 bytes, so a book goes in pieces (POST /api/books/start, then PUT
 // /api/books/part); the device gives the book its name only when every byte has arrived and the CRC-32 of the
 // whole book, sent with the last piece, agrees. A piece whose answer is lost is asked for again from where the
-// device says it is; a network error is tried again up to three times.
+// device says it is (the last piece too: the device answers it "done" again); a network error is tried again up
+// to three times. Several books go one after the other, each with its own line saying whether it arrived; the
+// file choice is off meanwhile, because the device takes one upload at a time.
 var BOOK_PIECE = 8192;
 var BOOK_RESERVE = 262144;   // what the device keeps free beyond a book (BookUpload::kReserve)
 var BOOK_RETRY_MS = 1000;
@@ -1119,6 +1123,12 @@ function booksSay(text, isError) {
   el.textContent = text || '';
   el.className = isError ? 'status-err' : 'status-msg';
   el.hidden = !text;
+}
+function bookResult(text, isError) {
+  var li = document.createElement('li');
+  li.textContent = text;
+  li.className = isError ? 'status-err' : 'status-msg';
+  document.getElementById('books-results').appendChild(li);
 }
 function bookFetch(method, path, body, type) {
   return fetch(path, { method: method, body: body,
@@ -1171,21 +1181,30 @@ function loadBooks() {
 }
 // One book after the other; the list is read again after each, so that its free space is the card's.
 function addBooks(files) {
+  var input = document.getElementById('books-input');
+  input.disabled = true;
+  document.getElementById('books-results').innerHTML = '';
+  booksSay('');
+  var finished = function() {
+    document.getElementById('books-progress').hidden = true;
+    booksSay('');
+    input.disabled = false;
+  };
   return files.reduce(function(p, file) {
     return p.then(function() { return sendBook(file); }).then(function(ok) { return ok === false ? false : loadBooks(); });
-  }, Promise.resolve()).then(function() { document.getElementById('books-progress').hidden = true; });
+  }, Promise.resolve()).then(finished, finished);
 }
 function sendBook(file) {
   var name = file.name;
   var say = function(key) { return t(key).replace('{name}', name); };
-  if (!/\.(txt|epub)$/i.test(name)) { booksSay(say('web.books.error.type'), true); return Promise.resolve(false); }
-  if (!bookNameOk(name)) { booksSay(say('web.books.error.name'), true); return Promise.resolve(false); }
+  if (!/\.(txt|epub)$/i.test(name)) { bookResult(say('web.books.error.type'), true); return Promise.resolve(false); }
+  if (!bookNameOk(name)) { bookResult(say('web.books.error.name'), true); return Promise.resolve(false); }
   if (books.max && file.size > books.max) {
-    booksSay(say('web.books.error.size').replace('{max}', sizeText(books.max)), true);
+    bookResult(say('web.books.error.size').replace('{max}', sizeText(books.max)), true);
     return Promise.resolve(false);
   }
   if (books.free >= 0 && file.size + BOOK_RESERVE > books.free) {
-    booksSay(say('web.books.error.space').replace('{free}', sizeText(books.free)), true);
+    bookResult(say('web.books.error.space').replace('{free}', sizeText(books.free)), true);
     return Promise.resolve(false);
   }
   if (books.names.indexOf(name.toLowerCase()) >= 0 && !confirm(say('web.books.confirm-replace'))) return Promise.resolve(false);
@@ -1224,11 +1243,11 @@ function sendBook(file) {
     });
   }).then(function() {
     progress.value = 100;
-    booksSay(say('web.books.added'));
+    bookResult(say('web.books.added'));
   }, function(e) {
     if (e.status === 507 && e.data && typeof e.data.free === 'number')
-      booksSay(say('web.books.error.space').replace('{free}', sizeText(e.data.free)), true);
-    else booksSay(say('web.books.error.failed').replace('{reason}', e.message), true);
+      bookResult(say('web.books.error.space').replace('{free}', sizeText(e.data.free)), true);
+    else bookResult(say('web.books.error.failed').replace('{reason}', e.message), true);
     return false;
   });
 }

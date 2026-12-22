@@ -12,6 +12,11 @@
 //     leaves the complete new content in the scratch file and no target: recover() at the next start
 //     renames it into place; a scratch file next to an existing target is leftover of an unfinished write
 //     and is deleted.
+//   * **rename() over an existing file keeps a whole copy of each.** The old file is set aside under its
+//     scratch name first, the new one takes the name, and only then is the set-aside file removed; each rename
+//     is asked twice, and the old file is put back when the new one cannot get its name. A power loss leaves
+//     the set-aside file without its target, which recover() renames back, or next to it, which recover()
+//     removes.
 //   * A write does not start when the card has less room than the data and a reserve of 8 KB (the cluster
 //     and the directory entry): a full card refuses before it has touched anything.
 //   * Scratch files are never visible, and neither are entries whose names SafePath would refuse (a path
