@@ -2,6 +2,43 @@
 
 Each release names what changed for the people who use the device, what was removed and what is not verified. "Host-tested" means a test under `pio test -e native` or a Python or Node test; "compiled" means only built; "verified on the device" means seen on the real hardware, as the "Verified" line of the decision in [docs/decisions.md](docs/decisions.md) records it with a date. An entry says what was known at its release; what was seen on the device later is in those lines. The notes of a release are in `docs/release-<major>.<minor>.md`.
 
+## 4.4.0
+
+The book reader, books over the parents' page, and the parents' page that stays reachable in the home network. Host-tested and compiled. On 2026-12-22 the owner tried test builds of this version on the device: the reader, adding, replacing and deleting books, and the page in the home network worked. What was not seen on the device is said below and in [docs/release-4.4.md](docs/release-4.4.md).
+
+**Books**
+
+- **A book reader** (D-83), tile **Books**, off until the parents switch it on (parents' page, Basics, **Book reader**). It reads `.txt` and `.epub` files from the folder `books` on the card. The text is justified and hyphenated (German, Czech, Slovak); poems keep their lines; three text sizes; a contents list for EPUBs; the place in every book is kept.
+- **Pages turn by a tap** on the upper third (back) or the lower two thirds (on), by the space bar (on) and by either Shift key pressed alone (back). The bar at the top shows the book's name on the shelf and how far it is read; the battery only when it is nearly empty.
+- **Two books with the same title can be told apart:** the one whose file is not named after the title shows its file name.
+- **Not during school time.** While a book is open, the phone stays unlocked for ten minutes after the last page.
+- **What cannot be read is said.** Copy-protected EPUBs are refused with a clear message; a part that cannot be read is left out, and the page says so.
+- **Books are added on the parents' page** (D-84), tab **Books**, several at once with a progress bar. A book is on the shelf only once it has arrived complete and undamaged; a lost connection is picked up where it stopped, and a book sent again replaces the old one only once the new one is complete. The tab lists the books and the free space, and deletes a book after asking.
+- The Files tab handles books with long names and folders of many files, and "Remove Mac leftovers" cleans the books folder too.
+
+**The parents' page and Wi-Fi**
+
+- **The parents' page stays reachable in the home network** (D-88). The page stopped in the middle of answers, and the phone dropped out of the network although it showed Wi-Fi as connected: the internal memory the Wi-Fi radio sends from had run out. Small pieces of data now go into the large external memory, and Wi-Fi keeps its own send buffers. Verified on the device on 2026-12-22.
+- **The phone joins the strongest access point** of the home network instead of the first one it finds (D-87). Verified on the device on 2026-12-22.
+- **The page's words no longer go missing after one lost request.** The page asks again; when they still do not come it says so and offers "Try again".
+- **Wi-Fi does not sleep between the router's beacons while it is on** (D-86). This costs an estimated 50 to 80 mA more while Wi-Fi is on; it still switches itself off after the idle time.
+- **The log records the Wi-Fi link:** the connection with its signal and channel, the sign-ins and sign-outs with their reason, the switch-off after the idle time, the link when an answer stalls, and `Memory:` lines when the memory the radio needs runs short. `WEB:` lines say "queued" instead of "sent".
+
+**The phone**
+
+- **A touchscreen that was not found at the start comes back on its own** (D-85, issue 122). On 2 of 39 starts the touch chip did not answer, and the screen stayed dead until the next restart. The phone now asks the chip again every 2 seconds for a minute, then every 30 seconds. Not verified on the device: no start has failed since (open point 53).
+- **Choosing a language goes back to the options** (D-81, issue 112), in the new language; Back is no longer needed. Tried on the device on 2026-12-22.
+- **More room for the phone's main work:** 16 KB of stack instead of 8 KB; the system log says how much is left.
+
+**The emergency radio**
+
+- **The radio is an emergency path, built in the application and the firmware** (D-59, D-61 to D-64, D-67, D-68, D-82), only with `features.radio` on, which is off by default. In normal use it does not run and its chip sleeps. When the SOS is used without a mobile network, the device starts the radio (MeshCore, as it is), switches the modem and Wi-Fi off to save the battery, and lets the child answer a message from anybody in range, until the child ends the SOS with the new key "End SOS". The SOS text itself goes by SMS only, as soon as there is a network. The modem looks for one when asked on the radio page and every `[radio] cellular_retry` minutes (0 = never, the default). The setting holds for Europe only (869 MHz), and a LoRa antenna should be screwed on. **Not verified on the device** (open point 9): do not rely on it.
+
+**The web site and the documents**
+
+- **"Try it live"** (D-80): the simulator itself runs in the visitor's browser, in five languages.
+- **The device check** ([docs/testing/device-check.md](docs/testing/device-check.md), in German [docs/de/geraetecheck.md](docs/de/geraetecheck.md)) walks through everything a family relies on in about 20 minutes, books included.
+
 ## 4.3.4
 
 The cause of the card's refusals, found on the device on 2026-12-20 (D-79). Host-tested and compiled; the cause measured on the device with throwaway builds, this firmware not verified on the device yet (open point 51).

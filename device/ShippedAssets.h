@@ -3707,6 +3707,6 @@ constexpr Language kLanguages[] = {
 #endif
 };
 
-constexpr std::string_view kVersion("4.3.4");
+constexpr std::string_view kVersion("4.4.0");
 
 }  // namespace shipped

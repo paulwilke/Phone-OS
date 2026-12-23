@@ -12,7 +12,8 @@ The documents describe what exists in this repository; each one is written from 
 | [open-points.md](open-points.md) | the one list of open work, with the owner of every item |
 | [security.md](security.md) | what the device does against strangers and, plainly, what it does not protect against: forged sender numbers, the position query, the card in plain text, the USB console, the web page, the chip and modem, the network |
 | [CHANGELOG.md](../CHANGELOG.md) | what changed in each version for the people who use the device |
-| [release-4.3.md](release-4.3.md) | the current release notes: what 4.3 changed for the parents and the child (the voice recorder), what was checked, what the owner tries on the device |
+| [release-4.4.md](release-4.4.md) | the current release notes: what 4.4 changed for the parents and the child (the book reader, books over the parents' page, the page in the home network), what was checked, what the owner tries on the device |
+| [release-4.3.md](release-4.3.md) | the release notes of 4.3 (the voice recorder) |
 
 ## Manuals
 
@@ -157,7 +158,7 @@ A document marked "top" lives at the top of `docs/`, not in the folder, because 
 |---|---|
 | [testing/ui-testing.md](testing/ui-testing.md) | the concept of automated UI tests: what a scenario, an expectation and a golden frame are, what `sim/scripts` can do and what is missing, how a test fails, how it runs in CI, the three languages, what stays out, the owner's decisions |
 | [testing/ui-testing-framework-requirements.md](testing/ui-testing-framework-requirements.md) | the numbered requirements for the UI testing framework built in its own repository: scenario format, the interface to the simulator, outputs, golden frames, the configuration file `ui-tests/ui-tests.toml`, performance, portability, licensing, non-goals |
-| [testing/device-check.md](testing/device-check.md) | the device check for 4.3.4: a walk-through of about 20 minutes at the desk, before the phone goes to the child and after an update, of everything a family relies on (start and version, language, calls, texts and the ready-made messages, SOS without alarming anybody, the voice recorder, battery, the parents' page, school time, switching off and on), each step with what to do and the exact screen text, then the log lines to look for at the cable; German version [de/geraetecheck.md](de/geraetecheck.md) |
+| [testing/device-check.md](testing/device-check.md) | the device check for 4.4.0: a walk-through of about 20 minutes at the desk, before the phone goes to the child and after an update, of everything a family relies on (start and version, language, calls, texts and the ready-made messages, SOS without alarming anybody, the voice recorder, the books, battery, the parents' page, school time, switching off and on), each step with what to do and the exact screen text, then the log lines to look for at the cable; German version [de/geraetecheck.md](de/geraetecheck.md) |
 
 ## Working without the device: the simulator, the test doubles, the demo, translating (`process/`)
 

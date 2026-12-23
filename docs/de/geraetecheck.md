@@ -1,6 +1,6 @@
 # Der Gerätecheck
 
-Ein Durchgang am Schreibtisch, in dieser Reihenfolge, der zeigt, dass alles, worauf sich eine Familie verlässt, auf dem Gerät noch funktioniert: bevor das Telefon dem Kind gegeben wird, und nach einem Update. Er ist für die Firmware 4.3.4 geschrieben. Die Schritte brauchen etwa 20 Minuten, die freiwilligen etwa 10 mehr, das Lesen des Protokolls am Kabel (Block B) noch 5. Das ist die deutsche Fassung; maßgeblich ist die englische, [testing/device-check.md](../testing/device-check.md) (bei einem Unterschied gilt sie). Der längere Abnahmetest mit einer Spalte für Datum und Ergebnis ist [abnahmetest.md](abnahmetest.md).
+Ein Durchgang am Schreibtisch, in dieser Reihenfolge, der zeigt, dass alles, worauf sich eine Familie verlässt, auf dem Gerät noch funktioniert: bevor das Telefon dem Kind gegeben wird, und nach einem Update. Er ist für die Firmware 4.4.0 geschrieben. Die Schritte brauchen etwa 20 Minuten, die freiwilligen etwa 10 mehr, das Lesen des Protokolls am Kabel (Block B) noch 5. Das ist die deutsche Fassung; maßgeblich ist die englische, [testing/device-check.md](../testing/device-check.md) (bei einem Unterschied gilt sie). Der längere Abnahmetest mit einer Spalte für Datum und Ergebnis ist [abnahmetest.md](abnahmetest.md).
 
 Jeder zitierte Bildschirmtext steht so in den deutschen Katalogen (`lang/de.toml`, `lang/web/de.toml`): Das Gerät ist hier auf Deutsch gestellt. Die Zeilen des Protokolls sind immer englisch und stehen so in `src/` oder `device/`.
 
@@ -21,13 +21,13 @@ So wird das Gerät bedient: **zweimal ↵** entsperrt ("Zum Entsperren zweimal �
 ### 1. Start und Version
 
 *Tun:* das Gerät mit dem kleinen Schalter rechts am Gehäuse einschalten.
-*Muss passieren:* Das Startbild sagt "Phone OS", "T-Deck Pro MAX" und "Version 4.3.4". Danach zeigt der Sperrbildschirm den Namen des Netzes und nach etwa einer Minute "Verbunden" (nicht "Nicht verbunden").
-*Dann:* entsperren, zweite Seite, Kachel **Status**. Die Seite sagt "Firmware: 4.3.4", "Kind: Alex" (der Name Ihres Kindes), "Kontakte: <n>" (so viele, wie Sie eingetragen haben) und "Abfragen: im Verlauf" (oder was Sie gewählt haben). Es darf **keine** Zeile "Konfiguration: 1 Problem" (oder "Probleme") dastehen: Sie hieße, dass die Karte nicht so gelesen wurde, wie sie beschrieben ist. Auf dieser Seite nicht ↵ drücken: Das schaltet die Sichtbarkeit der Abfragen weiter.
+*Muss passieren:* Das Startbild sagt "Phone OS", "T-Deck Pro MAX" und "Version 4.4.0". Danach zeigt der Sperrbildschirm den Namen des Netzes und nach etwa einer Minute "Verbunden" (nicht "Nicht verbunden").
+*Dann:* entsperren, zweite Seite, Kachel **Status**. Die Seite sagt "Firmware: 4.4.0", "Kind: Alex" (der Name Ihres Kindes), "Kontakte: <n>" (so viele, wie Sie eingetragen haben) und "Abfragen: im Verlauf" (oder was Sie gewählt haben). Es darf **keine** Zeile "Konfiguration: 1 Problem" (oder "Probleme") dastehen: Sie hieße, dass die Karte nicht so gelesen wurde, wie sie beschrieben ist. Auf dieser Seite nicht ↵ drücken: Das schaltet die Sichtbarkeit der Abfragen weiter.
 
 ### 2. Sprache
 
 *Tun:* zweite Seite, Kachel **Option**. Die Seite **Optionen** hat den Kasten **Sprache**; darauf ↵ drücken. Die Seite **Sprache** sagt "Jetzt: Deutsch" (die Sprache, die gerade gilt) und listet jede Sprache mit ihrem eigenen Namen: English, Deutsch, Français, Čeština, Slovenčina. Eine andere wählen.
-*Muss passieren:* Die Seite wechselt sofort (Titel und die Zeile "Jetzt: ..." stehen in der neuen Sprache). Zurück zum Startbildschirm: Die Kacheln sind in dieser Sprache. Wieder auf die Seite und die Sprache des Kindes wählen.
+*Muss passieren:* Das Gerät wechselt sofort und geht zurück auf die Seite **Optionen**, die jetzt in der neuen Sprache dasteht (Issue 112). Zurück zum Startbildschirm: Die Kacheln sind in dieser Sprache. Wieder auf die Seite und die Sprache des Kindes wählen.
 *Hinweis:* Die Sprache hier umstellen und nicht später. Eine Änderung nach dem Speichern auf der Elternseite (Schritt 8) und vor dem nächsten Neustart gilt nur bis zu diesem Neustart, und das Protokoll sagt es mit einer Zeile `config:` (Issue 113, so gewollt).
 
 ### 3. Anrufe
@@ -64,6 +64,13 @@ Die Kachel **Diktat** gibt es nur mit `[recorder] enabled` (Reiter **Allgemein**
 *Abspielen.* Sie wählen, dann **Abspielen**. Die Seite sagt "Wiedergabe", mit den sieben Kästchen der Lautstärke und **Leiser** und **Lauter** (oder ▲ und ▼), wie im Gespräch. Sie hören sich selbst, und die Lautstärke ändert sich. Zurück hält an.
 *Löschen.* Sie wählen, dann **Löschen**: "Diese Aufnahme löschen?" mit der Auswahl auf "Nein, behalten". "Ja, löschen" wählen: Die Aufnahme ist aus der Liste verschwunden.
 
+### 6b. Die Bücher (nur wenn sie eingeschaltet sind)
+
+Die Kachel **Bücher** gibt es nur mit `[reader] enabled` (Reiter **Allgemein**, "Bücher"), und sie braucht ein Buch auf der Karte (Schritt 8 fügt eines hinzu).
+
+*Tun:* Kachel **Bücher**, ein Buch wählen. Die erste Seite nennt oben die Tasten: "Leertaste: vor, Shift: zurück". Ein paar Seiten mit der Leertaste und mit einem Tippen auf den unteren Teil der Seite vorblättern, mit einer Umschalttaste und mit einem Tippen auf das obere Drittel zurück. Mit **Bücher** verlassen und dasselbe Buch wieder öffnen.
+*Muss passieren:* Jeder Druck blättert eine Seite; oben stehen der Name des Buchs und wie weit es gelesen ist; das Buch öffnet an der Stelle, an der Sie aufgehört haben.
+
 ### 7. Akku und Laden
 
 *Tun:* Kachel **Status** ohne Kabel; dann das USB-Kabel einstecken und noch einmal hinsehen.
@@ -73,10 +80,11 @@ Die Kachel **Diktat** gibt es nur mit `[recorder] enabled` (Reiter **Allgemein**
 
 *Tun:* zweite Seite, Kachel **WLAN**, **Zugangspunkt** wählen. Die Seite zeigt "Netz: ...", "Passwort: ..." und "Seite: http://...". Mit dem Telefon des Elternteils oder einem Computer in dieses Netz gehen (es hat kein Internet; das ist richtig), die angezeigte Adresse öffnen und mit dem Web-Passwort anmelden.
 *Muss passieren:*
-- Reiter **Status**: "Firmware" 4.3.4. **WLAN eingeschaltet lassen** startet die zehn Minuten neu, nach denen sich das WLAN selbst ausschaltet.
+- Reiter **Status**: "Firmware" 4.4.0. **WLAN eingeschaltet lassen** startet die zehn Minuten neu, nach denen sich das WLAN selbst ausschaltet.
 - Reiter **Kontakte**: Das Telefon des Elternteils hat die Rolle **Elternteil** und das Häkchen **SOS**.
 - Reiter **Protokoll**: die neuesten Zeilen, darunter die Anrufe und Texte aus den Schritten 3 und 4.
 - Die Auswahl **Sprache** der Seite schaltet ihre Wörter um.
+- Sind die Bücher eingeschaltet: Reiter **Bücher**, **Bücher hinzufügen**, eine `.txt`- oder `.epub`-Datei wählen. Die Seite zählt hoch und sagt "<Name> ist auf dem Telefon."; die Kachel **Bücher** zeigt es.
 
 *Schritt 9 vorbereiten.* Reiter **Schulzeit**, **Hinzufügen**: nur den heutigen Tag anhaken, **Von** die jetzige Uhrzeit, auf fünf Minuten abgerundet, **Bis** eine Viertelstunde später, **aktiv** anhaken, **Speichern**. Die Seite antwortet "Gespeichert. Wirkt nach dem Neustart." Reiter **Status**, **Neustart**. Das Gerät startet neu, und die Seite verliert die Verbindung.
 
@@ -101,9 +109,9 @@ Die Kachel **Diktat** gibt es nur mit `[recorder] enabled` (Reiter **Allgemein**
 *Muss passieren:* Der Bildschirm zeigt das Startbild mit "Ausgeschaltet" und behält es; keine Taste antwortet. (Mit eingestecktem Kabel steht neben **Ausschalten** "erst USB abziehen", und das Wählen bewirkt nichts: keine Frage, das Gerät bleibt an.)
 *Dann:* mit dem Schalter rechts am Gehäuse einschalten. Nach etwa einer Minute "Verbunden"; entsperren: Die Statusleiste sagt nicht mehr "Schulzeit", und **Telefon** öffnet wieder "Wen anrufen?".
 
-### 12. Der Notfunk (nur wenn PR 89 in der Firmware ist)
+### 12. Der Notfunk (überspringen)
 
-4.3.4 hat keinen Funktreiber: Ist der Funk erlaubt, schreibt eine Anfrage, ihn zu starten, nur "Radio: not available in this firmware" ins Protokoll. Der Notfunk aus PR 89 bekommt hier einen eigenen Block, wenn dieser Pull Request gemergt ist; er startet nur mit einem SOS, während es kein Mobilnetz gibt, und seine Prüfung braucht ein zweites MeshCore-Gerät. Bis dahin diesen Schritt überspringen.
+Der Notfunk ist seit 4.4.0 in der Firmware, ab Werk ausgeschaltet (`[features] radio`) und auf dem Gerät nicht geprüft. Er startet nur mit einem SOS, während es kein Mobilnetz gibt, und seine Prüfung braucht ein zweites MeshCore-Gerät: Das ist ein eigener Versuch (offener Punkt 9) und gehört nicht zu diesem Check. Den Funk ausgeschaltet lassen.
 
 ## Block B. Das Protokoll, am Kabel (5 Minuten)
 
@@ -123,7 +131,7 @@ Die Datei enthält Telefonnummern und Teile von Texten: außerhalb des Repositor
 | `Boot: started after ...` | warum das Gerät gestartet ist (D-76); **nie** "after a crash of the firmware" oder "after the watchdog" |
 | `Board: expander answers, started` | der Port-Expander hat beim ersten Versuch geantwortet (D-75); "answers at the second try" funktioniert, kommt aber in die Notizen (offener Punkt 50); "silent at two tries" ist ein Fehler |
 | `Radio: asleep, its supply stays on` | der Funkchip schläft und behält seine Versorgung (D-79, offener Punkt 51); **nie** "Radio: the chip did not go to sleep" |
-| `Boot: the runtime runs, firmware 4.3.4` | die Version |
+| `Boot: the runtime runs, firmware 4.4.0` | die Version |
 | `Cellular: network <Name>`, dann `Cellular: IMS registered`, dann `Modem sleeps` | das Netz, Anrufe bereit, das Modem schläft (offener Punkt 37) |
 
 *Muss je einmal da sein,* aus den Schritten: `Call rejected in quiet hours: <Elternteil>` (Schritt 9); `WEB: /config/settings.toml written (<n> bytes)` zweimal (Schritte 8 und 10); `WEB: restart requested` (Schritt 8); mit Schritt 6 `Recorder: recording ...`, `Recorder: ... ended after <n> s: saved` und `Recorder: deleted ...`; mit Schritt 5b `SOS ping (pickup) started to <Elternteil>` und `SOS ping sent`.
