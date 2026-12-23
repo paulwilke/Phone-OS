@@ -568,37 +568,90 @@ void test_epub_does_not_trust_a_size_the_data_cannot_have() {
   TEST_ASSERT_FALSE(Zip::plausible({"x", 0, false, 1000, 1001, 0}));
 }
 
-// A crafted package of as many manifest entries as a book may have, and as many names in the contents as its 1 MB
-// holds, is
-// read in about the time of reading it: each lookup is a search in a sorted index, not a walk through all.
-void test_epub_a_package_of_many_entries_opens_quickly() {
+namespace {
+
+// The best of three times to open a package of `chapters` chapters, in seconds; the one at `titled` is the first of
+// z.xhtml, which the contents name last.
+double openSeconds(const std::string& package, size_t chapters, size_t titled) {
+  StringSource source(package);
+  double best = 1e9;
+  for (int i = 0; i < 3; ++i) {
+    Epub epub;
+    const auto start = std::chrono::steady_clock::now();
+    const Epub::Error error = epub.open(source);
+    best = std::min(best, std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count());
+    TEST_ASSERT_EQUAL(Epub::Error::None, error);
+    TEST_ASSERT_EQUAL_size_t(chapters, epub.chapters().size());
+    TEST_ASSERT_EQUAL_STRING("Ende", epub.chapters()[titled].title.c_str());
+  }
+  return best;
+}
+
+std::string times(size_t n, const std::string& text) {
+  std::string out;
+  for (size_t i = 0; i < n; ++i) out += text;
+  return out;
+}
+
+const char* const kLastItem = "<item id=\"z\" href=\"z.xhtml\"/>";
+const char* const kLastTitle = "<li><a href=\"z.xhtml\">Ende</a></li>";
+
+// The three lookups of opening a book, each made as often as the limits allow and each over a long list in which
+// what is looked for is the last or not there at all. `n` is up to 16000.
+
+// The spine's names in a long manifest.
+std::string manyManifestEntries(size_t n) {
+  std::string manifest;
+  for (size_t i = 0; i < n; ++i) manifest += "<item id=\"u" + std::to_string(i) + "\" href=\"u.xhtml\"/>";
+  return packaged(manifest + kLastItem, times(n, "<itemref idref=\"z\"/>"), {{"z.xhtml", "<p>z</p>"}}, kLastTitle);
+}
+
+// The chapters' files in a long directory of the archive.
+std::string manyFiles(size_t n) {
+  std::vector<std::pair<std::string, std::string>> files;
+  for (size_t i = 0; i < n / 4; ++i) files.push_back({"c" + std::to_string(i) + ".xhtml", ""});
+  files.push_back({"z.xhtml", "<p>z</p>"});
+  return packaged(kLastItem, times(n, "<itemref idref=\"z\"/>"), files, kLastTitle);
+}
+
+// The names of the contents among many chapters.
+std::string manyNamesInTheContents(size_t n) {
   std::string manifest, spine, nav;
   std::vector<std::pair<std::string, std::string>> files;
-  const size_t chapters = 4000;
-  for (size_t i = 0; i < chapters; ++i) {
-    const std::string n = std::to_string(i);
-    manifest += "<item id=\"c" + n + "\" href=\"c" + n + ".xhtml\"/>";
-    spine += "<itemref idref=\"c" + n + "\"/>";
-    files.push_back({"c" + n + ".xhtml", "<p>" + n + "</p>"});
+  for (size_t i = 0; i < n / 4; ++i) {
+    const std::string c = "c" + std::to_string(i);
+    manifest += "<item id=\"" + c + "\" href=\"" + c + ".xhtml\"/>";
+    spine += "<itemref idref=\"" + c + "\"/>";
+    files.push_back({c + ".xhtml", ""});
   }
-  // Manifest entries the spine does not name, before the ones it does, and names in the contents of chapters that
-  // are not there: each a lookup that finds nothing.
-  std::string unnamed;
-  for (size_t i = 0; chapters + i + 1 < Epub::kMaxSections; ++i)   // the nav document is one more
-    unnamed += "<item id=\"u" + std::to_string(i) + "\" href=\"u.xhtml\"/>";
-  for (size_t i = 0; nav.size() < 900 * 1024; ++i)
-    nav += "<li><a href=\"x" + std::to_string(i) + ".xhtml\">N</a></li>";
-  nav += "<li><a href=\"c7.xhtml\">Sieben</a></li>";
-  StringSource source(packaged(unnamed + manifest, spine, files, nav));
-  Epub epub;
-  const auto start = std::chrono::steady_clock::now();
-  TEST_ASSERT_EQUAL(Epub::Error::None, epub.open(source));
-  const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
-  TEST_ASSERT_EQUAL_size_t(chapters, epub.chapters().size());
-  TEST_ASSERT_EQUAL_STRING("Sieben", epub.chapters()[7].title.c_str());
-  TEST_ASSERT_EQUAL_STRING("c3999.xhtml", std::string(epub.chapters()[3999].path).c_str());
-  printf("open %lld ms\n", (long long)ms);
-  TEST_ASSERT_TRUE_MESSAGE(ms < 1500, std::to_string(ms).c_str());
+  files.push_back({"z.xhtml", "<p>z</p>"});
+  for (size_t i = 0; i < n; ++i) nav += "<li><a href=\"x" + std::to_string(i) + ".xhtml\">N</a></li>";
+  return packaged(manifest + kLastItem, spine + "<itemref idref=\"z\"/>", files, nav + kLastTitle);
+}
+
+}  // namespace
+
+// Crafted packages near the limits of a book are opened in about the time of reading them: each lookup is a search
+// in a sorted index, not a walk through all. Four times the entries must take less than seven times as long (a walk
+// for each would be up to sixteen). The two times are compared with each other and not with a clock: a limit in
+// milliseconds failed on GitHub's slower machines under the sanitizers, 1.9 s against 1.5 s, with nothing wrong in
+// the code. One package for all three lookups would not do: reading it hides the time of a walk.
+void test_epub_the_time_to_open_grows_with_the_entries_and_not_their_square() {
+  struct Case { const char* name; std::string (*package)(size_t); size_t smallChapters, largeChapters; bool repeated; };
+  const Case cases[] = {
+      {"manifest", manyManifestEntries, 4000, 16000, true},
+      {"files", manyFiles, 4000, 16000, true},
+      {"contents", manyNamesInTheContents, 1001, 4001, false},
+  };
+  for (const Case& c : cases) {
+    const double small = openSeconds(c.package(4000), c.smallChapters, c.repeated ? 0 : c.smallChapters - 1);
+    const double large = openSeconds(c.package(16000), c.largeChapters, c.repeated ? 0 : c.largeChapters - 1);
+    char text[128];
+    snprintf(text, sizeof text, "%s: %.1f ms, four times the entries %.1f ms (%.1f times)", c.name, small * 1e3,
+             large * 1e3, large / small);
+    printf("open %s\n", text);
+    TEST_ASSERT_TRUE_MESSAGE(large < 7 * small, text);
+  }
 }
 
 // A name twice (in the directory, the manifest, or the spine): the first is the one, as a reader in order finds it.
@@ -826,7 +879,7 @@ int main(int, char**) {
   RUN_TEST(test_epub_refuses_a_book_of_too_many_parts);
   RUN_TEST(test_epub_bounds_the_bytes_of_its_paths);
   RUN_TEST(test_epub_does_not_trust_a_size_the_data_cannot_have);
-  RUN_TEST(test_epub_a_package_of_many_entries_opens_quickly);
+  RUN_TEST(test_epub_the_time_to_open_grows_with_the_entries_and_not_their_square);
   RUN_TEST(test_epub_a_name_given_twice_is_the_first);
   RUN_TEST(test_epub_packed_data_that_unpacks_to_nothing_is_bounded);
   RUN_TEST(test_epub_a_part_that_cannot_be_reached_is_said_without_reading_again);
