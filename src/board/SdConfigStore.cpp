@@ -15,7 +15,7 @@ std::string withoutSlash(const std::string& dir) { return dir.size() > 1 && dir.
 
 bool SdConfigStore::readRange(const std::string& path, From from, uint64_t start, std::string& out, size_t maxBytes) {
   out.clear();
-  if (!card_.ready() || !safepath::valid(path.c_str())) return false;
+  if (!ready() || !safepath::valid(path.c_str())) return false;
   SdVolume& v = card_.volume();
   const int64_t size = v.fileSize(path);
   if (size < 0) return false;
@@ -49,7 +49,7 @@ bool SdConfigStore::readAt(const std::string& path, uint64_t offset, std::string
 }
 
 int64_t SdConfigStore::fileSize(const std::string& path) {
-  if (!card_.ready() || !safepath::valid(path.c_str())) return -1;
+  if (!ready() || !safepath::valid(path.c_str())) return -1;
   return card_.volume().fileSize(path);
 }
 
@@ -66,7 +66,7 @@ bool SdConfigStore::ensureParent(const std::string& path) {
 }
 
 bool SdConfigStore::write(const std::string& path, std::string_view data) {
-  if (!card_.ready() || !safepath::valid(path.c_str()) || path.back() == '/') return false;
+  if (!ready() || !safepath::valid(path.c_str()) || path.back() == '/') return false;
   SdVolume& v = card_.volume();
   if (v.isDirectory(path)) return false;
   const int64_t free = v.freeBytes();
@@ -99,7 +99,7 @@ bool SdConfigStore::write(const std::string& path, std::string_view data) {
 }
 
 bool SdConfigStore::append(const std::string& path, std::string_view data) {
-  if (!card_.ready() || !safepath::valid(path.c_str()) || path.back() == '/' || isScratch(path)) return false;
+  if (!ready() || !safepath::valid(path.c_str()) || path.back() == '/' || isScratch(path)) return false;
   SdVolume& v = card_.volume();
   if (v.isDirectory(path)) return false;
   const int64_t free = v.freeBytes();
@@ -115,7 +115,7 @@ bool SdConfigStore::append(const std::string& path, std::string_view data) {
 }
 
 bool SdConfigStore::writeAt(const std::string& path, uint64_t offset, std::string_view data) {
-  if (!card_.ready() || !safepath::valid(path.c_str()) || isScratch(path)) return false;
+  if (!ready() || !safepath::valid(path.c_str()) || isScratch(path)) return false;
   SdVolume& v = card_.volume();
   const int64_t size = v.fileSize(path);
   if (size < 0 || (uint64_t)size < offset + data.size()) return false;
@@ -125,10 +125,41 @@ bool SdConfigStore::writeAt(const std::string& path, uint64_t offset, std::strin
   return ok;
 }
 
-int64_t SdConfigStore::freeBytes() { return card_.ready() ? card_.volume().freeBytes() : -1; }
+bool SdConfigStore::rename(const std::string& from, const std::string& to) {
+  if (!ready() || !safepath::valid(from.c_str()) || !safepath::valid(to.c_str()) || isScratch(from) ||
+      isScratch(to) || from.back() == '/' || to.back() == '/')
+    return false;
+  SdVolume& v = card_.volume();
+  if (!v.exists(from) || v.isDirectory(from) || v.isDirectory(to)) return false;
+  // FAT does not rename over a file, and the file under `to` must not be lost before `from` has its name: it is
+  // set aside under the scratch name of `to` first, which recover() puts back after a power loss (a scratch
+  // file without its target), and removed only once `from` is in place (a scratch file next to its target is
+  // removed by recover() too).
+  const std::string aside = to + safepath::kTempSuffix;
+  const bool replacing = v.exists(to);
+  if (replacing) {
+    if (v.exists(aside)) v.removeFile(aside);   // left by an earlier attempt: `to` is the whole file
+    if (!v.rename(to, aside) && !v.rename(to, aside)) {
+      card_.operationFailed();
+      return false;
+    }
+  }
+  const bool ok = v.rename(from, to) || v.rename(from, to);   // a card on a shared bus refuses now and then
+  if (!ok) {
+    // the old file back; if the card refuses that too, the next call of this store tries again
+    if (replacing && !v.rename(aside, to) && !v.rename(aside, to)) stranded_ = aside;
+    card_.operationFailed();
+    return false;
+  }
+  if (replacing) v.removeFile(aside);   // a refusal leaves it next to its target, for recover()
+  card_.operationSucceeded();
+  return true;
+}
+
+int64_t SdConfigStore::freeBytes() { return ready() ? card_.volume().freeBytes() : -1; }
 
 bool SdConfigStore::remove(const std::string& path) {
-  if (!card_.ready() || !safepath::valid(path.c_str())) return false;
+  if (!ready() || !safepath::valid(path.c_str())) return false;
   SdVolume& v = card_.volume();
   if (!v.exists(path) || v.isDirectory(path)) return false;  // directories are not deleted through this interface
   const bool ok = v.removeFile(path);
@@ -139,7 +170,7 @@ bool SdConfigStore::remove(const std::string& path) {
 
 bool SdConfigStore::list(const std::string& dir, std::vector<FileEntry>& out) {
   out.clear();
-  if (!card_.ready() || !safepath::valid(dir.c_str())) return false;
+  if (!ready() || !safepath::valid(dir.c_str())) return false;
   std::vector<FileEntry> all;
   if (!card_.volume().listDirectory(withoutSlash(dir), all)) return false;
   const std::string prefix = withoutSlash(dir) == "/" ? "/" : withoutSlash(dir) + "/";
@@ -148,6 +179,19 @@ bool SdConfigStore::list(const std::string& dir, std::vector<FileEntry>& out) {
     const std::string asPath = prefix + e.name;
     if (!safepath::valid(asPath.c_str())) continue;  // a name the page and the apps could not use
     out.push_back(e);
+  }
+  return true;
+}
+
+bool SdConfigStore::ready() {
+  if (!card_.ready()) return false;
+  if (!stranded_.empty()) {
+    // An old file that rename() could not put back. Like recover(): back under its name, unless that name has
+    // a file again (the set-aside one is then the older).
+    SdVolume& v = card_.volume();
+    const std::string target = stranded_.substr(0, stranded_.size() - std::strlen(safepath::kTempSuffix));
+    const bool done = !v.exists(stranded_) || (v.exists(target) ? v.removeFile(stranded_) : v.rename(stranded_, target));
+    if (done) stranded_.clear();
   }
   return true;
 }

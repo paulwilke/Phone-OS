@@ -623,6 +623,35 @@ Not part of the core: an app built into the firmware behind `apps::Services` ([a
 | RDR-31 | How far a book is read counts the chapters before the one shown, wherever it is reached from, and rises page by page in every chapter | `test_the_progress_counts_the_chapters_before_and_rises_in_every_chapter` | — | done |
 | RDR-32 | The small text size has its lines two pixels further apart than its font, the other sizes as their fonts have them | `test_the_small_size_has_its_lines_two_pixels_further_apart` | — | done |
 
+
+## Books from the parents' page (D-84)
+
+The parents' page sends a book to the reader's folder in pieces ([web/web-interface.md](web/web-interface.md), rule 8). Tests in `test/test_web_books/`.
+
+| Id | Behaviour | Test | Previous | Status |
+|---|---|---|---|---|
+| BUP-01 | A book arrives in pieces and is on the shelf only when complete, under its own name | `test_a_book_arrives_in_pieces_and_gets_its_name` | — | done |
+| BUP-02 | A name with umlauts and blanks is taken | `test_a_name_with_umlauts_and_blanks_is_taken` | — | done |
+| BUP-03 | A name that is a path or not a book is refused and nothing is written | `test_names_that_are_paths_or_not_books_are_refused` | — | done |
+| BUP-04 | The free space is checked before anything is written | `test_the_space_is_checked_before_anything_is_written` | — | done |
+| BUP-05 | Sizes out of range are refused | `test_sizes_out_of_range_are_refused` | — | done |
+| BUP-06 | A lost answer is resumed from what arrived, nothing doubled | `test_a_lost_answer_is_resumed_from_what_arrived` | — | done |
+| BUP-07 | A damaged book is not kept and the old one stays | `test_a_damaged_book_is_not_kept` | — | done |
+| BUP-08 | A new upload drops the unfinished one | `test_a_new_upload_drops_the_unfinished_one` | — | done |
+| BUP-09 | A failing card leaves the books as they were | `test_a_failing_card_leaves_the_books_as_they_were` | — | done |
+| BUP-10 | A book is deleted only in the books folder | `test_a_book_is_deleted_only_in_the_books_folder` | — | done |
+| BUP-11 | The list shows only books, sorted, and says when it is not all | `test_the_list_shows_only_books_sorted` | — | done |
+| BUP-12 | The book routes need the password and the header | `test_the_book_routes_need_the_password_and_the_header` | — | done |
+| BUP-13 | A book with the longest name, and the leftover a Mac writes next to it, are listed, fetched and deleted in the Files tab | `test_a_book_with_the_longest_name_works_in_the_files_tab` | — | done |
+| BUP-14 | A folder list too long for one answer comes in pieces that hold every file once | `test_a_long_folder_list_comes_in_pieces` | — | done |
+| BUP-15 | Mac leftovers in the books folder are seen and removed, never taken for books | `test_mac_leftovers_in_the_books_folder_are_seen_and_removed_but_never_books` | — | done |
+| BUP-16 | The last piece sent again after a lost answer is done, logged once, and ends with a new upload or a delete | `test_the_last_piece_again_after_a_lost_answer_is_done` | — | done |
+| BUP-17 | A book deleted while another is sent leaves that upload under its own name | `test_a_delete_during_an_upload_leaves_the_upload_alone` | — | done |
+| BUP-18 | The scratch file of an unfinished upload counts as free space | `test_a_stale_scratch_file_counts_as_free` | — | done |
+| BUP-19 | Replacing a book on the card keeps the old one or the new one through refused renames and a power loss | `test_replacing_a_book_on_the_card_never_loses_both` | — | done |
+| BUP-20 | An old book the card would not let back is on the books list again at the next list, after a remount too, without a restart | `test_a_book_the_card_would_not_let_back_is_on_the_list_again_without_a_restart` | — | done |
+| BUP-21 | A file deleted between two pieces of a folder list hides no other file | `test_a_file_deleted_between_two_pieces_hides_no_other` | — | done |
+
 ## Not ported
 
 | Previous | Why |

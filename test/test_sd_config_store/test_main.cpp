@@ -256,6 +256,125 @@ void test_a_directory_is_not_removed_or_read_as_a_file() {
   TEST_ASSERT_TRUE(s.volume.has("/config/a.toml"));
 }
 
+// ---- rename, which replaces a book sent again (D-84) ----------------------------------------------------------
+
+// The old file is set aside under its scratch name, the new one takes its name, and only then is the old one
+// removed.
+void test_a_rename_over_a_file_sets_the_old_one_aside_until_the_new_one_has_its_name() {
+  SdStack s;
+  s.volume.put("/books/a.txt", "old book");
+  s.volume.put("/books/upload.part", "new book");
+  SdConfigStore store(s.card);
+  TEST_ASSERT_TRUE(store.rename("/books/upload.part", "/books/a.txt"));
+  const std::vector<std::string> expected = {"rename /books/a.txt /books/a.txt.tmp", "rename /books/upload.part /books/a.txt",
+                                            "remove /books/a.txt.tmp"};
+  TEST_ASSERT_TRUE(expected == s.volume.operations());
+  TEST_ASSERT_EQUAL_STRING("new book", s.volume.file("/books/a.txt").c_str());
+  TEST_ASSERT_FALSE(s.volume.has("/books/upload.part"));
+  TEST_ASSERT_FALSE(s.volume.has("/books/a.txt.tmp"));
+}
+
+// A card that refuses one rename is asked again; one that keeps refusing gets the old file back and keeps the new
+// data under its first name; one that refuses even that has the old file put back at the next call of the store
+// (the shelf's next listing, after a remount too), or at the next start.
+void test_a_refused_rename_never_loses_the_old_file_or_the_new_data() {
+  {
+    SdStack s;
+    s.volume.put("/books/a.txt", "old book");
+    s.volume.put("/books/upload.part", "new book");
+    SdConfigStore store(s.card);
+    s.volume.failRenamesAfter(1, 1);   // the old one goes aside, the new one is refused once
+    TEST_ASSERT_TRUE(store.rename("/books/upload.part", "/books/a.txt"));
+    TEST_ASSERT_EQUAL_STRING("new book", s.volume.file("/books/a.txt").c_str());
+  }
+  {
+    SdStack s;
+    s.volume.put("/books/a.txt", "old book");
+    s.volume.put("/books/upload.part", "new book");
+    SdConfigStore store(s.card);
+    s.volume.failRenamesAfter(1, 2);   // the new one is refused twice: the old one comes back
+    TEST_ASSERT_FALSE(store.rename("/books/upload.part", "/books/a.txt"));
+    TEST_ASSERT_EQUAL_STRING("old book", s.volume.file("/books/a.txt").c_str());
+    TEST_ASSERT_EQUAL_STRING("new book", s.volume.file("/books/upload.part").c_str());
+    TEST_ASSERT_FALSE(s.volume.has("/books/a.txt.tmp"));
+  }
+  {
+    SdStack s;
+    s.volume.put("/books/a.txt", "old book");
+    s.volume.put("/books/upload.part", "new book");
+    SdConfigStore store(s.card);
+    s.volume.failRenamesAfter(1);   // every rename after the first is refused, the way back too
+    TEST_ASSERT_FALSE(store.rename("/books/upload.part", "/books/a.txt"));
+    TEST_ASSERT_EQUAL_STRING("old book", s.volume.file("/books/a.txt.tmp").c_str());
+    TEST_ASSERT_EQUAL_STRING("new book", s.volume.file("/books/upload.part").c_str());
+    std::vector<FileEntry> listed;
+    TEST_ASSERT_TRUE(store.list("/books", listed));   // still refused: tried, and tried again later
+    TEST_ASSERT_FALSE(s.volume.has("/books/a.txt"));
+    s.volume.failRenames(false);
+    TEST_ASSERT_TRUE(s.card.begin(s.bootLog));        // a remount on the way does not forget it
+    TEST_ASSERT_TRUE(store.list("/books", listed));
+    TEST_ASSERT_EQUAL_STRING("old book", s.volume.file("/books/a.txt").c_str());
+    TEST_ASSERT_FALSE(s.volume.has("/books/a.txt.tmp"));
+    bool shown = false;
+    for (const FileEntry& e : listed) shown = shown || e.name == "a.txt";
+    TEST_ASSERT_TRUE(shown);
+    TEST_ASSERT_EQUAL(0, store.recover());
+  }
+  {
+    // the name has a file again before the card lets the old one back (a power loss is not needed for that:
+    // a write through the volume itself): the set-aside one is the older and goes
+    SdStack s;
+    s.volume.put("/books/a.txt", "old book");
+    s.volume.put("/books/upload.part", "new book");
+    SdConfigStore store(s.card);
+    s.volume.failRenamesAfter(1);
+    TEST_ASSERT_FALSE(store.rename("/books/upload.part", "/books/a.txt"));
+    s.volume.failRenames(false);
+    s.volume.put("/books/a.txt", "newer book");
+    TEST_ASSERT_EQUAL(8, (int)store.fileSize("/books/upload.part"));   // any call of the store
+    TEST_ASSERT_EQUAL_STRING("newer book", s.volume.file("/books/a.txt").c_str());
+    TEST_ASSERT_FALSE(s.volume.has("/books/a.txt.tmp"));
+  }
+}
+
+// A power loss at any step leaves the old book or the new one under the name, never neither, and the new data
+// under its first name whenever it did not get the new one.
+void test_a_power_loss_at_every_step_of_a_rename_leaves_the_old_book_or_the_new_one() {
+  for (int steps = 0; steps <= 3; ++steps) {
+    SdStack s;
+    s.volume.put("/books/a.txt", "old book");
+    s.volume.put("/books/upload.part", "new book");
+    {
+      SdConfigStore store(s.card);
+      s.volume.loseCardAfter(steps);
+      store.rename("/books/upload.part", "/books/a.txt");
+    }
+    s.volume.powerBack();
+    s.card.begin(s.bootLog);
+    SdConfigStore restarted(s.card);
+    restarted.recover();
+    const std::string now = read(restarted, "/books/a.txt");
+    TEST_ASSERT_TRUE_MESSAGE(now == "old book" || now == "new book", std::to_string(steps).c_str());
+    if (now == "old book") TEST_ASSERT_EQUAL_STRING("new book", s.volume.file("/books/upload.part").c_str());
+    for (const std::string& p : s.volume.paths()) TEST_ASSERT_TRUE_MESSAGE(p.find(".tmp") == std::string::npos, p.c_str());
+    if (steps >= 2) TEST_ASSERT_EQUAL_STRING("new book", now.c_str());
+  }
+}
+
+// A rename to a new name needs no setting aside; one that is refused leaves the data where it was.
+void test_a_rename_to_a_new_name_moves_the_file_or_leaves_it() {
+  SdStack s;
+  s.volume.put("/books/upload.part", "new book");
+  SdConfigStore store(s.card);
+  s.volume.failRenames(true);
+  TEST_ASSERT_FALSE(store.rename("/books/upload.part", "/books/b.txt"));
+  TEST_ASSERT_EQUAL_STRING("new book", s.volume.file("/books/upload.part").c_str());
+  s.volume.failRenames(false);
+  TEST_ASSERT_TRUE(store.rename("/books/upload.part", "/books/b.txt"));
+  TEST_ASSERT_EQUAL_STRING("new book", s.volume.file("/books/b.txt").c_str());
+  TEST_ASSERT_FALSE(store.rename("/books/gone.txt", "/books/c.txt"));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_a_safe_write_goes_through_a_scratch_file_in_this_order);
@@ -265,6 +384,10 @@ int main(int, char**) {
   RUN_TEST(test_a_scratch_file_next_to_its_target_is_an_unfinished_write_and_is_deleted);
   RUN_TEST(test_recovery_looks_in_the_root_and_in_each_directory_and_does_nothing_without_a_card);
   RUN_TEST(test_a_rename_that_fails_leaves_the_complete_new_content_for_the_next_start);
+  RUN_TEST(test_a_rename_over_a_file_sets_the_old_one_aside_until_the_new_one_has_its_name);
+  RUN_TEST(test_a_refused_rename_never_loses_the_old_file_or_the_new_data);
+  RUN_TEST(test_a_power_loss_at_every_step_of_a_rename_leaves_the_old_book_or_the_new_one);
+  RUN_TEST(test_a_rename_to_a_new_name_moves_the_file_or_leaves_it);
   RUN_TEST(test_an_old_file_that_cannot_be_removed_stays_whole_and_the_scratch_file_goes);
   RUN_TEST(test_a_full_card_refuses_a_write_without_touching_the_card);
   RUN_TEST(test_a_write_that_fills_the_card_halfway_leaves_the_old_file_and_no_scratch_file);

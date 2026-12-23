@@ -266,7 +266,7 @@ async function runPage({ storedAuth, storedLang, browserLang, catalogs, deviceLa
     dataT.push(el);
   }
   const document = {
-    getElementById(id) { return els[id] ??= (rich && (id.startsWith('form-') || id === 'files-tbody') ? richElement(id) : fakeElement(id)); },
+    getElementById(id) { return els[id] ??= (rich && (id.startsWith('form-') || id === 'files-tbody' || id === 'books-tbody' || id === 'books-results') ? richElement(id) : fakeElement(id)); },
     querySelectorAll(sel) { return sel === '[data-t]' ? dataT : sel === '#tabs button' ? dataT.filter((e) => e.attrs['data-tab']) : []; },
     createElement: (tag) => (rich ? richElement(tag) : fakeElement(tag)), querySelector: () => null,
     title: '', body: fakeElement('body'),
@@ -310,7 +310,7 @@ async function runPage({ storedAuth, storedLang, browserLang, catalogs, deviceLa
     localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } },
     sessionStorage: { getItem: (k) => session[k] ?? null, setItem: (k, v) => { session[k] = String(v); }, removeItem: (k) => { delete session[k]; } },
     setTimeout: pageTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, FileReader: fileReader || function () {}, Blob: function () {},
-    URL: { createObjectURL: () => '' }, confirm: () => true, alert() {}, TextDecoder,
+    URL: { createObjectURL: () => '' }, confirm: () => true, alert() {}, TextDecoder, TextEncoder,
   };
   context.window = context;
   vm.createContext(context);
@@ -829,7 +829,7 @@ const overlayWords = (pg) => pg.dataT.filter((e) => e.attrs['data-t'].startsWith
   const groups = schema.files.settings.groups;
   const walkM = (el, out = []) => { for (const c of el.children || []) { out.push(c); walkM(c, out); } return out; };
   const tabIds = [...html.matchAll(/data-tab="([^"]+)"/g)].map((m) => m[1]);
-  assert(tabIds.join('|') === 'status|basics|school_time|advanced|contacts|secrets|files|log|backup',
+  assert(tabIds.join('|') === 'status|basics|school_time|advanced|contacts|secrets|books|files|log|backup',
     'the tab bar: Status, the three settings tabs, then the rest: ' + tabIds.join('|'));
   for (const [name, cat, words] of [['en', en, 'Basics|School time|Advanced'], ['de', de, 'Allgemein|Schulzeit|Erweitert'], ['fr', fr, 'Général|Heures de classe|Avancé']])
     assert(groups.map((g) => cat[g.label]).join('|') === words, name + ' names the tabs ' + words);
@@ -1286,6 +1286,47 @@ const overlayWords = (pg) => pg.dataT.filter((e) => e.attrs['data-t'].startsWith
     'the parent reads how many and which folders are left: ' + pg.els['files-status'].textContent);
 }
 
+// (p2) a folder whose list does not fit one answer of the device comes in pieces (from=, next): the Files tab shows
+// every file, and "Remove Mac leftovers" finds the ._ files of the books folder on its later pieces too (D-84)
+{
+  const auth = 'Basic ' + Buffer.from(':' + PASSWORD).toString('base64');
+  const books = [];
+  for (let i = 0; i < 7; i++) books.push({ name: 'Buch ' + i + '.epub', size: 100, dir: false }, { name: '._Buch ' + i + '.epub', size: 4096, dir: false });
+  const tree = { '/': [{ name: 'books', size: 0, dir: true }, { name: 'system.log', size: 30, dir: false }], '/books': books };
+  const onFetch = (path, opts, reply) => {
+    const url = new URL(path, 'http://device');
+    if (url.pathname === '/api/files') {
+      // sorted by name; a piece of three, after the name the page sends
+      const all = [...(tree[url.searchParams.get('path')] || [])].sort((a, b) => (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1));
+      const after = url.searchParams.get('after');
+      const from = after === null ? 0 : all.findIndex((e) => e.name.toLowerCase() > after.toLowerCase());
+      const start = from < 0 ? all.length : from;
+      const answer = { path: url.searchParams.get('path'), entries: all.slice(start, start + 3) };
+      if (start + 3 < all.length) answer.next = all[start + 2].name;
+      return reply(200, answer);
+    }
+    if (url.pathname === '/api/file' && opts.method === 'DELETE') return reply(200, { ok: true });
+    return null;
+  };
+  const walkP = (el, out = []) => { for (const c of el.children || []) { out.push(c); walkP(c, out); } return out; };
+  const pg = await runPage({ storedAuth: auth, storedLang: 'en', catalogs: { en, de }, rich: true, onFetch });
+  pg.dataT.find((e) => e.attrs['data-tab'] === 'files').listeners.click();
+  await pg.settle();
+  const booksButton = walkP(pg.els['files-tbody']).find((c) => c.tag === 'button' && c.textContent === 'books/');
+  booksButton.listeners.click();
+  await pg.settle(); await pg.settle();
+  const shown = pg.els['files-tbody'].children.map((tr) => tr.children[0].textContent).filter((x) => /Buch/.test(x));
+  assert(shown.length === 7 && shown.every((x) => !x.startsWith('._')), 'all seven books of five pieces are shown, their ._ files hidden: ' + shown.join('|'));
+  const asked = pg.calls.filter((c) => c.path.startsWith('/api/files') && decodeURIComponent(c.path).includes('/books')).map((c) => decodeURIComponent(c.path));
+  assert(asked.length === 5 && !asked[0].includes('after=') && asked[1].endsWith('&after=._Buch 2.epub') && asked[3].endsWith('&after=Buch 1.epub') && asked[4].endsWith('&after=Buch 4.epub'),
+    'the pieces are asked for after the last name of the one before: ' + asked.join(' '));
+  pg.context.confirm = () => true;
+  pg.els['files-remove-mac'].listeners.click();
+  for (let i = 0; i < 6; i++) await pg.settle();
+  const deleted = pg.calls.filter((c) => c.method === 'DELETE').map((c) => decodeURIComponent(c.path.split('path=')[1])).sort();
+  assert(deleted.length === 7 && deleted.every((x) => x.startsWith('/books/._Buch ')), 'the seven ._ files of the books folder are deleted, the last on the third piece: ' + deleted.join('|'));
+}
+
 // (q) the backup is a ZIP file of the device, downloaded with the password; a restore sends the chosen file back
 // as it is to /api/restore (4.0 sent it to /api/backup, a route the device does not have)
 {
@@ -1370,6 +1411,207 @@ console.log('\nTest: a language select whose default is empty offers "same as th
   for (const l of ['en', 'de', 'fr']) {
     assert(/config\.sms\.language\.same\.label\s*= "[^"]+"/.test(readFileSync(resolve(ROOT, 'lang', 'web', l + '.toml'), 'utf8')), l + ' has the words for it');
   }
+}
+
+
+// (z) the Books tab (D-84): a book goes to the device as it is, in pieces of 8192 bytes, the CRC-32 of the whole
+// book on the last one; what the page can see is refused before anything is sent; a lost answer is resumed from
+// what the device says it has, the last piece's too; the device's refusal is said in words, one line per book.
+// The fake device answers as BookUpload does: a piece whose answer is lost has arrived; after the last piece
+// the upload is over, and only that same piece again is "done".
+{
+  const { crc32: zcrc } = await import('zlib');
+  const auth = 'Basic ' + Buffer.from(':' + PASSWORD).toString('base64');
+  const device = (opts = {}) => {
+    const d = { books: new Map(opts.books || []), free: opts.free ?? 50_000_000, upload: null, nextId: 1, drops: opts.drops || 0,
+                dropAt: opts.dropAt, failLast: opts.failLast || false, parts: [], done: null, starts: 0, active: 0, mostActive: 0 };
+    d.onFetch = (path, o, reply) => {
+      const url = new URL(path, 'http://device');
+      if (url.pathname === '/api/books') {
+        if (d.listFails && d.books.size > 0) throw new TypeError('Failed to fetch');
+        const list = [...d.books].sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, b]) => ({ name, size: b.length }));
+        return reply(200, { free: d.free, max: 33554432, books: list, complete: true });
+      }
+      if (url.pathname === '/api/books/start') {
+        if (d.onStart) d.onStart(o.body);
+        d.upload = { id: d.nextId++, name: o.body, size: Number(url.searchParams.get('size')), data: Buffer.alloc(0) };
+        d.done = null;
+        return reply(200, { ok: true, id: d.upload.id });
+      }
+      if (url.pathname === '/api/books/part') {
+        const at = Number(url.searchParams.get('at'));
+        const id = Number(url.searchParams.get('id'));
+        const crc = url.searchParams.get('crc');
+        const piece = Buffer.from(o.body);
+        d.parts.push({ at, length: piece.length, crc });
+        if (!d.upload || id !== d.upload.id) {
+          if (d.done && id === d.done.id && at === d.done.at && crc === d.done.crc) return reply(200, { ok: true, received: d.done.size, done: true });
+          return reply(409, { error: 'No such upload; start again' });
+        }
+        if (at !== d.upload.data.length) return reply(409, { error: 'Expected another offset', received: d.upload.data.length });
+        d.upload.data = Buffer.concat([d.upload.data, piece]);
+        let answer;
+        if (d.upload.data.length < d.upload.size) answer = [200, { ok: true, received: d.upload.data.length }];
+        else {
+          const whole = (zcrc(d.upload.data) >>> 0).toString(16).padStart(8, '0');
+          if (d.failLast || crc !== whole) answer = [422, { error: 'The book did not arrive intact; send it again' }];
+          else {
+            d.books.set(d.upload.name, d.upload.data);
+            d.done = { id, at, crc, size: d.upload.size };
+            answer = [200, { ok: true, received: d.upload.data.length, done: true }];
+          }
+          d.upload = null;
+        }
+        // it arrived, the answer did not
+        if (d.drops > 0 && (d.dropAt === undefined || d.dropAt === at)) { d.drops--; throw new TypeError('Failed to fetch'); }
+        return reply(...answer);
+      }
+      if (url.pathname === '/api/books/delete') {
+        if (!d.books.delete(o.body)) return reply(404, { error: 'No such book' });
+        return reply(200, { ok: true });
+      }
+      return null;
+    };
+    return d;
+  };
+  const open = async (d) => {
+    const pg = await runPage({ storedAuth: auth, storedLang: 'en', catalogs: { en, de }, rich: true, onFetch: d.onFetch });
+    pg.dataT.find((e) => e.attrs['data-tab'] === 'books').listeners.click();
+    await pg.settle();
+    return pg;
+  };
+  const fileOf = (name, bytes) => ({ name, size: bytes.length,
+    arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length) });
+  const add = async (pg, files, wait = 30) => {
+    pg.els['books-input'].files = files;
+    pg.els['books-input'].onchange();
+    await new Promise((r) => setTimeout(r, wait));
+    await pg.settle();
+  };
+  const shelf = (pg) => pg.els['books-tbody'].children.map((tr) => tr.children[0].textContent + ' ' + tr.children[1].textContent);
+  // the line of the last book, and all lines
+  const results = (pg) => pg.els['books-results'].children;
+  const status = (pg) => results(pg).at(-1)?.textContent ?? '';
+  const statusClass = (pg) => results(pg).at(-1)?.className ?? '';
+  const starts = (pg) => pg.calls.filter((c) => c.path.startsWith('/api/books/start'));
+  const book = Buffer.alloc(20000).map((_, i) => (i * 31 + 7) & 0xff);
+
+  // the list and the free space; an empty card says so
+  let d = device();
+  let pg = await open(d);
+  assert(shelf(pg).length === 0 && pg.els['books-empty'].hidden === false, 'no books: the empty text shows');
+  assert(pg.els['books-free'].textContent === 'Free on the card: 47.7 MB', 'the free space is shown: ' + pg.els['books-free'].textContent);
+
+  // a book with an umlaut in its name, as it is, in three pieces, the CRC-32 on the last one
+  await add(pg, [fileOf('Erlkönig.epub', book)]);
+  assert(Buffer.compare(d.books.get('Erlkönig.epub') ?? Buffer.alloc(0), book) === 0, 'the book arrives byte for byte under its own name');
+  assert(starts(pg).length === 1 && starts(pg)[0].path === '/api/books/start?size=20000' && starts(pg)[0].body === 'Erlkönig.epub',
+    'the start says the size and carries the name: ' + JSON.stringify(starts(pg)[0]));
+  assert(JSON.stringify(d.parts.map((p) => [p.at, p.length, !!p.crc])) === '[[0,8192,false],[8192,8192,false],[16384,3616,true]]',
+    'pieces of 8192 bytes, the CRC-32 only on the last: ' + JSON.stringify(d.parts));
+  assert(d.parts[2].crc === (zcrc(book) >>> 0).toString(16).padStart(8, '0'), 'the CRC-32 is the one of the whole book');
+  assert(status(pg) === 'Erlkönig.epub is on the phone.' && statusClass(pg) === 'status-msg', 'it says the book is there: ' + status(pg));
+  assert(shelf(pg).join('|') === 'Erlkönig.epub 20 KB' && pg.els['books-empty'].hidden === true, 'the list is read again: ' + shelf(pg).join('|'));
+
+  // refused before anything is sent: a kind the phone cannot read, a name the card does not allow, too large
+  for (const [name, size, free, said] of [
+    ['notes.pdf', 10, 50_000_000, 'notes.pdf: only .txt and .epub files can be read on the phone.'],
+    ['a:b.txt', 10, 50_000_000, 'a:b.txt: the name is too long or has a character the card does not allow (/ : * ? < > |). Please rename the file.'],
+    [('x'.repeat(117)) + '.txt', 10, 50_000_000, null],
+    ['big.epub', 1_000_000, 1_100_000, 'big.epub: not enough space on the card (1.0 MB free).'],
+  ]) {
+    d = device({ free });
+    pg = await open(d);
+    await add(pg, [fileOf(name, Buffer.alloc(size))]);
+    assert(starts(pg).length === 0 && statusClass(pg) === 'status-err', name + ': nothing is sent, an error shows: ' + status(pg));
+    if (said) assert(status(pg) === said, name + ': ' + status(pg));
+  }
+
+  // a book of that name is there: replaced only when the parent says so
+  d = device({ books: [['a.txt', Buffer.from('old')]] });
+  pg = await open(d);
+  pg.context.confirm = () => false;
+  await add(pg, [fileOf('A.TXT', Buffer.from('new'))]);
+  assert(starts(pg).length === 0 && d.books.get('a.txt').toString() === 'old', 'not replaced without a yes');
+  pg.context.confirm = () => true;
+  await add(pg, [fileOf('a.txt', Buffer.from('new'))]);
+  assert(d.books.get('a.txt').toString() === 'new', 'replaced with a yes');
+
+  // an answer that did not come back: the piece is asked for again, the device says it has it, the page goes on
+  d = device({ drops: 1 });
+  pg = await open(d);
+  await add(pg, [fileOf('lost.txt', book)], 1300);
+  assert(Buffer.compare(d.books.get('lost.txt') ?? Buffer.alloc(0), book) === 0, 'after a lost answer the book is whole, nothing doubled');
+  assert(JSON.stringify(d.parts.map((p) => p.at)) === '[0,0,8192,16384]', 'the lost piece is tried again, then the next: ' + JSON.stringify(d.parts.map((p) => p.at)));
+
+  // the device's refusal in words
+  d = device({ failLast: true });
+  pg = await open(d);
+  await add(pg, [fileOf('bad.epub', book)]);
+  assert(!d.books.has('bad.epub') && status(pg) === 'bad.epub could not be sent (The book did not arrive intact; send it again). Please try again.',
+    'a refused book says why: ' + status(pg));
+  assert(statusClass(pg) === 'status-err', 'as an error');
+
+  // the answer to the last piece is lost after the book is in place: a book of one piece, and one of three
+  for (const [name, bytes, at] of [['small.txt', Buffer.from('a small book'), 0], ['three.txt', book, 16384]]) {
+    d = device({ drops: 1, dropAt: at });
+    pg = await open(d);
+    await add(pg, [fileOf(name, bytes)], 1300);
+    assert(status(pg) === name + ' is on the phone.' && statusClass(pg) === 'status-msg', name + ': a lost last answer is no failure: ' + status(pg));
+    assert(shelf(pg).length === 1 && shelf(pg)[0].startsWith(name + ' '), name + ': it is on the list: ' + shelf(pg).join('|'));
+    assert(starts(pg).length === 1, name + ': sent once');
+  }
+
+  // several books at once go one after the other, each with its own line; a refused one stays said
+  d = device();
+  pg = await open(d);
+  await add(pg, [fileOf('notes.pdf', Buffer.from('1')), fileOf('one.txt', Buffer.from('1')), fileOf('two.txt', Buffer.from('22'))]);
+  assert(d.books.size === 2 && shelf(pg).join('|') === 'one.txt 1 KB|two.txt 1 KB', 'two books, both on the list: ' + shelf(pg).join('|'));
+  assert(results(pg).map((li) => li.className + ' ' + li.textContent).join('|') ===
+    'status-err notes.pdf: only .txt and .epub files can be read on the phone.|status-msg one.txt is on the phone.|status-msg two.txt is on the phone.',
+    'one line per book: ' + results(pg).map((li) => li.textContent).join('|'));
+  assert(pg.els['books-status'].hidden === true, 'the progress line is gone at the end');
+  // the next choice starts with lines of its own
+  await add(pg, [fileOf('three.txt', Buffer.from('3'))]);
+  assert(results(pg).map((li) => li.textContent).join('|') === 'three.txt is on the phone.',
+    'the lines of the choice before are gone: ' + results(pg).map((li) => li.textContent).join('|'));
+  d.books.delete('three.txt');
+
+  // the list cannot be read again after the book (weak Wi-Fi): the book is said, and so is the error
+  {
+    const d3 = device();
+    const pg3 = await open(d3);
+    d3.listFails = true;
+    await add(pg3, [fileOf('net.txt', Buffer.from('n'))]);
+    assert(status(pg3) === 'net.txt is on the phone.', 'the book is said: ' + status(pg3));
+    assert(pg3.els['books-status'].hidden === false && pg3.els['books-status'].className === 'status-err' &&
+      pg3.els['books-status'].textContent.includes('Failed to fetch'), 'the error of the list stays: ' + pg3.els['books-status'].textContent);
+  }
+
+  // the file choice is off while books are sent, and on again afterwards
+  {
+    const d2 = device();
+    const pg2 = await open(d2);
+    pg2.els['books-input'].files = [fileOf('long.txt', book)];
+    pg2.els['books-input'].onchange();
+    assert(pg2.els['books-input'].disabled === true, 'no second choice while a book is sent');
+    await new Promise((r) => setTimeout(r, 30));
+    await pg2.settle();
+    assert(pg2.els['books-input'].disabled === false && d2.books.has('long.txt'), 'the choice is on again when it is done');
+    // off for each book of several, also after the list was read again between them
+    const off = [];
+    d2.onStart = () => off.push(pg2.els['books-input'].disabled);
+    await add(pg2, [fileOf('a.txt', Buffer.from('a')), fileOf('b.txt', Buffer.from('b')), fileOf('c.txt', Buffer.from('c'))]);
+    assert(off.join(',') === 'true,true,true' && pg2.els['books-input'].disabled === false,
+      'the choice stays off through all three books: ' + off.join(','));
+  }
+
+  // delete: asks, sends the name, reads the list again
+  const del = pg.els['books-tbody'].children[0].children[2].children[0];
+  del.listeners.click();
+  await pg.settle();
+  assert(pg.calls.some((c) => c.method === 'POST' && c.path === '/api/books/delete' && c.body === 'one.txt'), 'delete sends the name');
+  assert(shelf(pg).join('|') === 'two.txt 1 KB', 'the deleted book is gone from the list: ' + shelf(pg).join('|'));
 }
 
 // ---------- summary ----------

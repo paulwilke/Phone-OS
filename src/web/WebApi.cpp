@@ -1,6 +1,7 @@
 #include "WebApi.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <cstring>
 #include <set>
@@ -288,6 +289,7 @@ void WebApi::handle(const http::Request& req, http::Response& res, uint32_t now)
     if (strcmp(p, "/file")     == 0) return getFile(req, res);
     if (strcmp(p, "/backup")   == 0) return backup(res);
     if (strcmp(p, "/languages") == 0) return languages(res);
+    if (strcmp(p, "/books")    == 0) return listBooks(res);
     if (strncmp(p, "/lang/", 6) == 0) {
       // "/lang/<code>", "/lang/<code>/labels" and "/lang/<code>/help?tab=<id>": the words, the labels, and the
       // help texts of one tab (see langCatalog).
@@ -310,6 +312,9 @@ void WebApi::handle(const http::Request& req, http::Response& res, uint32_t now)
     if (strcmp(p, "/secrets")  == 0) return putConfigJson(kSecretsPath,  req, res);
     if (strcmp(p, "/file")     == 0) return putFile(req, res);
     if (strcmp(p, "/restore")  == 0) return restore(req, res);
+    if (strcmp(p, "/books/start")  == 0) return startBook(req, res);
+    if (strcmp(p, "/books/part")   == 0) return bookPart(req, res);
+    if (strcmp(p, "/books/delete") == 0) return deleteBook(req, res);
     if (strcmp(p, "/restart")  == 0) {
       app_.log("WEB: restart requested");
       host_.requestRestart();
@@ -482,7 +487,7 @@ bool WebApi::commit(const char* path, const char* data, size_t len,
     jsonError(res, 500, "Write to card failed");
     return false;
   }
-  char line[128];
+  char line[64 + safepath::kMaxPath];
   snprintf(line, sizeof(line), "WEB: %s written (%u bytes)", path, (unsigned)len);
   app_.log(line);
   if (safepath::sameFile(path, kSettingsPath)) app_.settingsReplacedOnCard();
@@ -513,6 +518,24 @@ void WebApi::putConfigJson(const char* path, const http::Request& req, http::Res
 // File browser
 // ---------------------------------------------------------------------------
 
+namespace {
+
+// A decimal (base 10) or hexadecimal (base 16) number of query parameter `name`: digits only, at most 16.
+bool queryNumber(const char* query, const char* name, int base, uint64_t& out) {
+  char text[20];
+  if (!queryValue(query, name, text, sizeof(text)) || !text[0] || strlen(text) > 16) return false;
+  out = 0;
+  for (const char* p = text; *p; ++p) {
+    const int d = base == 16 ? hexDigit(*p) : (*p >= '0' && *p <= '9' ? *p - '0' : -1);
+    if (d < 0) return false;
+    out = out * (uint64_t)base + (uint64_t)d;
+  }
+  return true;
+}
+
+}  // namespace
+
+
 bool WebApi::queryPath(const http::Request& req, char* out, size_t size, http::Response& res) {
   if (!queryValue(req.query, "path", out, size) || !safepath::valid(out)) {
     jsonError(res, 400, "path= missing or not a valid path");
@@ -522,39 +545,74 @@ bool WebApi::queryPath(const http::Request& req, char* out, size_t size, http::R
 }
 
 void WebApi::listFiles(const http::Request& req, http::Response& res) {
-  char path[safepath::kMaxLength + 1];
+  char path[safepath::kMaxPath + 1];
   if (!queryValue(req.query, "path", path, sizeof(path))) snprintf(path, sizeof(path), "/");
   if (!safepath::valid(path)) return jsonError(res, 400, "Not a valid path");
 
+  // The entries come sorted by name. A folder whose list does not fit one answer (a books folder of a few hundred
+  // long names) comes in pieces: an answer that stops early names its last entry ("next"), and after=<name> asks
+  // for the entries behind that name. A name, not a place in the list: a file deleted or renamed between two
+  // pieces moves no other entry out of its piece.
+  char after[safepath::kMaxPath + 1] = {};
+  char any[sizeof(req.query)];   // any value fits: it is part of the query
+  const bool paged = queryValue(req.query, "after", any, sizeof(any));
+  if (paged && (strlen(any) >= sizeof(after) || !queryValue(req.query, "after", after, sizeof(after))))
+    return jsonError(res, 400, "after= is not a name");
+
   std::vector<FileEntry> entries;
   if (!store_.list(path, entries)) return jsonError(res, 404, "Directory not found");
+  // FAT does not tell upper from lower case: neither does the order (byte order where only case differs).
+  auto before = [](const std::string& a, const std::string& b) {
+    const size_t n = std::min(a.size(), b.size());
+    for (size_t k = 0; k < n; ++k) {
+      const int x = tolower((unsigned char)a[k]), y = tolower((unsigned char)b[k]);
+      if (x != y) return x < y;
+    }
+    return a.size() != b.size() ? a.size() < b.size() : a < b;
+  };
+  std::sort(entries.begin(), entries.end(), [&](const FileEntry& a, const FileEntry& b) { return before(a.name, b.name); });
 
   size_t n = 0;
   auto puts = [&](const char* s) { while (*s && n + 1 < sizeof(resp_)) resp_[n++] = *s++; };
+  constexpr size_t kTail = 16 + 6 * safepath::kMaxPath;   // room kept for `],"next":"<name>"}`
 
   puts("{\"path\":");
   appendJsonStr(resp_, sizeof(resp_), n, path);
   puts(",\"entries\":[");
-  bool first = true;
-  for (const auto& e : entries) {
-    if (!first) puts(",");
-    first = false;
-    puts("{\"name\":");
-    appendJsonStr(resp_, sizeof(resp_), n, e.name);
-    char tmp[32];
-    snprintf(tmp, sizeof(tmp), ",\"size\":%llu,\"dir\":", (unsigned long long)e.size);
-    puts(tmp);
-    puts(e.isDir ? "true}" : "false}");
+  size_t i = 0;
+  if (paged) {
+    const std::string last(after);
+    while (i < entries.size() && !before(last, entries[i].name)) ++i;
   }
-  puts("]}");
-  if (n + 1 >= sizeof(resp_)) return jsonError(res, 500, "Too many entries");
+  const size_t first = i;
+  for (; i < entries.size(); ++i) {
+    const FileEntry& e = entries[i];
+    char one[64 + 6 * safepath::kMaxPath];
+    size_t m = 0;
+    if (i > first) one[m++] = ',';
+    memcpy(one + m, "{\"name\":", 8);
+    m += 8;
+    appendJsonStr(one, sizeof(one), m, e.name);
+    m += (size_t)snprintf(one + m, sizeof(one) - m, ",\"size\":%llu,\"dir\":%s}", (unsigned long long)e.size,
+                          e.isDir ? "true" : "false");
+    if (n + m + kTail >= sizeof(resp_)) break;
+    memcpy(resp_ + n, one, m);
+    n += m;
+  }
+  if (i < entries.size() && i > first) {
+    puts("],\"next\":");
+    appendJsonStr(resp_, sizeof(resp_), n, entries[i - 1].name);
+    puts("}");
+  } else {
+    puts("]}");
+  }
   resp_[n] = '\0';
 
   jsonResp(res, 200, resp_);
 }
 
 void WebApi::getFile(const http::Request& req, http::Response& res) {
-  char path[safepath::kMaxLength + 1];
+  char path[safepath::kMaxPath + 1];
   if (!queryPath(req, path, sizeof(path), res)) return;
   const int64_t size = store_.fileSize(path);
   if (size < 0) return jsonError(res, 404, "File not found");
@@ -598,7 +656,7 @@ void WebApi::getFile(const http::Request& req, http::Response& res) {
 }
 
 void WebApi::putFile(const http::Request& req, http::Response& res) {
-  char path[safepath::kMaxLength + 1];
+  char path[safepath::kMaxPath + 1];
   if (!queryPath(req, path, sizeof(path), res)) return;
   if (strlen(path) < 2 || path[strlen(path) - 1] == '/')
     return jsonError(res, 400, "A file name is required");
@@ -612,16 +670,117 @@ void WebApi::putFile(const http::Request& req, http::Response& res) {
 }
 
 void WebApi::deleteFile(const http::Request& req, http::Response& res) {
-  char path[safepath::kMaxLength + 1];
+  char path[safepath::kMaxPath + 1];
   if (!queryPath(req, path, sizeof(path), res)) return;
   if (safepath::sameFile(path, kSecretsPath))
     return jsonError(res, 403, "secrets.toml holds the web password and cannot be deleted here");
   if (store_.fileSize(path) < 0) return jsonError(res, 404, "File not found");
   if (!store_.remove(path)) return jsonError(res, 500, "Delete failed");
 
-  char line[128];
+  char line[64 + safepath::kMaxPath];
   snprintf(line, sizeof(line), "WEB: %s %s deleted",
            safepath::endsWith(path, ".log") ? "log" : "file", path);
+  app_.log(line);
+  ok(res);
+}
+
+// ---------------------------------------------------------------------------
+// Books (D-84)
+// ---------------------------------------------------------------------------
+
+void WebApi::bookError(web::BookUpload::Result r, http::Response& res) {
+  using R = web::BookUpload::Result;
+  switch (r) {
+    case R::BadName:     return jsonError(res, 400, "Not a book name: a .txt or .epub file name without / \\ : * ? \" < > |");
+    case R::BadSize:     return jsonError(res, 400, "Wrong size");
+    case R::UnknownId:   return jsonError(res, 409, "No such upload; start again");
+    case R::NoChecksum:  return jsonError(res, 400, "crc= missing on the last piece");
+    case R::Damaged:     return jsonError(res, 422, "The book did not arrive intact; send it again");
+    case R::NotFound:    return jsonError(res, 404, "No such book");
+    case R::NoRoom: {
+      const int64_t free = books_.freeBytes();
+      snprintf(resp_, sizeof(resp_), "{\"error\":\"Not enough space on the card\",\"free\":%lld}", (long long)free);
+      return jsonResp(res, 507, resp_);
+    }
+    case R::WrongOffset:
+      snprintf(resp_, sizeof(resp_), "{\"error\":\"Expected another offset\",\"received\":%llu}",
+               (unsigned long long)books_.received());
+      return jsonResp(res, 409, resp_);
+    default:             return jsonError(res, 500, "Writing to the card failed");
+  }
+}
+
+void WebApi::listBooks(http::Response& res) {
+  std::vector<FileEntry> books;
+  books_.list(books);
+  size_t n = 0;
+  auto puts = [&](const char* s) { while (*s && n + 1 < sizeof(resp_)) resp_[n++] = *s++; };
+  char tmp[96];
+  snprintf(tmp, sizeof(tmp), "{\"free\":%lld,\"max\":%llu,\"books\":[", (long long)books_.freeBytes(),
+           (unsigned long long)web::BookUpload::kMaxBook);
+  puts(tmp);
+  bool complete = true;
+  size_t shown = 0;
+  for (const FileEntry& e : books) {
+    // A name of 120 bytes may need six times that escaped; the end of the answer needs about 30.
+    if (n + e.name.size() * 6 + 64 >= sizeof(resp_)) {
+      complete = false;
+      break;
+    }
+    if (shown++) puts(",");
+    puts("{\"name\":");
+    appendJsonStr(resp_, sizeof(resp_), n, e.name);
+    snprintf(tmp, sizeof(tmp), ",\"size\":%llu}", (unsigned long long)e.size);
+    puts(tmp);
+  }
+  puts(complete ? "],\"complete\":true}" : "],\"complete\":false}");
+  resp_[n] = '\0';
+  jsonResp(res, 200, resp_);
+}
+
+// POST /api/books/start?size=<bytes>, the body the book's name in UTF-8.
+void WebApi::startBook(const http::Request& req, http::Response& res) {
+  uint64_t size = 0;
+  if (!queryNumber(req.query, "size", 10, size)) return jsonError(res, 400, "size= missing or not a number");
+  uint32_t id = 0;
+  const auto r = books_.start(std::string_view(req.body ? req.body : "", req.contentLength), size, id);
+  if (r != web::BookUpload::Result::Ok) return bookError(r, res);
+  snprintf(resp_, sizeof(resp_), "{\"ok\":true,\"id\":%u}", (unsigned)id);
+  jsonResp(res, 200, resp_);
+}
+
+// PUT /api/books/part?id=<id>&at=<offset>[&crc=<hex>], the body the bytes from there on.
+void WebApi::bookPart(const http::Request& req, http::Response& res) {
+  uint64_t id = 0, at = 0, crc = 0;
+  if (!queryNumber(req.query, "id", 10, id) || !queryNumber(req.query, "at", 10, at))
+    return jsonError(res, 400, "id= or at= missing or not a number");
+  const bool hasCrc = strstr(req.query, "crc=") != nullptr;
+  if (hasCrc && (!queryNumber(req.query, "crc", 16, crc) || crc > 0xFFFFFFFFull))
+    return jsonError(res, 400, "crc= is not a CRC-32 in hexadecimal");
+  const auto r = books_.part((uint32_t)id, at, std::string_view(req.body ? req.body : "", req.contentLength),
+                             hasCrc, (uint32_t)crc);
+  if (r == web::BookUpload::Result::Ok) {
+    snprintf(resp_, sizeof(resp_), "{\"ok\":true,\"received\":%llu}", (unsigned long long)books_.received());
+    return jsonResp(res, 200, resp_);
+  }
+  if (r != web::BookUpload::Result::Done && r != web::BookUpload::Result::DoneBefore) return bookError(r, res);
+  if (r == web::BookUpload::Result::Done) {   // the same last piece again (a lost answer) is logged once
+    char line[200];
+    snprintf(line, sizeof(line), "WEB: book %s added (%llu bytes)", books_.path().c_str(),
+             (unsigned long long)books_.received());
+    app_.log(line);
+  }
+  snprintf(resp_, sizeof(resp_), "{\"ok\":true,\"received\":%llu,\"done\":true}",
+           (unsigned long long)books_.received());
+  jsonResp(res, 200, resp_);
+}
+
+// POST /api/books/delete, the body the book's name in UTF-8.
+void WebApi::deleteBook(const http::Request& req, http::Response& res) {
+  const auto r = books_.remove(std::string_view(req.body ? req.body : "", req.contentLength));
+  if (r != web::BookUpload::Result::Done) return bookError(r, res);
+  char line[200];
+  snprintf(line, sizeof(line), "WEB: book %s deleted", books_.removed().c_str());
   app_.log(line);
   ok(res);
 }

@@ -444,7 +444,7 @@ recorder.outcome.not-deleted = "L'enregistrement n'a pas pu être supprimé. Veu
 
 # The book reader (D-83)
 reader.title = "Livres"
-reader.empty = "Pas encore de livres. Copie des fichiers .txt ou .epub dans le dossier books de la carte."
+reader.empty = "Pas encore de livres. Les parents en ajoutent sur la page des parents ou copient des fichiers .txt et .epub dans le dossier books de la carte."
 reader.school-time = "Pas pendant l'école."
 reader.percent = "{percent} %"
 reader.the-end = "Fin"

@@ -4,6 +4,7 @@
 // thread while a client thread talks to it.
 // allow-non-english: the catalogs under test contain German.
 
+#include <app/Crc32.h>
 #include <unity.h>
 
 #include <arpa/inet.h>
@@ -522,6 +523,35 @@ void test_a_path_that_leaves_the_card_is_refused_and_nothing_outside_is_touched(
   fs::remove(outside);
 }
 
+// A book over the real server into the simulator's card folder (D-84): in pieces, under a name with an umlaut and
+// blanks, listed, and deleted again; a name that tries to leave the folder writes nothing anywhere.
+void test_a_book_goes_onto_the_card_in_pieces_and_off_again() {
+  Web w;
+  std::string book(12000, '\0');
+  for (size_t i = 0; i < book.size(); ++i) book[i] = (char)(i * 7);
+  const std::string name = "Max und Moritz \xC3\xBC.epub";
+  Reply r = w.change("POST", "/api/books/start?size=12000", name);
+  TEST_ASSERT_EQUAL(200, r.status);
+  const std::string id = r.body.substr(r.body.find("\"id\":") + 5, r.body.find('}') - r.body.find("\"id\":") - 5);
+  r = w.change("PUT", "/api/books/part?id=" + id + "&at=0", book.substr(0, 8192));
+  TEST_ASSERT_EQUAL(200, r.status);
+  char crc[9];
+  snprintf(crc, sizeof(crc), "%08x", (unsigned)checksum::crc32(reinterpret_cast<const uint8_t*>(book.data()), book.size()));
+  r = w.change("PUT", "/api/books/part?id=" + id + "&at=8192&crc=" + crc, book.substr(8192));
+  TEST_ASSERT_EQUAL(200, r.status);
+  TEST_ASSERT_TRUE(r.has("\"done\":true"));
+  TEST_ASSERT_TRUE(w.file("books/" + name) == book);
+  TEST_ASSERT_FALSE(fs::exists(fs::path(w.sim.card().root()) / "books" / "upload.part"));
+  r = w.get("/api/books");
+  TEST_ASSERT_TRUE(r.has(("{\"name\":\"" + name + "\",\"size\":12000}").c_str()));
+  r = w.change("POST", "/api/books/start?size=1", "../outside.txt");
+  TEST_ASSERT_EQUAL(400, r.status);
+  TEST_ASSERT_FALSE(fs::exists(fs::path(w.sim.card().root()).parent_path() / "outside.txt"));
+  r = w.change("POST", "/api/books/delete", name);
+  TEST_ASSERT_EQUAL(200, r.status);
+  TEST_ASSERT_FALSE(fs::exists(fs::path(w.sim.card().root()) / "books" / name));
+}
+
 void test_the_secrets_cannot_be_deleted_through_the_web() {
   Web w;
   const Reply r = w.change("DELETE", "/api/file?path=/config/secrets.toml", "");
@@ -563,6 +593,7 @@ int main() {
   RUN_TEST(test_five_wrong_passwords_lock_everybody_out_for_a_minute);
   RUN_TEST(test_four_wrong_passwords_do_not_lock_and_a_right_one_resets_the_count);
   RUN_TEST(test_a_path_that_leaves_the_card_is_refused_and_nothing_outside_is_touched);
+  RUN_TEST(test_a_book_goes_onto_the_card_in_pieces_and_off_again);
   RUN_TEST(test_the_secrets_cannot_be_deleted_through_the_web);
   RUN_TEST(test_a_card_without_a_password_locks_the_api);
   return UNITY_END();

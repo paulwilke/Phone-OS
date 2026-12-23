@@ -128,6 +128,14 @@ public:
     io.write(data.data(), static_cast<std::streamsize>(data.size()));
     return static_cast<bool>(io);
   }
+  bool rename(const std::string& from, const std::string& to) override {
+    std::filesystem::path source, target;
+    if (!safepath::valid(to.c_str()) || !existingFile(from, source) || !resolve(to, target, false)) return false;
+    std::error_code ec;
+    if (std::filesystem::is_directory(target, ec)) return false;
+    std::filesystem::rename(source, target, ec);  // replaces a file of that name
+    return !ec;
+  }
   int64_t freeBytes() override {
     std::error_code ec;
     const auto space = std::filesystem::space(root_, ec);

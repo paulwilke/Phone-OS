@@ -20,6 +20,9 @@
 //   7. Every change is logged (path and size only, never content). Deleting a
 //      log is allowed but never silent: the deletion itself is logged first.
 //      secrets.toml cannot be deleted through the web.
+//   8. Books (D-84) go only to /books/ and only by a book's name (BookUpload: never a path, never "..", only
+//      .txt and .epub), arrive whole or not at all (size and CRC-32 checked before the name is given) and are
+//      deleted only there; each added or deleted book is logged with its name and size.
 
 #include <cstddef>
 #include <cstdint>
@@ -27,6 +30,7 @@
 
 #include "../app/AppCore.h"
 #include "../hal/ConfigStore.h"
+#include "BookUpload.h"
 #include "RequestHandler.h"
 #include "WebAssets.h"
 
@@ -79,6 +83,12 @@ private:
   void putFile(const http::Request& req, http::Response& res);
   void deleteFile(const http::Request& req, http::Response& res);
   void backup(http::Response& res);
+  // The books of the reader (D-84): the list, a new upload, a piece of it, a delete.
+  void listBooks(http::Response& res);
+  void startBook(const http::Request& req, http::Response& res);
+  void bookPart(const http::Request& req, http::Response& res);
+  void deleteBook(const http::Request& req, http::Response& res);
+  void bookError(web::BookUpload::Result r, http::Response& res);
   void restore(const http::Request& req, http::Response& res);
 
   // Validates a config file before writing. Returns false and sets `why` on
@@ -107,6 +117,7 @@ private:
   // The backup archive while it is being sent: two files of at most kMaxConfigFile and about 250 bytes of
   // ZIP, more than resp_ holds.
   std::string archive_;
+  web::BookUpload books_{store_};
 
   static constexpr const char* kSettingsPath = "/config/settings.toml";
   static constexpr const char* kContactsPath = "/config/contacts.toml";

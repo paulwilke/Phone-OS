@@ -44,6 +44,7 @@ legend{font-weight:600;padding:0 .5rem;color:#444}
 .btn-secondary{background:#666;color:#fff}
 .status-msg{font-size:.85rem;color:#080}
 .status-err{font-size:.85rem;color:#c00}
+.book-results{list-style:none;padding:0;margin:.3rem 0}
 table{width:100%;border-collapse:collapse;margin-bottom:.75rem}
 th,td{padding:.4rem .6rem;text-align:left;border-bottom:1px solid #eee;font-size:.85rem}
 th{background:#f0f0f0;font-weight:600}
@@ -106,6 +107,7 @@ fieldset > .hint{font-size:.78rem;color:#777;margin-bottom:.5rem}
     <button data-tab="advanced" data-t="web.tab.advanced"></button>
     <button data-tab="contacts" data-t="web.tab.contacts"></button>
     <button data-tab="secrets"  data-t="web.tab.secrets"></button>
+    <button data-tab="books"    data-t="web.tab.books"></button>
     <button data-tab="files"    data-t="web.tab.files"></button>
     <button data-tab="log"      data-t="web.tab.log"></button>
     <button data-tab="backup"   data-t="web.tab.backup"></button>
@@ -144,6 +146,30 @@ fieldset > .hint{font-size:.78rem;color:#777;margin-bottom:.5rem}
 
     <div id="panel-secrets" class="panel">
       <form id="form-secrets"></form>
+    </div>
+
+    <div id="panel-books" class="panel">
+      <p class="note" data-t="web.books.note"></p>
+      <p id="books-free"></p>
+      <p id="books-status" class="status-msg" hidden></p>
+      <progress id="books-progress" max="100" value="0" hidden style="width:100%"></progress>
+      <ul id="books-results" class="book-results"></ul>
+      <table>
+        <thead><tr>
+          <th data-t="web.books.name"></th>
+          <th data-t="web.files.size"></th>
+          <th></th>
+        </tr></thead>
+        <tbody id="books-tbody"></tbody>
+      </table>
+      <p id="books-empty" data-t="web.books.empty" hidden></p>
+      <p id="books-more" class="hint" data-t="web.books.more" hidden></p>
+      <div>
+        <label>
+          <span data-t="web.books.add"></span>
+          <input type="file" id="books-input" accept=".txt,.epub" multiple>
+        </label>
+      </div>
     </div>
 
     <div id="panel-files" class="panel">
@@ -371,6 +397,7 @@ function loadPanel(name, force) {
   else if (name === 'secrets') loadHelp(name).then(function() { loadConfigForm('secrets', null, force); });
   else if (name === 'files') loadFiles();
   else if (name === 'log') loadLog();
+  else if (name === 'books') loadBooks();
   else if (name === 'backup') {};
 }
 
@@ -858,6 +885,21 @@ function macLeftover(e) { return (!e.dir && e.name.indexOf('._') === 0) || (e.di
 // Files of 3.2 that 4.0 neither reads nor writes (docs/upgrading.md); they may be deleted.
 var UNUSED_32 = ['firmware.txt'];
 
+// The entries of a folder. A list that does not fit one answer of the device (a books folder of a few hundred
+// long names) comes in pieces: each answer that stops early names its last entry, and the next piece is the
+// entries after that name.
+function listFolder(dir) {
+  var all = [];
+  function piece(after) {
+    return api('GET', '/api/files?path=' + encodeURIComponent(dir) + (after !== null ? '&after=' + encodeURIComponent(after) : ''))
+      .then(filesOk).then(function(r) { return r.json(); }).then(function(d) {
+        all = all.concat(d.entries || []);
+        return typeof d.next === 'string' && d.next !== after ? piece(d.next) : all;
+      });
+  }
+  return piece(null);
+}
+
 function loadFiles(dir) {
   if (typeof dir === 'string') filesDir = dir;
   var showHidden = document.getElementById('files-show-hidden').checked;
@@ -868,9 +910,8 @@ function loadFiles(dir) {
   emptyEl.hidden = true;
   filesError('');
   document.getElementById('files-path').textContent = shown;
-  api('GET', '/api/files?path=' + encodeURIComponent(shown)).then(filesOk)
-    .then(function(r) { return r.json(); }).then(function(d) {
-      var entries = (d.entries || []).filter(function(e) { return showHidden || !macLeftover(e); });
+  listFolder(shown).then(function(list) {
+      var entries = list.filter(function(e) { return showHidden || !macLeftover(e); });
       emptyEl.hidden = entries.length > 0;
       if (shown !== '/') tbody.appendChild(fileRow(shown, { up: true }));
       entries.forEach(function(e) { tbody.appendChild(fileRow(shown, e)); });
@@ -901,10 +942,9 @@ function removeMacLeftovers() {
   filesError('');
   var files = [], folders = [];
   function walk(dir, depth) {
-    return api('GET', '/api/files?path=' + encodeURIComponent(dir)).then(filesOk)
-      .then(function(r) { return r.json(); }).then(function(d) {
+    return listFolder(dir).then(function(list) {
         var below = [];
-        (d.entries || []).forEach(function(e) {
+        list.forEach(function(e) {
           if (!e.dir && e.name.indexOf('._') === 0) files.push(joinPath(dir, e.name));
           else if (e.dir && MAC_FOLDERS.indexOf(e.name) >= 0) folders.push(joinPath(dir, e.name));
           else if (e.dir && depth < 2) below.push(joinPath(dir, e.name));
@@ -1148,6 +1188,177 @@ function init(state) {
     }
   }).catch(function() {});
 })();
+
+
+// The books of the reader (D-84), sent as they are: a .txt or .epub file goes to /books/ on the card byte for
+// byte. A request carries at most 8192 bytes, so a book goes in pieces (POST /api/books/start, then PUT
+// /api/books/part); the device gives the book its name only when every byte has arrived and the CRC-32 of the
+// whole book, sent with the last piece, agrees. A piece whose answer is lost is asked for again from where the
+// device says it is (the last piece too: the device answers it "done" again); a network error is tried again up
+// to three times. Several books go one after the other, each with its own line saying whether it arrived; the
+// file choice is off meanwhile, because the device takes one upload at a time.
+var BOOK_PIECE = 8192;
+var BOOK_RESERVE = 262144;   // what the device keeps free beyond a book (BookUpload::kReserve)
+var BOOK_RETRY_MS = 1000;
+var books = { free: -1, max: 0, names: [] };
+var CRC_TABLE = null;
+function crc32(bytes) {
+  if (!CRC_TABLE) {
+    CRC_TABLE = [];
+    for (var n = 0; n < 256; n++) {
+      var c = n;
+      for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+      CRC_TABLE.push(c >>> 0);
+    }
+  }
+  var crc = 0xFFFFFFFF;
+  for (var i = 0; i < bytes.length; i++) crc = CRC_TABLE[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+  return ((crc ^ 0xFFFFFFFF) >>> 0).toString(16).padStart(8, '0');
+}
+function sizeText(bytes) {
+  if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + ' MB';
+  return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+}
+function utf8Length(s) { return new TextEncoder().encode(s).length; }
+// The name rule of the card (safepath::validBookName), so that the parent hears it before anything is sent.
+function bookNameOk(name) {
+  if (!name || utf8Length(name) > 120 || name.charAt(0) === '.' || /[ .]$/.test(name)) return false;
+  return !/[\/\\:*?"<>|\u0000-\u001f\u007f]/.test(name);
+}
+function booksSay(text, isError) {
+  var el = document.getElementById('books-status');
+  el.textContent = text || '';
+  el.className = isError ? 'status-err' : 'status-msg';
+  el.hidden = !text;
+}
+function bookResult(text, isError) {
+  var li = document.createElement('li');
+  li.textContent = text;
+  li.className = isError ? 'status-err' : 'status-msg';
+  document.getElementById('books-results').appendChild(li);
+}
+function bookFetch(method, path, body, type) {
+  return fetch(path, { method: method, body: body,
+    headers: { Authorization: authHeader, 'X-Phone-OS': '1', 'Content-Type': type } });
+}
+function bookFailed(r) {
+  return r.json().catch(function() { return {}; }).then(function(d) {
+    var e = new Error(d.error || ('HTTP ' + r.status));
+    e.status = r.status; e.data = d;
+    throw e;
+  });
+}
+function bookRow(b) {
+  var tr = document.createElement('tr');
+  var td1 = document.createElement('td'), td2 = document.createElement('td'), td3 = document.createElement('td');
+  td1.textContent = b.name;
+  td2.textContent = sizeText(b.size);
+  var del = document.createElement('button'); del.className = 'action-btn btn-del';
+  del.textContent = t('web.files.delete');
+  del.addEventListener('click', function() {
+    if (!confirm(t('web.books.confirm-delete').replace('{name}', b.name))) return;
+    booksSay('');
+    bookFetch('POST', '/api/books/delete', b.name, 'text/plain; charset=utf-8').then(function(r) {
+      return r.ok ? loadBooks() : bookFailed(r);
+    }).catch(function(e) { booksSay(t('web.form.error') + ': ' + e.message, true); });
+  });
+  td3.appendChild(del);
+  tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3);
+  return tr;
+}
+function loadBooks() {
+  var input = document.getElementById('books-input');
+  input.onchange = function() {
+    var files = Array.prototype.slice.call(input.files || []);
+    input.value = '';
+    addBooks(files);
+  };
+  return api('GET', '/api/books').then(function(r) { return r.ok ? r.json() : bookFailed(r); }).then(function(d) {
+    books.free = typeof d.free === 'number' ? d.free : -1;
+    books.max = d.max || 0;
+    books.names = (d.books || []).map(function(b) { return b.name.toLowerCase(); });
+    var tbody = document.getElementById('books-tbody');
+    tbody.innerHTML = '';
+    (d.books || []).forEach(function(b) { tbody.appendChild(bookRow(b)); });
+    document.getElementById('books-empty').hidden = (d.books || []).length > 0;
+    document.getElementById('books-more').hidden = d.complete !== false;
+    var free = document.getElementById('books-free');
+    free.textContent = books.free >= 0 ? t('web.books.free').replace('{size}', sizeText(books.free)) : '';
+  }).catch(function(e) { booksSay(t('web.form.error') + ': ' + e.message, true); });
+}
+// One book after the other; the list is read again after each, so that its free space is the card's.
+function addBooks(files) {
+  var input = document.getElementById('books-input');
+  input.disabled = true;
+  document.getElementById('books-results').innerHTML = '';
+  booksSay('');
+  var finished = function() {
+    document.getElementById('books-progress').hidden = true;
+    // the progress goes; an error stays (the list could not be read again after the last book)
+    if (document.getElementById('books-status').className !== 'status-err') booksSay('');
+    input.disabled = false;
+  };
+  return files.reduce(function(p, file) {
+    return p.then(function() { return sendBook(file); }).then(function(ok) { return ok === false ? false : loadBooks(); });
+  }, Promise.resolve()).then(finished, finished);
+}
+function sendBook(file) {
+  var name = file.name;
+  var say = function(key) { return t(key).replace('{name}', name); };
+  if (!/\.(txt|epub)$/i.test(name)) { bookResult(say('web.books.error.type'), true); return Promise.resolve(false); }
+  if (!bookNameOk(name)) { bookResult(say('web.books.error.name'), true); return Promise.resolve(false); }
+  if (books.max && file.size > books.max) {
+    bookResult(say('web.books.error.size').replace('{max}', sizeText(books.max)), true);
+    return Promise.resolve(false);
+  }
+  if (books.free >= 0 && file.size + BOOK_RESERVE > books.free) {
+    bookResult(say('web.books.error.space').replace('{free}', sizeText(books.free)), true);
+    return Promise.resolve(false);
+  }
+  if (books.names.indexOf(name.toLowerCase()) >= 0 && !confirm(say('web.books.confirm-replace'))) return Promise.resolve(false);
+  var progress = document.getElementById('books-progress');
+  var shown = function(at, size) {
+    var percent = size ? Math.floor(at * 100 / size) : 0;
+    progress.hidden = false; progress.value = percent;
+    booksSay(say('web.books.sending').replace('{percent}', percent));
+  };
+  return file.arrayBuffer().then(function(buffer) {
+    var bytes = new Uint8Array(buffer), size = bytes.length, crc = crc32(bytes);
+    shown(0, size);
+    return bookFetch('POST', '/api/books/start?size=' + size, name, 'text/plain; charset=utf-8').then(function(r) {
+      return r.ok ? r.json() : bookFailed(r);
+    }).then(function(d) {
+      var id = d.id;
+      function from(at, tries) {
+        shown(at, size);
+        var end = Math.min(size, at + BOOK_PIECE);
+        var path = '/api/books/part?id=' + id + '&at=' + at + (end === size ? '&crc=' + crc : '');
+        return bookFetch('PUT', path, bytes.subarray(at, end), 'application/octet-stream').then(function(r) {
+          return r.ok ? r.json() : bookFailed(r);
+        }, function(e) {
+          if (tries >= 3) throw e;
+          return new Promise(function(done) { setTimeout(done, BOOK_RETRY_MS); }).then(function() { return { retry: true }; });
+        }).then(function(answer) {
+          if (answer.retry) return from(at, tries + 1);
+          return answer.done ? answer : from(answer.received, 0);
+        }, function(e) {
+          // the device has more or less than the page thought (a lost answer): on from there
+          if (e.status === 409 && e.data && typeof e.data.received === 'number' && tries < 3) return from(e.data.received, tries + 1);
+          throw e;
+        });
+      }
+      return from(0, 0);
+    });
+  }).then(function() {
+    progress.value = 100;
+    bookResult(say('web.books.added'));
+  }, function(e) {
+    if (e.status === 507 && e.data && typeof e.data.free === 'number')
+      bookResult(say('web.books.error.space').replace('{free}', sizeText(e.data.free)), true);
+    else bookResult(say('web.books.error.failed').replace('{reason}', e.message), true);
+    return false;
+  });
+}
 
 })();
 </script>

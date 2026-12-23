@@ -444,7 +444,7 @@ recorder.outcome.not-deleted = "Die Aufnahme konnte nicht gelöscht werden. Bitt
 
 # The book reader (D-83)
 reader.title = "Bücher"
-reader.empty = "Noch keine Bücher. Kopiere .txt- oder .epub-Dateien in den Ordner books auf der Karte."
+reader.empty = "Noch keine Bücher. Eltern fügen sie auf der Elternseite hinzu oder kopieren .txt- und .epub-Dateien in den Ordner books auf der Karte."
 reader.school-time = "Nicht während der Schulzeit."
 reader.percent = "{percent} %"
 reader.the-end = "Ende"

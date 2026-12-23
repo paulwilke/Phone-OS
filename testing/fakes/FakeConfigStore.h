@@ -12,11 +12,13 @@
 //                        scratch file, the old file stays
 //   failAllWrites(bool)  every write fails before it starts (a full or missing card)
 //   failRemoves(bool)    every remove fails and the file stays (a card that briefly does not answer)
+//   failRenames(bool)    every rename fails and both names stay as they are
 //   failNextReads(n)     the next n readAt() calls fail (a card that refuses a read now and then)
 //   refuseNextSizes(n)   the next n fileSize() calls answer "no such file" (the card's refused open)
 //   failLists(bool)      every list fails (a card that does not answer)
 //   shortNextLists(n)    the next n lists succeed with nothing in them (a refused directory read)
 //   hideFromNextList(name)  the next list that has `name` leaves it out
+//   reverseLists(bool)   lists come in reverse order (a card lists in the order of its directory slots, not by name)
 //   refuseReads(path)    every read of that file fails (a bad block); "" ends it
 //   put(path, data)      sets a file without any checks, for the start of a test
 // Reading back: scratchFileCount() (hidden scratch files in the store), bytesRead() (all bytes read and readAt()
@@ -109,6 +111,15 @@ public:
     it->second.data.replace((size_t)offset, data.size(), data);
     return true;
   }
+  bool rename(const std::string& from, const std::string& to) override {
+    if (!safepath::valid(from.c_str()) || !safepath::valid(to.c_str()) || failRenames_) return false;
+    const auto it = files_.find(key(from));
+    if (it == files_.end()) return false;
+    File moved{to, it->second.data};
+    files_.erase(it);
+    files_[key(to)] = moved;
+    return true;
+  }
   int64_t freeBytes() override { return free_; }
   // The free space append() counts down from; -1 (the default) for "not known", which never runs out.
   void setFreeBytes(int64_t bytes) { free_ = bytes; }
@@ -150,17 +161,20 @@ public:
         hidden_.clear();
       }
     }
+    if (reverseLists_) std::reverse(out.begin(), out.end());
     return true;
   }
 
   // Scripting.
   void failNextWrite() { failNext_ = true; }
   void failAllWrites(bool fail) { failAll_ = fail; }
+  void failRenames(bool fail) { failRenames_ = fail; }
   void failRemoves(bool fail) { failRemoves_ = fail; }
   void failNextReads(int count) { failReads_ = count; }
   void refuseNextSizes(int count) { refusedSizes_ = count; }
   void failLists(bool fail) { failLists_ = fail; }
   void shortNextLists(int count) { shortLists_ = count; }
+  void reverseLists(bool reverse) { reverseLists_ = reverse; }
   void hideFromNextList(const std::string& name) { hidden_ = name; }
   uint64_t bytesRead() const { return bytesRead_; }
   void refuseReads(const std::string& path) { refused_ = path; }
@@ -210,10 +224,12 @@ private:
   bool failNext_ = false;
   bool failAll_ = false;
   bool failRemoves_ = false;
+  bool failRenames_ = false;
   int failReads_ = 0;
   int refusedSizes_ = 0;
   bool failLists_ = false;
   int shortLists_ = 0;
+  bool reverseLists_ = false;
   uint64_t bytesRead_ = 0;
   std::string hidden_;
   std::string refused_;
