@@ -200,6 +200,14 @@ field   = ""
 
 [[section]]
 file    = "settings"
+name    = "reader"
+list    = false
+label   = "config.reader.label"
+help    = "config.reader.help"
+field   = ""
+
+[[section]]
+file    = "settings"
 name    = "quiet_hours"
 list    = true
 label   = "config.quiet_hours.label"
@@ -771,6 +779,25 @@ max_val = 480
 label   = "config.recorder.longest_minutes.label"
 help    = "config.recorder.longest_minutes.help"
 field   = "recorder.longestMinutes"
+apply   = "restart"
+secret  = false
+required = false
+
+# ---------------------------------------------------------------------------
+# Keys — settings.toml / [reader]
+# The book reader (D-83): off until the parents switch it on.
+# ---------------------------------------------------------------------------
+
+[[key]]
+file    = "settings"
+section = "reader"
+group   = "basics"
+name    = "enabled"
+type    = "bool"
+default = "false"
+label   = "config.reader.enabled.label"
+help    = "config.reader.enabled.help"
+field   = "reader.enabled"
 apply   = "restart"
 secret  = false
 required = false

@@ -61,6 +61,9 @@ status = true  # restart
 enabled = false  # restart
 longest_minutes = 120  # restart
 
+[reader]
+enabled = false  # restart
+
 [[quiet_hours]]
 days = "mon-fri"
 from = "08:00"

@@ -9,6 +9,11 @@
 // single slashes. A blank is not allowed: no file on the card needs one and every
 // special case is a trap.
 //
+// One folder is different: the books of the book reader (D-83) keep the names people gave them on a computer,
+// "Grimms M\u00e4rchen.epub" with its blanks and letters of any language. A file directly in /books/ may have such
+// a name (UTF-8, up to kMaxBookName bytes), still never a path: no slash or backslash, no name of dots, no
+// control character, none of the characters FAT refuses, no blank or dot at its end (FAT would drop them).
+//
 // The card is FAT, which does not tell upper from lower case, so everything that
 // compares names (the scratch-file suffix, the configuration directory, file
 // endings) ignores case too. Otherwise `/CONFIG/x` would be the configuration
@@ -22,6 +27,10 @@ namespace safepath {
 constexpr size_t kMaxLength = 64;
 constexpr size_t kMaxSegment = 40;
 
+// The books folder and the longest name of a file in it, in bytes (D-83).
+constexpr const char* kBooksDir = "/books/";
+constexpr size_t kMaxBookName = 120;
+
 // Suffix of the scratch file a safe write goes through. It belongs to the
 // storage code, not to whoever sends a path, so a path ending in it is refused.
 constexpr const char* kTempSuffix = ".tmp";
@@ -32,13 +41,16 @@ enum class Result {
   TooLong,         // more than kMaxLength bytes
   EmptySegment,    // "//" inside the path
   DotSegment,      // a name of dots only: ".", "..", "..."
-  BadCharacter,    // anything outside letters, digits and . _ -
+  BadCharacter,    // anything outside letters, digits and . _ - (in the books folder: see above)
   SegmentTooLong,  // a name longer than kMaxSegment
   Reserved,        // a name ending in kTempSuffix
 };
 
 Result check(const char* path);
 inline bool valid(const char* path) { return check(path) == Result::Ok; }
+
+// True when `name` may be the name of a file in the books folder.
+bool validBookName(const char* name, size_t length);
 
 // True for paths below "/config/" (case-insensitive).
 bool inConfigDir(const char* path);

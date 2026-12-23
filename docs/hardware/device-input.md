@@ -13,6 +13,7 @@ Everything that decides what a byte means is in `src/` and tested on the host wi
 | Key | Gives |
 |---|---|
 | letters, Space | text; capital after Shift (a tap arms the next key, held it stays; both Shifts together do nothing) |
+| Shift tapped alone | `Key::Shift` when it is let go, either Shift, and the next letter is still a capital; none when another key or the other Shift was pressed while it was down. The book reader turns back with it (D-83), and the key test names it. Only a screen that asks for it gets it (`Screen::wantsShift`); for every other screen the stack and the runtime drop it: it wakes nothing, keeps nothing awake, resets no timer and takes back no first press of a pair (the lock's Enter Enter, x x and r r on the status page, the power-off box in Settings) |
 | Alt or Sym, then a key | the symbol or digit printed on that key (`W` is 1, `Q` is #, `P` is @, the mic key is 0, the $ key is $); the layer works for one key |
 | Enter | `Key::Select` |
 | Backspace | `Key::Back` (a text field deletes with it, an empty one goes back) |

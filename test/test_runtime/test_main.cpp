@@ -134,12 +134,13 @@ void test_it_boots_on_the_fakes_and_shows_the_home_screen_in_the_configured_lang
 //
 // The guard against pages that exist in the tree and nowhere in the device: three screen packages were once
 // merged late and nothing registered them, so the home screen's tiles opened nothing. Two rules, tried on the
-// real wiring with every feature on (the radio, the parents' tools, a sensor, Wi-Fi, the voice recorder).
+// real wiring with every feature on (the radio, the parents' tools, a sensor, Wi-Fi, the voice recorder, the
+// book reader).
 
 const char* kEverything =
     "[child]\nname = \"Alex\"\n[interface]\nlanguage = \"en\"\n[sms]\nlanguage = \"en\"\n"
     "[time]\ntimezone = \"Europe/Berlin\"\n[features]\nradio = true\nparent_tools = true\nfree_text = true\n"
-    "[recorder]\nenabled = true\n"
+    "[recorder]\nenabled = true\n[reader]\nenabled = true\n"
     "[[tiles]]\nlabel = \"Parent One\"\naction = \"call\"\ntarget = \"+491701111111\"\n";
 
 // A second contact who is not on a tile gives the recipient page its "other" row, and free text its "new number".
@@ -223,9 +224,9 @@ void test_the_motion_page_runs_the_sensor_only_while_it_is_open_through_the_runt
   FrameBuffer fb;
   w.boot(fb);
   w.run(2);
-  // The motion tile is the fourteenth: eight of the child's (the light, the recorder and the power tile among
-  // them), then network, GPS, clock, options, Wi-Fi.
-  for (int i = 0; i < 13; ++i) w.runtime->input(ui::Input::pressed(ui::Key::Down), w.ms);
+  // The motion tile is the fifteenth: nine of the child's (the light, the recorder, the books and the power tile
+  // among them), then network, GPS, clock, options, Wi-Fi.
+  for (int i = 0; i < 14; ++i) w.runtime->input(ui::Input::pressed(ui::Key::Down), w.ms);
   w.runtime->input(ui::Input::pressed(ui::Key::Select), w.ms);
   TEST_ASSERT_EQUAL(ui::screen::kMotion, w.runtime->stack().visibleId());
   TEST_ASSERT_FALSE(w.motion.running());                 // the page says it is starting first
@@ -781,6 +782,83 @@ void test_a_parent_who_keeps_using_the_page_is_never_cut_off_and_a_stranger_cann
   TEST_ASSERT_TRUE(w.runtime->core().state().wifiPhase == WifiPhase::Off);    // ten minutes after the parent's last request
 }
 
+// A Shift tapped alone (ui::Key::Shift) is for the screens that ask for it, the book page and the key test. On every
+// other screen it is no input at all: capitals typed with tapped Shifts still switch off and restart on the status
+// page, it breaks neither the lock's Enter Enter nor the power-off box in Settings, and it does not keep the device
+// from locking itself.
+void test_a_shift_tapped_alone_is_no_input_where_no_screen_asks_for_it() {
+  const ui::Input shift = ui::Input::pressed(ui::Key::Shift);
+  {
+    World w;
+    FrameBuffer fb;
+    w.boot(fb);
+    w.run(3);
+    w.runtime->stack().open(ui::screen::kStatus);
+    for (char c : {'X', 'X'}) {
+      w.runtime->input(shift, w.ms);
+      w.runtime->input(ui::Input::text(static_cast<uint32_t>(c)), w.ms);
+    }
+    TEST_ASSERT_TRUE(w.runtime->core().powerOffRequested());
+  }
+  {
+    World w;
+    FrameBuffer fb;
+    w.boot(fb);
+    w.run(3);
+    w.runtime->stack().open(ui::screen::kStatus);
+    for (char c : {'R', 'R'}) {
+      w.runtime->input(shift, w.ms);
+      w.runtime->input(ui::Input::text(static_cast<uint32_t>(c)), w.ms);
+    }
+    TEST_ASSERT_TRUE(w.runtime->restartRequested());
+  }
+  {
+    World w;
+    FrameBuffer fb;
+    w.boot(fb);
+    w.run(3);
+    w.runtime->stack().lock();
+    TEST_ASSERT_TRUE(w.runtime->stack().locked());
+    w.runtime->input(ui::Input::pressed(ui::Key::Select), w.ms);
+    w.runtime->input(shift, w.ms);
+    w.runtime->input(ui::Input::pressed(ui::Key::Select), w.ms);
+    TEST_ASSERT_FALSE(w.runtime->stack().locked());
+  }
+  {
+    World w;
+    FrameBuffer fb;
+    w.boot(fb);
+    w.run(3);
+    w.runtime->stack().open(ui::screen::kSettings);
+    for (int i = 0; i < 10; ++i) w.runtime->input(ui::Input::pressed(ui::Key::Down), w.ms);   // the last box
+    w.runtime->input(ui::Input::pressed(ui::Key::Select), w.ms);
+    w.runtime->input(shift, w.ms);
+    TEST_ASSERT_FALSE(w.runtime->core().powerOffRequested());
+    w.runtime->input(ui::Input::pressed(ui::Key::Select), w.ms);
+    TEST_ASSERT_TRUE(w.runtime->core().powerOffRequested());
+  }
+  {
+    World w;
+    FrameBuffer fb;
+    w.boot(fb);
+    w.run(3);
+    w.runtime->input(ui::Input::pressed(ui::Key::Down), w.ms);   // a real key: the time without input starts here
+    w.run(boot::Runtime::kAutoLockSeconds - 2);
+    w.runtime->input(shift, w.ms);
+    TEST_ASSERT_FALSE(w.runtime->stack().locked());
+    w.run(3);
+    TEST_ASSERT_TRUE(w.runtime->stack().locked());
+    w.run(PowerPolicy::kIdleSeconds + 5);                         // locked and quiet: the modem sleeps
+    TEST_ASSERT_TRUE(w.state().modemAsleep);
+    w.runtime->input(shift, w.ms);                                // wakes nothing
+    w.run(1);
+    TEST_ASSERT_TRUE(w.state().modemAsleep);
+    w.runtime->input(ui::Input::pressed(ui::Key::Select), w.ms);  // a real key does
+    w.run(1);
+    TEST_ASSERT_FALSE(w.state().modemAsleep);
+  }
+}
+
 void test_a_restart_asked_by_the_web_interface_reaches_the_host() {
   World w;
   FrameBuffer fb;
@@ -844,6 +922,7 @@ int main() {
   RUN_TEST(test_the_page_keeps_an_answer_going_through_a_link_glitch);
   RUN_TEST(test_silence_switches_wifi_and_the_page_off_after_the_idle_time);
   RUN_TEST(test_a_parent_who_keeps_using_the_page_is_never_cut_off_and_a_stranger_cannot_keep_it_on);
+  RUN_TEST(test_a_shift_tapped_alone_is_no_input_where_no_screen_asks_for_it);
   RUN_TEST(test_a_restart_asked_by_the_web_interface_reaches_the_host);
   return UNITY_END();
 }

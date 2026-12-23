@@ -843,7 +843,7 @@ const overlayWords = (pg) => pg.dataT.filter((e) => e.attrs['data-t'].startsWith
     features: { free_text: true, radio: false, parent_tools: true, message_vibration: true, call_vibration: true, quiet_call_vibration: false, modem_sleep: true },
     remote_queries: { enabled: true, notice: 'notify' }, time: { timezone: 'Europe/Berlin' }, log: { level: 'events' }, wifi: { auto_off_minutes: 20 },
     radio: { name: 'pp', peer: '' }, quiet_hours: [{ days: 'mon-fri', from: '08:00', to: '13:00', enabled: true }],
-    tiles: [{ label: 'Mum', action: 'call', target: '+491701111111' }], recorder: { enabled: true, longest_minutes: 60 },
+    tiles: [{ label: 'Mum', action: 'call', target: '+491701111111' }], recorder: { enabled: true, longest_minutes: 60 }, reader: { enabled: false },
   });
   const open = async (settings) => {
     const state = { file: settings, puts: [] };

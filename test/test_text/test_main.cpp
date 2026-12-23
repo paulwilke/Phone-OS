@@ -20,7 +20,11 @@ void tearDown() {}
 
 namespace {
 
-const FontSize kSizes[] = {FontSize::Small, FontSize::Text, FontSize::Tile, FontSize::Large};
+const FontSize kSizes[] = {FontSize::Small, FontSize::Text,      FontSize::Tile,
+                           FontSize::Large, FontSize::BookSmall, FontSize::BookLarge};
+
+// The book reader's sizes (D-83) hold the letters and punctuation of the charset, not its symbols.
+bool lettersOnly(FontSize s) { return s == FontSize::BookSmall || s == FontSize::BookLarge; }
 
 const char* sizeName(FontSize s) {
   switch (s) {
@@ -28,6 +32,8 @@ const char* sizeName(FontSize s) {
     case FontSize::Text: return "text";
     case FontSize::Tile: return "tile";
     case FontSize::Large: return "large";
+    case FontSize::BookSmall: return "book-small";
+    case FontSize::BookLarge: return "book-large";
   }
   return "?";
 }
@@ -160,13 +166,16 @@ void test_decode_always_makes_progress_on_every_byte_pair() {
 // ---- the character set ----------------------------------------------------------------------
 
 void test_every_font_has_exactly_the_characters_of_the_charset() {
-  const std::set<uint32_t> wanted = charsetFromFile();
-  TEST_ASSERT_EQUAL(229, wanted.size());   // 228 and the power symbol
+  std::set<uint32_t> symbols;
+  const std::set<uint32_t> wanted = charsetFromFile(&symbols);
+  TEST_ASSERT_EQUAL(241, wanted.size());   // 228, the power symbol, the eleven marks of books and the capital Ů (D-83)
+  TEST_ASSERT_EQUAL(11, symbols.size());
   for (FontSize s : kSizes) {
     const Font& f = font(s);
     for (uint32_t c = 0; c < 0x20000; ++c) {
       const bool has = f.find(c) != nullptr;
-      if (has != (wanted.count(c) == 1)) {
+      const bool want = wanted.count(c) == 1 && !(lettersOnly(s) && symbols.count(c) == 1);
+      if (has != want) {
         char message[80];
         snprintf(message, sizeof message, "%s: U+%04X is %s", sizeName(s), c, has ? "extra" : "missing");
         TEST_FAIL_MESSAGE(message);
@@ -178,7 +187,7 @@ void test_every_font_has_exactly_the_characters_of_the_charset() {
 void test_characters_outside_the_charset_get_the_replacement_glyph() {
   for (FontSize s : kSizes) {
     const Font& f = font(s);
-    for (uint32_t c : {0x00u, 0x0Au, 0x1Fu, 0x7Fu, 0x80u, 0x9Fu, 0x100u, 0x2026u, 0xFFFDu, 0x1F600u}) {
+    for (uint32_t c : {0x00u, 0x0Au, 0x1Fu, 0x7Fu, 0x80u, 0x9Fu, 0x100u, 0x2012u, 0x2027u, 0xFFFDu, 0x1F600u}) {
       TEST_ASSERT_TRUE_MESSAGE(f.find(c) == nullptr, at(s, "has a glyph it must not have").c_str());
       TEST_ASSERT_TRUE(&f.glyph(c) == &f.glyphs[0]);
     }
@@ -209,12 +218,30 @@ void test_the_ink_of_every_glyph_stays_inside_its_cell() {
 void test_line_heights_and_proportions() {
   struct Expect { FontSize s; int line, ascent, cap; };
   for (const Expect& e : {Expect{FontSize::Small, 17, 14, 11}, Expect{FontSize::Text, 22, 18, 14},
-                          Expect{FontSize::Tile, 29, 24, 19}, Expect{FontSize::Large, 38, 31, 25}}) {
+                          Expect{FontSize::Tile, 29, 24, 19}, Expect{FontSize::Large, 38, 31, 25},
+                          Expect{FontSize::BookSmall, 20, 16, 12}, Expect{FontSize::BookLarge, 29, 24, 19}}) {
     const Font& f = font(e.s);
     TEST_ASSERT_EQUAL_MESSAGE(e.line, f.lineHeight(), sizeName(e.s));
     TEST_ASSERT_EQUAL_MESSAGE(e.ascent, f.ascent, sizeName(e.s));
     TEST_ASSERT_EQUAL_MESSAGE(e.cap, f.capHeight, sizeName(e.s));
   }
+}
+
+// The small book face is drawn a pixel bolder (D-83, the owner, 2026-12-22): a stroke is two pixels, and the letters
+// keep the regular face's advance, so a line holds as many words; only a letter whose ink reaches its advance (a, c,
+// f, r, t) is a pixel wider, so that it does not run into the next.
+void test_the_small_book_face_is_bolder_but_hardly_wider() {
+  const Font& f = font(FontSize::BookSmall);
+  TEST_ASSERT_EQUAL(2, f.glyph('l').width);   // one pixel in helvR12
+  TEST_ASSERT_EQUAL(3, f.glyph('l').advance);
+  TEST_ASSERT_EQUAL(8, f.glyph('n').width);   // seven
+  TEST_ASSERT_EQUAL(9, f.glyph('n').advance);
+  TEST_ASSERT_EQUAL(10, f.glyph('a').advance);   // nine
+  // 253 pixels in the regular face: a pixel more for each of its 13 letters a, c, f, r and t.
+  TEST_ASSERT_EQUAL(266, text::width(f, "The cat sat on the mat after dinner"));
+  // The other two sizes stay as they are: their strokes are two pixels already.
+  TEST_ASSERT_EQUAL(2, font(FontSize::Text).glyph('l').width);
+  TEST_ASSERT_EQUAL(2, font(FontSize::BookLarge).glyph('l').width);
 }
 
 void test_a_font_lookup_does_not_confuse_neighbouring_ranges() {
@@ -234,8 +261,8 @@ void test_a_font_lookup_does_not_confuse_neighbouring_ranges() {
     TEST_ASSERT_TRUE(f.find(0x151) == nullptr);
     TEST_ASSERT_TRUE(f.find(0x152) != nullptr && f.find(0x155) != nullptr);
     TEST_ASSERT_TRUE(f.find(0x156) == nullptr);
-    TEST_ASSERT_TRUE(f.find(0x16E) == nullptr);   // the capital U with ring is left out (D-60)
-    TEST_ASSERT_TRUE(f.find(0x16F) != nullptr);
+    TEST_ASSERT_TRUE(f.find(0x16D) == nullptr);
+    TEST_ASSERT_TRUE(f.find(0x16E) != nullptr && f.find(0x16F) != nullptr);   // the capital U with ring since D-83
     TEST_ASSERT_TRUE(f.find(0x177) == nullptr);
     TEST_ASSERT_TRUE(f.find(0x178) != nullptr);
     TEST_ASSERT_TRUE(f.find(0x179) == nullptr);
@@ -621,6 +648,7 @@ int main() {
   RUN_TEST(test_text_that_runs_over_the_right_edge_of_its_region_is_reported);
   RUN_TEST(test_text_that_was_fitted_does_not_clip);
   RUN_TEST(test_a_region_exactly_as_wide_as_the_text_is_enough_for_every_character);
+  RUN_TEST(test_the_small_book_face_is_bolder_but_hardly_wider);
   RUN_TEST(test_snapshot_latin1_text);
   RUN_TEST(test_snapshot_symbols_in_the_small_font);
   RUN_TEST(test_snapshot_symbols_in_the_tile_font);

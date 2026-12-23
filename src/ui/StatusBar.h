@@ -21,6 +21,7 @@
 
 #include "i18n/Translator.h"
 #include "ui/Display.h"
+#include "ui/StatusTitle.h"
 
 namespace ui {
 
@@ -65,6 +66,10 @@ StatusLeft statusLeft(const StatusModel& model, i18n::Translator& t);
 // Draws the bar in `area` (kStatusBarHeight high): the texts, the battery, and the rule under
 // them.
 void drawStatusBar(Display& display, const Rect& area, const StatusModel& model, i18n::Translator& t);
+
+// Draws a page's title in the bar instead (StatusTitle.h): its left text, its right text, and the battery only when
+// `batteryLow` (then the right text stands left of it), with the same rule under them.
+void drawTitleBar(Display& display, const Rect& area, const StatusTitle& title, const StatusModel& model, bool batteryLow);
 
 // Draws the alert bar: inverted with `text` when there is one, and nothing when there is not.
 // The area is reserved either way (see Layout.h). The text is shortened if it is too long: an

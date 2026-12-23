@@ -532,15 +532,20 @@ inline bool Simulator::setDate(const std::string& date, const std::string& time)
 }
 
 inline bool Simulator::pressKey(const std::string& name) {
+  if (name == "space") {   // text, not a key; a script's "type" cannot start with a blank
+    typeCharacter(' ');
+    return true;
+  }
   static const struct { const char* name; ui::Key key; } keys[] = {
       {"up", ui::Key::Up},     {"down", ui::Key::Down},   {"select", ui::Key::Select}, {"enter", ui::Key::Select},
-      {"back", ui::Key::Back}, {"home", ui::Key::Home},   {"inbox", ui::Key::Inbox},   {"compose", ui::Key::Compose}};
+      {"back", ui::Key::Back}, {"home", ui::Key::Home},   {"inbox", ui::Key::Inbox},   {"compose", ui::Key::Compose},
+      {"shift", ui::Key::Shift}};
   for (const auto& k : keys)
     if (name == k.name) {
       press(k.key);
       return true;
     }
-  out_ << "error: no key " << name << " (up down select back home inbox compose)\n";
+  out_ << "error: no key " << name << " (up down select back home inbox compose shift space)\n";
   return false;
 }
 
@@ -558,7 +563,7 @@ inline void Simulator::printState() {
   const AppCore::State s = rig_->runtime->core().state();
   static const char* const screens[] = {"home", "lock", "clock", "phone", "number", "call", "messages", "compose",
                                         "recipient", "sos", "settings", "wifi", "net", "status", "language",
-                                        "gnss", "radio", "motion", "selftest", "power", "recorder"};
+                                        "gnss", "radio", "motion", "selftest", "power", "recorder", "reader"};
   static_assert(sizeof(screens) / sizeof(screens[0]) == ui::screen::kCount, "a screen name is missing");
   out_ << "screen:    " << screens[rig_->runtime->stack().visibleId()] << (rig_->runtime->stack().locked() ? " (locked)" : "") << "\n";
   out_ << "language:  " << translator_.language() << "\n";
@@ -627,6 +632,7 @@ inline void Simulator::printHelp() {
           "                                 battery, sms-sent, last-sms-to, last-sms-has, language, boots, log-has, wifi,\n"
           "                                 wifi-seconds-left, web-status, web-has, settings-has (a line of the card's settings.toml),\n"
           "                                 recorder (idle, recording, playing), memos (recordings on the card),\n"
+          "                                 book (the open book's title or none), book-chapter, book-page, books,\n"
           "                                 haptic-click|ring|message|sent|failed (how often played)\n"
           "    fails <command>              the command is refused (an error is what the scenario expects)\n"
           "  Control\n"
@@ -1054,7 +1060,8 @@ inline bool Simulator::screenSays(const std::string& words) {
     for (bool onBlack : {false, true}) result = result || shows::text(picture, text, size, ui::Rect{}, onBlack);
     return known[key] = result;
   };
-  for (ui::FontSize size : {ui::FontSize::Small, ui::FontSize::Text, ui::FontSize::Tile, ui::FontSize::Large}) {
+  for (ui::FontSize size : {ui::FontSize::Small, ui::FontSize::Text, ui::FontSize::Tile, ui::FontSize::Large,
+                             ui::FontSize::BookSmall, ui::FontSize::BookLarge}) {
     if (found(words, size)) return true;
     // A long text is wrapped over lines: it is said when the lines of one wrapping are all there.
     // Which width the screen wrapped at is not known, so the widths are tried, each different
@@ -1135,7 +1142,7 @@ inline bool Simulator::check(const std::vector<std::string>& w, const std::strin
   std::string actual;
   static const char* const screens[] = {"home", "lock", "clock", "phone", "number", "call", "messages", "compose",
                                         "recipient", "sos", "settings", "wifi", "net", "status", "language",
-                                        "gnss", "radio", "motion", "selftest", "power", "recorder"};
+                                        "gnss", "radio", "motion", "selftest", "power", "recorder", "reader"};
   auto yesNo = [](bool b) { return std::string(b ? "yes" : "no"); };
   const std::vector<FakeModem::SentSms>& sent = rig_->modem.sent();
   if (what == "screen") actual = screens[rig_->runtime->stack().visibleId()];
@@ -1206,6 +1213,27 @@ inline bool Simulator::check(const std::vector<std::string>& w, const std::strin
     actual = states[static_cast<int>(rig_->runtime->recorder().state())];
 #else
     actual = "none";
+#endif
+  } else if (what == "book") {
+    // The open book's title, or none (D-83).
+#if PHONE_OS_APP_READER
+    actual = rig_->runtime->reader().isOpen() ? rig_->runtime->reader().title() : "none";
+#else
+    actual = "none";
+#endif
+  } else if (what == "book-chapter" || what == "book-page") {
+    // The open book's chapter and page in it, counted from 1.
+#if PHONE_OS_APP_READER
+    apps::reader::Reader& r = rig_->runtime->reader();
+    actual = !r.isOpen() ? "none" : std::to_string((what == "book-page" ? r.page() : r.chapter()) + 1);
+#else
+    actual = "none";
+#endif
+  } else if (what == "books") {
+#if PHONE_OS_APP_READER
+    actual = std::to_string(rig_->runtime->reader().shelf().books().size());
+#else
+    actual = "0";
 #endif
   } else if (what == "memos") {
     // The recordings on the card (D-77).

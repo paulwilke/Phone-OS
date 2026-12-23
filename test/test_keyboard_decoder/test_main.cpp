@@ -167,6 +167,58 @@ void test_releases_and_modifiers_alone_produce_nothing() {
   TEST_ASSERT_FALSE(r.decoder.decode({10, false}, in));
   TEST_ASSERT_FALSE(r.decoder.decode({kLeftShift, true}, in));
   TEST_ASSERT_FALSE(r.decoder.decode({kSym, true}, in));
+  TEST_ASSERT_FALSE(r.decoder.decode({kSym, false}, in));
+}
+
+// Either Shift tapped alone is Key::Shift when it is let go (the book reader turns back with it, D-83), and it still
+// makes the next letter a capital. A Shift held while another key is pressed, or with the other Shift, is none.
+void test_a_shift_tapped_alone_is_the_shift_key_when_let_go() {
+  for (uint8_t shift : {kLeftShift, kRightShift}) {
+    Rig r;
+    ui::Input in;
+    TEST_ASSERT_FALSE(r.decoder.decode({shift, true}, in));
+    TEST_ASSERT_TRUE(r.decoder.decode({shift, false}, in));
+    TEST_ASSERT_TRUE(in.isKey(ui::Key::Shift));
+    TEST_ASSERT_EQUAL('A', r.typed(20));
+    for (int twice = 0; twice < 2; ++twice) {   // a tap after a tap counts again
+      r.hold(shift);
+      in = ui::Input::text('x');
+      TEST_ASSERT_TRUE(r.decoder.decode({shift, false}, in));
+      TEST_ASSERT_TRUE(in.isKey(ui::Key::Shift));
+    }
+  }
+  Rig used;
+  ui::Input in;
+  used.hold(kLeftShift);
+  TEST_ASSERT_EQUAL('Q', used.typed(10));
+  TEST_ASSERT_FALSE(used.decoder.decode({kLeftShift, false}, in));
+  Rig both;
+  both.hold(kLeftShift);
+  both.hold(kRightShift);
+  TEST_ASSERT_FALSE(both.decoder.decode({kRightShift, false}, in));
+  TEST_ASSERT_FALSE(both.decoder.decode({kLeftShift, false}, in));
+  Rig layer;   // Alt or Sym pressed while it is down
+  for (uint8_t key : {kAlt, kSym}) {
+    layer.hold(kLeftShift);
+    layer.hold(key);
+    layer.let(key);
+    TEST_ASSERT_FALSE(layer.decoder.decode({kLeftShift, false}, in));
+    layer.decoder.reset();
+  }
+  Rig symbol;   // a layer symbol typed while it is down
+  symbol.hold(kSym);
+  symbol.let(kSym);
+  symbol.hold(kRightShift);
+  TEST_ASSERT_EQUAL('1', symbol.typed(9));
+  TEST_ASSERT_FALSE(symbol.decoder.decode({kRightShift, false}, in));
+  Rig again;   // after both, a tap alone counts again
+  again.hold(kLeftShift);
+  again.hold(kRightShift);
+  again.let(kRightShift);
+  again.let(kLeftShift);
+  TEST_ASSERT_FALSE(again.decoder.decode({kRightShift, true}, in));
+  TEST_ASSERT_TRUE(again.decoder.decode({kRightShift, false}, in));
+  TEST_ASSERT_TRUE(in.isKey(ui::Key::Shift));
 }
 
 void test_codes_nobody_knows_produce_nothing() {
@@ -195,6 +247,7 @@ int main(int, char**) {
   RUN_TEST(test_a_shift_that_capitalised_while_held_does_not_linger);
   RUN_TEST(test_both_shifts_together_capitalise_nothing);
   RUN_TEST(test_shift_does_not_change_a_symbol);
+  RUN_TEST(test_a_shift_tapped_alone_is_the_shift_key_when_let_go);
   RUN_TEST(test_the_second_layer_gives_the_printed_symbols_and_digits);
   RUN_TEST(test_alt_and_sym_are_the_same_layer);
   RUN_TEST(test_the_layer_key_works_for_one_key_only);

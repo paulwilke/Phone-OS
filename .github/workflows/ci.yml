@@ -43,6 +43,13 @@ jobs:
       - name: Firmware build
         run: pio run -e device
 
+      # The reader's stack frames in that build: none over 1 KB (D-83).
+      - name: Stack frames of the reader
+        run: python3 scripts/check_stack.py
+
+      - name: Counter-checks of the stack check
+        run: python3 test/test_check_stack/test_check.py
+
       - name: Demo page
         run: node test/test_demo_page/test.mjs
 
@@ -83,6 +90,9 @@ jobs:
 
       - name: Generated fonts
         run: python3 scripts/make_font.py --check
+
+      - name: Generated hyphenation patterns
+        run: python3 scripts/make_hyphenation.py --check
 
       - name: Generated configuration files
         run: python3 scripts/gen_config.py --check

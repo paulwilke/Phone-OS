@@ -610,6 +610,30 @@
           "group": "basics"
         },
         {
+          "id": "reader",
+          "label": "config.reader.label",
+          "help": "config.reader.help",
+          "list": false,
+          "field": "",
+          "keys": [
+            {
+              "name": "enabled",
+              "type": "bool",
+              "required": false,
+              "secret": false,
+              "apply": "restart",
+              "default": "false",
+              "min_val": 0,
+              "max_val": 0,
+              "enums": "",
+              "label": "config.reader.enabled.label",
+              "help": "config.reader.enabled.help",
+              "field": "reader.enabled"
+            }
+          ],
+          "group": "basics"
+        },
+        {
           "id": "quiet_hours",
           "label": "config.quiet_hours.label",
           "help": "config.quiet_hours.help",

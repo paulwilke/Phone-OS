@@ -44,6 +44,7 @@ public:
     Phone, Text, Sos, Inbox, Radio,                                          // page one
     Network, Gps, Clock, Settings, Wifi, Motion, Tests, Status, Light, Power,   // Light and Power are on page one
     Recorder,                                                                   // page one, when the parents switch it on
+    Reader,                                                                     // page one, when the parents switch it on
   };
 
   // The tiles that exist now, by page, in the order they are drawn.

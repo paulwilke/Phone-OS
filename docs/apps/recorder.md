@@ -7,15 +7,15 @@ Decision D-77. An app is code of the firmware in `src/apps/`, behind a narrow in
 | Part | File | What an app gets |
 |---|---|---|
 | `apps::Services` | `src/apps/Services.h` | the conditions it must obey (a call, school time, the cable, the battery in mV), the wall clock of the device's zone, a line in the log |
-| `apps::Folder` | `src/apps/Services.h` | one folder of the card; names of letters, digits, dot, dash and underscore, at most 40, no leading dot; never a path |
-| `apps::View` | `src/apps/AppView.h` | a page in the device's frame (`ui::AppHostScreen`): drawing in the content area, the soft keys, keys and taps, entering and leaving, whether the device stays awake |
+| `apps::Folder` | `src/apps/Services.h` | one folder of the card; names of letters, digits, dot, dash and underscore, at most 40, no leading dot; never a path. The book reader's folder takes names of any language with blanks (`Folder::Names::Unicode`, D-83, [reader.md](reader.md)) |
+| `apps::View` | `src/apps/AppView.h` | a page in the device's frame (`ui::AppHostScreen`): drawing in the content area, the soft keys, keys and taps, entering and leaving, whether the device stays awake, a title for the status bar (`statusTitle`, the reader's) |
 | `Sound` | `src/hal/Sound.h` | the microphone and the speaker of the codec, as samples |
 
 An app gets no `AppCore`: it cannot dial, send a text, start an SOS or change a setting. `scripts/check_layers.py` follows every include of a file of `src/apps/` to its end and refuses one that reaches `src/app/`, `src/config/`, `src/web/`, `src/boot/`, `src/board/` or `src/drivers/`; `src/ui/` may include `src/apps/AppView.h` and nothing else of `src/apps/`. The firmware wires an app in `src/boot/Runtime` (`AppServices` fills in the conditions from the core; the battery is read at most every five seconds) and passes the device's parts in `boot::Capabilities`.
 
 **Build switch.** `-D PHONE_OS_APP_RECORDER=0` leaves the recorder out of the firmware (`src/apps/Apps.h`); the default build has it. It costs about 34 KB of flash.
 
-**The crash lock.** While an app's page is open, the firmware keeps a marker in memory that survives a restart (`RTC_NOINIT`, `device/main.cpp`). A start after a crash or the watchdog (D-76) with the marker set switches the app off in `settings.toml` (`config::switchOffApp`, only the line `enabled` of its section changes) and logs "Recorder: switched off, its page was open when the firmware failed; the parents switch it on again".
+**The crash lock.** While an app's page is open, the firmware keeps a marker in memory that survives a restart (`RTC_NOINIT`, `device/main.cpp`). A start after a crash or the watchdog (D-76) with the marker set switches the app off in `settings.toml` (`config::switchOffApp`, only the line `enabled` of its section changes) and logs "Recorder: switched off, its page was open when the firmware failed; the parents switch it on again". When the card does not answer at that start, the mark is kept and the lock tried again at the next start that is not a power cut (D-83).
 
 ## The voice recorder
 

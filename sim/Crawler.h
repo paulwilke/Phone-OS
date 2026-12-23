@@ -249,6 +249,7 @@ public:
       case ui::Key::Home: return "home";
       case ui::Key::Inbox: return "inbox";
       case ui::Key::Compose: return "compose";
+      case ui::Key::Shift: return "shift";
     }
     return "";
   }
@@ -295,7 +296,7 @@ public:
   static std::string screenOf(Simulator& sim) {
     static const char* const names[] = {"home", "lock", "clock", "phone", "number", "call", "messages", "compose",
                                         "recipient", "sos", "settings", "wifi", "net", "status", "language",
-                                        "gnss", "radio", "motion", "selftest", "power", "recorder"};
+                                        "gnss", "radio", "motion", "selftest", "power", "recorder", "reader"};
     return names[sim.runtime().stack().visibleId()];
   }
 

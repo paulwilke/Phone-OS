@@ -112,6 +112,9 @@ bool ConfigWriter::writeSettings(const Profile& p) const {
   out += "enabled = "; appendBool(out, p.recorder.enabled); out += "\n";
   out += "longest_minutes = "; appendInt(out, (int64_t)p.recorder.longestMinutes); out += "\n\n";
 
+  out += "[reader]\n";
+  out += "enabled = "; appendBool(out, p.reader.enabled); out += "\n\n";
+
   out += "[radio]\n";
   out += "name = "; appendStr(out, p.radioName); out += "\n";
   out += "peer = "; appendStr(out, p.radioPeer); out += "\n";

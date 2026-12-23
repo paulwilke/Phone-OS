@@ -1,0 +1,115 @@
+# data: sim/data-reader
+# The book reader (D-83): the parents switched it on and copied three books and a broken file to the card. The
+# shelf, a text file and an EPUB, the place kept when the page is left, the text size, the contents, a book that
+# cannot be read, reading that keeps the device unlocked, and school time that ends reading.
+advance 5s
+see home.reader
+key down down down down down down select
+advance 2s
+check screen reader
+see reader.title
+check books 4
+check book none
+
+# A text file: its first short line is its title. A page on with the space bar and back with Shift.
+say Erlkönig
+key down select
+advance 1s
+check book Erlkönig
+check book-page 1
+say Wer reitet so
+key space
+advance 1s
+check book-page 2
+key shift
+advance 1s
+check book-page 1
+key space space
+advance 1s
+check book-page 3
+
+# Home and back: the book opens again at the same page.
+key home
+advance 1s
+check screen home
+check book none
+see home.reader
+key select
+advance 1s
+check screen reader
+check book Erlkönig
+check book-page 3
+
+# Back to the shelf; the book read last is now at its top.
+key back
+advance 1s
+check book none
+see reader.title
+
+# The EPUB, with its chapters: the contents, a chapter chosen there, a larger text.
+say Max und Moritz
+key down down down select
+advance 1s
+check book Max und Moritz
+check book-chapter 1
+key select
+advance 1s
+see reader.options
+see reader.contents
+key down down select
+advance 1s
+key down down select
+advance 1s
+check book-chapter 3
+say Erster Streich
+key select
+key select
+advance 1s
+check book-chapter 3
+key back
+advance 1s
+
+# A file that is not a book: the shelf stays and says so.
+check book none
+say Max und Moritz  7 %
+key down down select
+advance 1s
+check book none
+see reader.error.not-epub
+
+# Reading keeps the device unlocked for ten minutes after the last key, then it locks.
+key up select
+advance 1s
+check book Erlkönig
+advance 5m
+check locked no
+advance 6m
+check locked yes
+
+# Unlocked, the device shows the home screen; the page opens the book again where it was.
+key select select
+check locked no
+check screen home
+key select
+advance 1s
+check screen reader
+check book Erlkönig
+
+# School time from 15:00 closes the book while it is read; the device then locks as it always does, and the page
+# refuses a book.
+advance 8m
+key space
+advance 10m
+check school yes
+check book none
+check log-has Reader: school time began
+check locked yes
+key select select
+key select
+advance 1s
+check screen reader
+check book none
+see reader.school-time
+key select
+advance 1s
+check book none

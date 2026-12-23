@@ -40,6 +40,11 @@ struct RecorderSettings {
   int longestMinutes = 120;
 };
 
+// The book reader ([reader] in settings.toml, D-83): off unless the parents switch it on.
+struct ReaderSettings {
+  bool enabled = false;
+};
+
 struct Profile {
   // --- people and time ---
   phone::ContactBook contacts;
@@ -60,6 +65,7 @@ struct Profile {
   bool parentTools = false;    // settings and Wi-Fi are shown on the device
   HomeTiles home;
   RecorderSettings recorder;
+  ReaderSettings reader;
 
   // --- vibration ---
   bool messageVibration = true;

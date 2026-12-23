@@ -47,6 +47,26 @@ protected:
   }
 };
 
+// A screen that puts a title in the status bar (the book reader, D-83), noting whether it was asked for it after
+// its content was drawn: the content's area is what tells the page how far its book is read.
+class TitledProbe : public Probe {
+public:
+  using Probe::Probe;
+  StatusTitle title{"A title much too long for the status bar of this little screen, by far", "42%"};
+  bool drawn = false;
+  bool askedAfterDrawing = false;
+
+protected:
+  void draw(Display& display, const Rect& area) override {
+    Probe::draw(display, area);
+    drawn = true;
+  }
+  StatusTitle statusTitle() override {
+    askedAfterDrawing = drawn;
+    return title;
+  }
+};
+
 }  // namespace
 
 // ---- what the status bar takes from the state ------------------------------------------------------
@@ -152,6 +172,45 @@ void test_the_frame_draws_the_status_bar_the_notice_and_the_soft_keys_around_the
   drawSoftKeys(expected, l.softKeys, screen.softKeys());
   TEST_ASSERT_TRUE(rig.frame.toAscii(l.softKeys) == expected.toAscii(l.softKeys));
   TEST_ASSERT_TRUE(rig.frame.blackPixels(l.content) > 0);   // the screen's own part is there
+}
+
+// A title in the bar: the network, the date and the battery give way to it, its right text stands whole at the
+// edge, its left text is shortened before it; the battery comes back when it is low on the battery alone, the right
+// text beside it.
+void test_a_screen_with_a_title_has_it_in_the_status_bar_and_the_battery_only_when_low() {
+  DeviceRig rig;
+  rig.power.setBattery(50);
+  rig.poll();
+  TitledProbe screen(rig.context());
+  screen.render(rig.frame);
+  const Rect bar = ScreenLayout::standard().status;
+  TEST_ASSERT_TRUE(screen.askedAfterDrawing);
+  TEST_ASSERT_FALSE(shows::text(rig.frame, "Example", FontSize::Small, bar));
+  const Font& small = font(FontSize::Small);
+  const std::optional<Rect> right = shows::where(rig.frame, "42%", FontSize::Small, bar);
+  TEST_ASSERT_TRUE(right.has_value());
+  TEST_ASSERT_EQUAL_INT(bar.right() - 2, right->right());
+  const std::string left = text::ellipsize(small, screen.title.left, right->x - 8 - 2);
+  TEST_ASSERT_TRUE(left != screen.title.left);
+  TEST_ASSERT_TRUE(shows::text(rig.frame, left, FontSize::Small, bar));
+  TEST_ASSERT_TRUE(rig.frame.blackPixels({bar.x, bar.y + small.lineHeight(), bar.w, 2}) == bar.w * 2);   // the rule
+
+  rig.power.setBattery(10);
+  rig.poll();
+  screen.render(rig.frame);
+  const std::optional<Rect> beside = shows::where(rig.frame, "42%", FontSize::Small, bar);
+  TEST_ASSERT_TRUE(beside.has_value());
+  TEST_ASSERT_TRUE(beside->right() < right->right() - 30);   // the battery's frame is at the edge
+  TEST_ASSERT_TRUE(rig.frame.blackPixels({right->right() - 20, bar.y, 20, small.lineHeight()}) > 0);
+  rig.power.setBattery(11);
+  rig.poll();
+  screen.render(rig.frame);
+  TEST_ASSERT_EQUAL_INT(right->right(), shows::where(rig.frame, "42%", FontSize::Small, bar)->right());
+
+  // Without a title, the device's bar.
+  screen.title = {};
+  screen.render(rig.frame);
+  TEST_ASSERT_TRUE(shows::text(rig.frame, "Example", FontSize::Small, bar));
 }
 
 void test_the_notice_line_is_reserved_and_empty_without_a_notice() {
@@ -514,6 +573,7 @@ int main(int, char**) {
   RUN_TEST(test_a_long_name_is_shortened_inside_the_line_and_the_words_after_it_stay);
   RUN_TEST(test_a_number_is_never_shortened_in_a_notice);
   RUN_TEST(test_a_notice_does_not_move_the_content);
+  RUN_TEST(test_a_screen_with_a_title_has_it_in_the_status_bar_and_the_battery_only_when_low);
   RUN_TEST(test_a_text_is_found_where_it_is_drawn_and_not_elsewhere);
   RUN_TEST(test_a_word_is_not_found_inside_a_longer_one_or_when_cut_off);
   RUN_TEST(test_white_on_black_is_found_only_when_asked_for);

@@ -173,6 +173,10 @@ inline constexpr KeyDef kKeys[] = {
     {"settings", "recorder", "longest_minutes", KeyType::Integer, false, false, Apply::Restart,
      "120", 10, 480, "",
      "config.recorder.longest_minutes.label", "config.recorder.longest_minutes.help", "recorder.longestMinutes", "basics"},
+    // settings / [reader]
+    {"settings", "reader", "enabled", KeyType::Bool, false, false, Apply::Restart,
+     "false", 0, 0, "",
+     "config.reader.enabled.label", "config.reader.enabled.help", "reader.enabled", "basics"},
     // settings / [quiet_hours]
     {"settings", "quiet_hours", "days", KeyType::WeekdaySet, true, false, Apply::Restart,
      "", 0, 0, "",
@@ -262,6 +266,8 @@ inline constexpr SectionDef kSections[] = {
      "config.home.label", "", ""},
     {"settings", "recorder", false,
      "config.recorder.label", "config.recorder.help", ""},
+    {"settings", "reader", false,
+     "config.reader.label", "config.reader.help", ""},
     {"settings", "quiet_hours", true,
      "config.quiet_hours.label", "config.quiet_hours.help", "quietHours"},
     {"settings", "tiles", true,

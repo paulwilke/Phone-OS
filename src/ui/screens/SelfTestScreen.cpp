@@ -256,6 +256,7 @@ std::string SelfTestScreen::keyName(const Input& input) {
       case Key::Home: return t().get("selftest.key-home");
       case Key::Inbox: return t().get("selftest.key-inbox");
       case Key::Compose: return t().get("selftest.key-compose");
+      case Key::Shift: return t().get("selftest.key-shift");
     }
   }
   if (input.character == ' ') return t().get("selftest.key-space");

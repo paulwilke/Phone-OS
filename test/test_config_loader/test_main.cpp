@@ -915,6 +915,22 @@ void test_the_battery_capacity_survives_the_writer() {
   TEST_ASSERT_EQUAL(1234, ConfigLoader(store).load().profile.batteryCapacityMah);
 }
 
+// The parents switch the book reader on; the child then changes the language on the phone, which writes the
+// settings back: the reader stays on (the Books tile must not vanish), and off stays off.
+void test_the_book_reader_survives_the_writer() {
+  for (bool on : {true, false}) {
+    FakeConfigStore store;
+    auto r1 = ConfigLoader(store).load();
+    r1.profile.reader.enabled = on;
+    TEST_ASSERT_TRUE(ConfigWriter(store).writeSettings(r1.profile));
+    auto r2 = ConfigLoader(store).load();
+    TEST_ASSERT_EQUAL(on, r2.profile.reader.enabled);
+    r2.profile.interfaceLanguage = "cs";
+    TEST_ASSERT_TRUE(ConfigWriter(store).writeSettings(r2.profile));
+    TEST_ASSERT_EQUAL(on, ConfigLoader(store).load().profile.reader.enabled);
+  }
+}
+
 // ---------------------------------------------------------------------------
 // ConfigWriter round-trip
 // ---------------------------------------------------------------------------
@@ -1317,6 +1333,7 @@ int main() {
   RUN_TEST(test_oversized_file_is_skipped_with_diagnostic);
   RUN_TEST(test_radio_section_gives_no_mesh_alias_diagnostic);
   RUN_TEST(test_the_cellular_retry_defaults_to_off_takes_zero_to_240_and_survives_the_writer);
+  RUN_TEST(test_the_book_reader_survives_the_writer);
   RUN_TEST(test_writer_settings_round_trip);
   RUN_TEST(test_writer_changed_settings_persist);
   RUN_TEST(test_writer_contacts_round_trip);

@@ -12,6 +12,7 @@
 //              failReads(bool)                         every readAt fails (a card that gave up in the middle)
 //              failReadsAt(offset, times)              the next `times` readAt calls at that offset fail, then it reads
 //                                                      (a block whose open fails now and then); they count in readCount()
+//              shortReads(bytes)                       each readAt gives at most that many bytes (0: all it was asked)
 // The failure state: a mount that failed leaves the volume stuck until unmount(), like the library.
 // Power loss:  loseCardAfter(n)                        the n-th mutating operation from now is the last one that happens;
 //                                                      after it every call fails until powerBack()
@@ -80,7 +81,8 @@ public:
     }
     const std::string& d = it->second.data;
     if (offset >= d.size()) return 0;
-    const size_t n = std::min(len, d.size() - (size_t)offset);
+    size_t n = std::min(len, d.size() - (size_t)offset);
+    if (shortReads_ > 0) n = std::min(n, shortReads_);
     std::memcpy(out, d.data() + offset, n);
     return (int)n;
   }
@@ -177,6 +179,7 @@ public:
   void failRenames(bool fail) { failRenames_ = fail; }
   void failRemoves(bool fail) { failRemoves_ = fail; }
   void failReads(bool fail) { failReads_ = fail; }
+  void shortReads(size_t bytes) { shortReads_ = bytes; }
   void failReadsAt(uint64_t offset, int times) { readFailures_[offset] = times; }
   void loseCardAfter(int operations) { budget_ = operations; }
   void powerBack() {
@@ -253,6 +256,7 @@ private:
   bool failRenames_ = false;
   bool failRemoves_ = false;
   bool failReads_ = false;
+  size_t shortReads_ = 0;
   std::map<uint64_t, int> readFailures_;
   int budget_ = -1;
   bool dead_ = false;

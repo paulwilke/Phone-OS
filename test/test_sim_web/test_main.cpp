@@ -33,7 +33,7 @@ namespace fs = std::filesystem;
 constexpr const char* kPassword = "test-password-1";
 
 // The largest help answer of one tab (bytes), see test_every_text_the_form_asks_for_arrives_in_every_shipped_language.
-constexpr size_t kHelpTabMax = 3000;
+constexpr size_t kHelpTabMax = 3072;   // a quarter of the 12288 bytes of the buffer
 
 struct Reply {
   int status = 0;  // 0: nothing came back
@@ -261,8 +261,8 @@ void test_every_text_the_form_asks_for_arrives_in_every_shipped_language_and_eac
     TEST_ASSERT_TRUE_MESSAGE(labels.body.size() < 6000, code);
     TEST_ASSERT_TRUE_MESSAGE(words.has("\"web.tab.basics\":") && !words.has("\"config."), code);   // each answer its own part
     TEST_ASSERT_TRUE_MESSAGE(!labels.has("\"web.") && !labels.has(".help\":"), code);
-    // The help texts come per tab of the page: every tab answers under kHelpTabMax bytes (under a quarter of the
-    // buffer; the largest shipped answer is the French basics tab, 2428 bytes), and the tabs together carry every help key.
+    // The help texts come per tab of the page: every tab answers under kHelpTabMax bytes (at most a quarter of
+    // the buffer; the largest shipped answer is the French basics tab, about 3050 bytes with the book reader), and the tabs together carry every help key.
     std::string helpOfAllTabs;
     for (const char* tab : {"basics", "school_time", "advanced", "contacts", "secrets"}) {
       const Reply help = w.get(std::string("/api/lang/") + code + "/help?tab=" + tab);

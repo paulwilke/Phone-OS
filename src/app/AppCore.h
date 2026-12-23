@@ -246,6 +246,8 @@ public:
   // --- web interface ---
   // Writes a line to the log (via the Logger, which applies the log level).
   void log(const char* line) { logger_.log(line); }
+  // Milliseconds since the start (the clock's uptime), for an app that says how long a piece of work took.
+  uint64_t uptimeMillis() { return clock_.uptimeMillis(); }
   // The firmware version string, set by the host at startup.
   const std::string& firmware() const { return firmware_; }
   void setFirmware(const char* v) { firmware_ = v; }

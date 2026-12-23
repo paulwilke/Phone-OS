@@ -181,7 +181,7 @@ def kind_of(rel):
 
 
 # A file name is no catalog key, even when its first part is also the name of a section ("settings.toml").
-FILE_SUFFIXES = (".toml", ".txt", ".json", ".csv")
+FILE_SUFFIXES = (".toml", ".txt", ".json", ".csv", ".pos")   # .pos: the book reader's place file (D-83)
 
 
 # Two words with a space between them, in a string literal: a sentence. Assertion messages are for developers.

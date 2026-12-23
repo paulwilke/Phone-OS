@@ -106,6 +106,40 @@ void test_the_same_file_is_the_same_in_any_case() {
   TEST_ASSERT_FALSE(safepath::sameFile("/config/secrets.toml", nullptr));
 }
 
+// The books folder (D-83): the names people give books, blanks and letters of any language, and still no path.
+void test_the_books_folder_takes_book_names() {
+  for (const char* p : {"/books/Grimms M\xC3\xA4rchen.epub", "/books/Max und Moritz (1865).txt", "/BOOKS/x.txt",
+                        "/books/\xC4\x8C" "esk\xC3\xA9 poh\xC3\xA1\x64ky.epub", "/books/reader.pos"})
+    TEST_ASSERT_TRUE_MESSAGE(safepath::valid(p), p);
+  struct Case { const char* path; Result why; };
+  const Case cases[] = {
+      {"/books/..", Result::BadCharacter},
+      {"/books/../config/secrets.toml", Result::DotSegment},   // a path again: the ordinary rule, which refuses it
+      {"/books/a b/c.txt", Result::BadCharacter},   // deeper than the folder: the ordinary rule
+      {"/books/a\\b.txt", Result::BadCharacter},
+      {"/books/.hidden", Result::BadCharacter},
+      {"/books/a:b.txt", Result::BadCharacter},
+      {"/books/a?.txt", Result::BadCharacter},
+      {"/books/a|b", Result::BadCharacter},
+      {"/books/x.txt ", Result::BadCharacter},
+      {"/books/x.", Result::BadCharacter},
+      {"/books/a\tb", Result::BadCharacter},
+      {"/books/\xC3", Result::BadCharacter},
+      {"/books/\xC0\xAF", Result::BadCharacter},
+      {"/books/\xED\xA0\x80", Result::BadCharacter},
+      {"/books/x.epub.tmp", Result::Reserved},
+      {"/books/x.TMP", Result::Reserved},
+  };
+  for (const Case& c : cases) TEST_ASSERT_EQUAL_INT_MESSAGE((int)c.why, (int)safepath::check(c.path), c.path);
+  TEST_ASSERT_TRUE(safepath::valid(("/books/" + std::string(120, 'a')).c_str()));
+  TEST_ASSERT_EQUAL_INT((int)Result::SegmentTooLong, (int)safepath::check(("/books/" + std::string(121, 'a')).c_str()));
+  // Everywhere else the narrow rule stays: the counter-check.
+  for (const char* p : {"/memos/M\xC3\xA4rchen.wav", "/config/a b.toml", "/booksx/a b.txt", "/books2/a b"})
+    TEST_ASSERT_EQUAL_INT_MESSAGE((int)Result::BadCharacter, (int)safepath::check(p), p);
+  TEST_ASSERT_TRUE(safepath::validBookName("a b", 3));
+  TEST_ASSERT_FALSE(safepath::validBookName("a/b", 3));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_ordinary_paths_are_valid);
@@ -115,5 +149,6 @@ int main(int, char**) {
   RUN_TEST(test_the_temporary_suffix_is_refused_in_any_case);
   RUN_TEST(test_helpers_ignore_case);
   RUN_TEST(test_the_same_file_is_the_same_in_any_case);
+  RUN_TEST(test_the_books_folder_takes_book_names);
   return UNITY_END();
 }

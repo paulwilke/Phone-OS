@@ -12,6 +12,7 @@
 #include "ui/Display.h"
 #include "ui/Input.h"
 #include "ui/SoftKeys.h"
+#include "ui/StatusTitle.h"
 
 namespace apps {
 
@@ -33,8 +34,13 @@ public:
     (void)area;
     return {};
   }
+  // What the status bar says instead of the network, the date and the battery while the page shows it; empty: the
+  // device's bar (ui/StatusTitle.h).
+  virtual ui::StatusTitle statusTitle() { return {}; }
   // The device must not lock by itself while this is true.
   virtual bool keepsAwake() const { return false; }
+  // Whether the view uses a Shift key tapped alone (ui::Screen::wantsShift).
+  virtual bool wantsShift() const { return false; }
 };
 
 }  // namespace apps

@@ -584,6 +584,45 @@ Not part of the core: an app built into the firmware behind `apps::Services` ([a
 | REC-29 | A read the card refuses during a playback is tried again, and no sample is skipped | `test_a_read_the_card_refuses_during_a_playback_is_tried_again_and_nothing_is_skipped` | — | done |
 | REC-30 | A card that stays silent ends a playback after about two seconds | `test_a_card_that_stays_silent_ends_the_playback_after_two_seconds` | — | done |
 
+## The book reader (an app, D-83)
+
+Not part of the core: an app built into the firmware behind `apps::Services` ([apps/reader.md](apps/reader.md)). Its rules are listed here because they are the phone's rules applied to it; the archive, the text and the typesetting have suites of their own (`test_reader_archive`, `test_reader_text`, `test_reader_layout`). Tests in `test/test_reader/`.
+
+| Id | Behaviour | Test | Previous | Status |
+|---|---|---|---|---|
+| RDR-01 | The books folder takes names of any language, never a path | `test_the_books_folder_takes_unicode_names_but_never_a_path` | — | done |
+| RDR-02 | A books folder lists and reads such names, and nothing outside it | `test_a_unicode_folder_reads_and_lists_such_names` | — | done |
+| RDR-03 | The shelf lists books only, by their titles | `test_the_shelf_lists_books_only_and_sorts_by_title` | — | done |
+| RDR-04 | Titles are found one a pass and kept on the card | `test_titles_are_found_one_a_pass_and_kept` | — | done |
+| RDR-05 | A file replaced by another of the same name starts at the beginning | `test_a_replaced_file_forgets_its_place` | — | done |
+| RDR-06 | A damaged state file is ignored | `test_a_damaged_state_file_is_ignored` | — | done |
+| RDR-07 | A long text file is read in parts that lose nothing | `test_a_long_text_file_is_read_in_parts_that_lose_nothing` | — | done |
+| RDR-08 | Pages turn through the chapters, and stop at both ends | `test_pages_turn_through_the_chapters_of_an_epub` | — | done |
+| RDR-09 | Going back into a chapter shows its last page | `test_going_back_into_a_chapter_shows_its_last_page` | — | done |
+| RDR-10 | The place is kept when the page is left and after a restart | `test_the_place_is_kept_when_the_page_is_left_and_on_another_reader` | — | done |
+| RDR-11 | The place is saved every minute while reading, not at every page | `test_the_place_is_saved_every_minute_while_reading` | — | done |
+| RDR-12 | A larger text keeps the place | `test_a_larger_text_keeps_the_place` | — | done |
+| RDR-13 | School time closes the book and refuses one | `test_school_time_closes_the_book_and_refuses_one` | — | done |
+| RDR-14 | A book that cannot be read says why and leaves the shelf as it was | `test_books_that_cannot_be_read_say_why_and_leave_the_shelf` | — | done |
+| RDR-15 | A state file the card does not give is never written over, and its places come back | `test_a_state_file_that_cannot_be_read_is_never_written_over` | — | done |
+| RDR-16 | A refused save or listing loses no place and no size while the device runs | `test_a_refused_save_loses_nothing_while_the_device_runs` | — | done |
+| RDR-17 | An EPUB is marked on the card before it is opened for its title | `test_an_epub_is_marked_on_the_card_before_it_is_opened_for_its_title` | — | done |
+| RDR-18 | A UTF-16 text file is read in parts that lose nothing | `test_a_long_utf16_text_file_is_read_in_parts_that_lose_nothing` | — | done |
+| RDR-19 | A chapter that cannot be read is passed over and the book's page says so until the next turn; a card that does not answer keeps the page | `test_a_chapter_that_cannot_be_read_is_passed_over_with_a_notice` | — | done |
+| RDR-20 | A short listing costs no place: the state file is asked for itself, and a book a listing misses keeps its line, a refused size too, until three listings in a row left it out | `test_a_short_listing_costs_no_place` | — | done |
+| RDR-21 | A state file that never reads is logged once and written anew after three visits | `test_a_state_file_that_never_reads_is_written_anew_after_some_visits` | — | done |
+| RDR-22 | A novel in one XHTML file reads through in parts, the contents naming it once, one log line with its times per chapter | `test_a_novel_in_one_file_reads_through_in_parts` | — | done |
+| RDR-23 | A place far into a long chapter is reached over several passes of the loop, a turn and a new size waiting meanwhile; a card that stops answering closes the book with the reason | `test_a_place_far_into_a_long_chapter_is_reached_over_several_passes` | — | done |
+| RDR-24 | A state file the card hides at a start (not listed, no size, no text) is asked for again before the first save writes; its places stay through later saves, beside the visit's own reading and size | `test_a_state_file_the_card_hides_at_a_start_is_asked_for_again_before_it_is_written` | — | done |
+| RDR-25 | A book that cannot be read from its place or from its start is closed with the reason after a bounded number of passes, the strongest reason met while it was opened | `test_a_book_that_cannot_be_read_from_its_place_or_its_start_is_closed` | — | done |
+| RDR-26 | Damaged chapters are passed over with bounded work a pass of the loop: the rest of a damaged chapter without reading, many damaged chapters a step a pass | `test_damaged_chapters_are_passed_over_with_bounded_work_a_call` | — | done |
+| RDR-27 | A book opened in a visit that found the state file only at its first save keeps the file's place until the visit reads past it; a write refused then keeps the visit's reading | `test_a_place_the_late_state_file_has_further_on_is_kept` | — | done |
+| RDR-28 | The title looked for while the late state file is taken goes to its own book | `test_a_title_looked_for_while_the_late_state_file_is_taken_goes_to_its_book` | — | done |
+| RDR-30 | Of books with the same title, case aside, one whose file is not named after it is shown by its file's name, and books whose names are still the same say their title and file name; a title of its own is shown as it is | `test_books_with_the_same_title_say_their_file_names` | — | done |
+| RDR-29 | The reader says it runs from the start of its page, before the shelf's scan, to its end, so the crash lock covers the scan; its chapter line says the room left on the loop's stack | `test_the_reader_says_when_it_runs_and_the_room_on_the_stack` | — | done |
+| RDR-31 | How far a book is read counts the chapters before the one shown, wherever it is reached from, and rises page by page in every chapter | `test_the_progress_counts_the_chapters_before_and_rises_in_every_chapter` | — | done |
+| RDR-32 | The small text size has its lines two pixels further apart than its font, the other sizes as their fonts have them | `test_the_small_size_has_its_lines_two_pixels_further_apart` | — | done |
+
 ## Not ported
 
 | Previous | Why |

@@ -41,11 +41,16 @@ bool KeyboardDecoder::decode(const KeyEvent& e, ui::Input& out) {
   const bool isShift = e.code == kLeftShift || e.code == kRightShift;
   if (!e.pressed) {
     if (isShift) {
+      const bool alone = !shiftUsedWhileHeld_;   // no other key, and not the other Shift, while it was down
       (e.code == kLeftShift ? leftShift_ : rightShift_) = false;
       // A Shift that was used while it was held is spent; one that was only tapped stays armed for the
       // next key.
       if (shiftUsedWhileHeld_) shiftArmed_ = false;
       if (!leftShift_ && !rightShift_) shiftUsedWhileHeld_ = false;
+      if (alone) {
+        out = ui::Input::pressed(ui::Key::Shift);
+        return true;
+      }
     }
     return false;
   }
@@ -61,6 +66,9 @@ bool KeyboardDecoder::decode(const KeyEvent& e, ui::Input& out) {
     }
     return false;
   }
+  // Any other key pressed while a Shift is down uses that Shift, a layer key and a layer symbol too: its release is
+  // then no Shift tapped alone.
+  if (leftShift_ || rightShift_) shiftUsedWhileHeld_ = true;
   if (e.code == kAlt || e.code == kSym) {
     layerArmed_ = true;
     return false;
