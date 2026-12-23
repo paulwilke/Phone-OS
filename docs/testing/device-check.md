@@ -1,6 +1,6 @@
 # The device check
 
-A walk-through at the desk, in this order, that shows that everything a family relies on still works on the device: before the phone is handed to the child, and after an update. It is written for firmware 4.3.4. The steps need about 20 minutes; the optional ones add about 10, and the log read at the cable (Block B) 5 more. The German version is [de/geraetecheck.md](../de/geraetecheck.md); this English one is the reference. The longer acceptance test, with a column for the date and the result, is [de/abnahmetest.md](../de/abnahmetest.md).
+A walk-through at the desk, in this order, that shows that everything a family relies on still works on the device: before the phone is handed to the child, and after an update. It is written for firmware 4.4.0. The steps need about 20 minutes; the optional ones add about 10, and the log read at the cable (Block B) 5 more. The German version is [de/geraetecheck.md](../de/geraetecheck.md); this English one is the reference. The longer acceptance test, with a column for the date and the result, is [de/abnahmetest.md](../de/abnahmetest.md).
 
 Every quoted screen text is in the English catalogs (`lang/en.toml`, `lang/web/en.toml`); on a device set to another language the same place shows that language's words. Every quoted log line is in `src/` or `device/`. When a later version changes a step, change the step in the same pull request.
 
@@ -21,13 +21,13 @@ How the device is used: **↵ twice** unlocks ("Press ↵ twice to unlock"); **B
 ### 1. Start and version
 
 *Do:* switch the device on with the small switch on the right of the case.
-*Must happen:* the start picture says "Phone OS", "T-Deck Pro MAX" and "Version 4.3.4". Then the lock screen shows the network's name and, within about a minute, "Connected" (not "Not connected").
-*Then:* unlock, second page, tile **Status**. The page says "Firmware: 4.3.4", "Child: Alex" (your child's name), "Contacts: <n>" (as many as you entered) and "Remote queries: in the history" (or what you chose). There must be **no** line "Configuration: 1 problem" (or "problems"): it would mean that the card was not read as written. Do not press Enter on this page: it steps through the visibility of remote queries.
+*Must happen:* the start picture says "Phone OS", "T-Deck Pro MAX" and "Version 4.4.0". Then the lock screen shows the network's name and, within about a minute, "Connected" (not "Not connected").
+*Then:* unlock, second page, tile **Status**. The page says "Firmware: 4.4.0", "Child: Alex" (your child's name), "Contacts: <n>" (as many as you entered) and "Remote queries: in the history" (or what you chose). There must be **no** line "Configuration: 1 problem" (or "problems"): it would mean that the card was not read as written. Do not press Enter on this page: it steps through the visibility of remote queries.
 
 ### 2. Language
 
 *Do:* second page, tile **Settings**. The page **Options** has the box **Language**; press Enter on it. The page **Language** says "Now: English" (the language in use) and lists every language by its own name: English, Deutsch, Français, Čeština, Slovenčina. Choose another one.
-*Must happen:* the page changes at once (its title and the line "Now: ..." are in the new language). Back to the home screen: the tiles are in that language. Go back to the page and choose the child's language again.
+*Must happen:* the device changes at once and goes back to the page **Options**, which is in the new language (issue 112). Back to the home screen: the tiles are in that language. Go to the page again and choose the child's language.
 *Note:* change the language here and not later. A change made after a save on the parents' page (step 8) and before the next restart is kept only until that restart, and the log says so with a `config:` line (issue 113, as intended).
 
 ### 3. Calls
@@ -64,6 +64,13 @@ The tile **Recorder** exists only with `[recorder] enabled` (tab **Basics**, "Vo
 *Play.* Choose it, then **Play**. The page says "Playing", with the seven boxes of the volume and **Quieter** and **Louder** (or ▲ and ▼), as in a call. You hear yourself, and the volume changes. Back stops.
 *Delete.* Choose it, then **Delete**: "Delete this recording?" with the focus on "No, keep it". Choose "Yes, delete": the recording is gone from the list.
 
+### 6b. The books (only when they are switched on)
+
+The tile **Books** exists only with `[reader] enabled` (tab **Basics**, "Book reader"), and needs a book on the card (step 8 adds one).
+
+*Do:* tile **Books**, choose a book. The first page names the keys at the top: "Space: next, Shift: back". Turn a few pages with the space bar and by tapping the lower part of the page, and back with Shift and by tapping the upper third. Leave with **Books**, open the same book again.
+*Must happen:* every press turns one page; the bar at the top shows the book's name and how far it is read; the book opens at the place you left.
+
 ### 7. Battery and charging
 
 *Do:* tile **Status** without the cable; then plug in the USB cable and look again.
@@ -73,10 +80,11 @@ The tile **Recorder** exists only with `[recorder] enabled` (tab **Basics**, "Vo
 
 *Do:* second page, tile **Wi-Fi**, choose **Access point**. The page shows "Network: ...", "Password: ..." and "Page: http://...". Join that network with the parent's phone or a computer (it has no internet; that is right), open the address shown and sign in with the web password.
 *Must happen:*
-- Tab **Status**: "Firmware" 4.3.4. **Keep Wi-Fi on** starts the ten minutes after which Wi-Fi switches itself off again.
+- Tab **Status**: "Firmware" 4.4.0. **Keep Wi-Fi on** starts the ten minutes after which Wi-Fi switches itself off again.
 - Tab **Contacts**: the parent's phone has the role **Parent** and **SOS** ticked.
 - Tab **Log**: the newest lines, among them the calls and texts of steps 3 and 4.
 - The page's **Language** choice switches its words.
+- With the books switched on, tab **Books**, **Add books**: choose a `.txt` or `.epub` file. The page counts up and says "<name> is on the phone."; the tile **Books** shows it.
 
 *Prepare step 9.* Tab **School time**, **Add**: tick only today, **From** the present time rounded down to five minutes, **To** fifteen minutes later, tick **Active**, **Save**. The page answers "Saved. Takes effect after restart." Tab **Status**, **Restart**. The device restarts, and the page loses its connection.
 
@@ -101,9 +109,9 @@ The tile **Recorder** exists only with `[recorder] enabled` (tab **Basics**, "Vo
 *Must happen:* the screen shows the start picture with "Switched off" and keeps it; no key answers. (With the cable plugged in, the row says "unplug USB first" next to **Switch off**, and choosing it does nothing: no question, the device stays on.)
 *Then:* switch it on with the switch on the right of the case. Within about a minute "Connected"; unlock: the status bar no longer says "School time", and **Phone** opens "Whom to call?" again.
 
-### 12. The emergency radio (only if PR 89 is in the firmware)
+### 12. The emergency radio (skip it)
 
-4.3.4 has no radio driver: with the radio allowed, a request to start it only logs "Radio: not available in this firmware". The emergency radio of PR 89 gets its own block here when that pull request is merged; it starts only with an SOS while there is no mobile network, and its check needs a second MeshCore device. Until then, skip this step.
+The emergency radio is in the firmware since 4.4.0, off by default (`[features] radio`) and not verified on the device. It starts only with an SOS while there is no mobile network, and its check needs a second MeshCore device: it is a trial of its own (open point 9), not a part of this check. Leave the radio off.
 
 ## Block B. The log, at the cable (5 minutes)
 
@@ -123,7 +131,7 @@ The file holds phone numbers and parts of texts: keep it outside the repository 
 | `Boot: started after ...` | why the device started (D-76); **never** "after a crash of the firmware" or "after the watchdog" |
 | `Board: expander answers, started` | the expander answered at the first try (D-75); "answers at the second try" works but goes into your notes (open point 50); "silent at two tries" is a failure |
 | `Radio: asleep, its supply stays on` | the radio chip sleeps and keeps its supply (D-79, open point 51); **never** "Radio: the chip did not go to sleep" |
-| `Boot: the runtime runs, firmware 4.3.4` | the version |
+| `Boot: the runtime runs, firmware 4.4.0` | the version |
 | `Cellular: network <name>`, then `Cellular: IMS registered`, then `Modem sleeps` | the network, calls ready, the modem asleep (open point 37) |
 
 *Must be there once each,* from the steps: `Call rejected in quiet hours: <parent>` (step 9); `WEB: /config/settings.toml written (<n> bytes)` twice (steps 8 and 10); `WEB: restart requested` (step 8); with step 6 `Recorder: recording ...`, `Recorder: ... ended after <n> s: saved` and `Recorder: deleted ...`; with step 5b `SOS ping (pickup) started to <parent>` and `SOS ping sent`.
