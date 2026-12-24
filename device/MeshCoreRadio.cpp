@@ -30,6 +30,11 @@ namespace {
 constexpr size_t kMaxInbox = 16;     // received messages waiting for poll(); the oldest is dropped beyond this
 constexpr size_t kMaxPending = 16;   // sent messages waiting for their report
 constexpr uint8_t kPacketPool = 16;  // as MeshCore's companion firmware
+// The answer to a node heard for the first time (D-91): after a random pause, so that several phones that hear the
+// same newcomer do not all speak at once, and at most one a minute.
+constexpr uint32_t kAnswerAfterMinMs = 1000;
+constexpr uint32_t kAnswerAfterMaxMs = 5000;
+constexpr uint32_t kAnswerEveryMs = 60000;
 
 // The board has no clock of its own: the epoch comes from the modem or the receiver and is 0 until then.
 // MeshCore wants a time that never goes back and is not 0, so until the real one is known it counts the
@@ -87,6 +92,7 @@ public:
   std::deque<RadioMessage> inbox;
   std::deque<Pending> pending;
   int rssi = 0;
+  bool newcomer = false;  // a chat node was heard for the first time and has not been answered
 
   void expire() {
     const unsigned long t = now();
@@ -107,7 +113,15 @@ protected:
   // Evict the oldest contact rather than refusing a new one: in an emergency the new stranger is the one in range.
   bool shouldOverwriteWhenFull() const override { return true; }
 
-  void onDiscoveredContact(ContactInfo&, bool, uint8_t, const uint8_t*) override {}
+  // A node heard for the first time does not know us yet and drops what we send it, unread and unanswered. MeshCore's
+  // own flag says "new" only for a contact it did not add, so the growing list tells, or the oldest making room.
+  void onDiscoveredContact(ContactInfo& c, bool, uint8_t, const uint8_t*) override {
+    const int count = getNumContacts();
+    if (c.type == ADV_TYPE_CHAT && (count > known_ || replaced_)) newcomer = true;
+    known_ = count;
+    replaced_ = false;
+  }
+  void onContactOverwrite(const uint8_t*) override { replaced_ = true; }
   void onContactPathUpdated(const ContactInfo&) override {}
 
   ContactInfo* processAck(const uint8_t* data) override {
@@ -162,6 +176,8 @@ protected:
 
 private:
   CustomSX1262Wrapper* radio_;
+  int known_ = 0;
+  bool replaced_ = false;
 };
 
 }  // namespace
@@ -189,6 +205,10 @@ struct MeshCoreRadio::Impl {
   bool up = false;
   std::string defaultName;
   std::string nodeName;
+  bool answerDue = false;
+  bool answered = false;
+  unsigned long answerAt = 0;    // millis
+  unsigned long answeredAt = 0;  // millis
 
   // Chat contacts, in MeshCore's order.
   template <typename F>
@@ -278,6 +298,21 @@ void MeshCoreRadio::loop() {
   m.node.loop();
   m.node.clock()->tick();
   m.node.expire();
+  const unsigned long now = m.node.now();
+  if (m.node.newcomer) {
+    m.node.newcomer = false;
+    if (!m.answerDue) {
+      m.answerDue = true;
+      m.answerAt = now + m.rng.nextInt(kAnswerAfterMinMs, kAnswerAfterMaxMs);
+      if (m.answered && static_cast<long>(m.answerAt - m.answeredAt) < static_cast<long>(kAnswerEveryMs))
+        m.answerAt = m.answeredAt + kAnswerEveryMs;
+    }
+  }
+  if (m.answerDue && static_cast<long>(now - m.answerAt) >= 0 && advertise()) {
+    m.answerDue = false;
+    m.answered = true;
+    m.answeredAt = now;
+  }
 }
 
 bool MeshCoreRadio::hasWork() const { return impl_->up && impl_->node.sending(); }

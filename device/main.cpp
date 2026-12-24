@@ -565,7 +565,9 @@ void loop() {
     if (runtime->core().takeRadioStopRequest()) stopRadio();
     if (meshRadio) {
       meshRadio->loop();
-      if (now - lastAdvertiseMs >= kAdvertiseEveryMs) {
+      // Signed: startRadio() above sets the time after `now` was taken, and the unsigned difference would be huge, so
+      // that the first advertisement went out twice (seen on the device on 2026-12-24).
+      if (static_cast<int32_t>(now - lastAdvertiseMs) >= static_cast<int32_t>(kAdvertiseEveryMs)) {
         meshRadio->advertise();
         lastAdvertiseMs = now;
       }
