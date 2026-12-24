@@ -119,13 +119,15 @@ void ComposeScreen::draw(Display& display, const Rect& area) {
   std::string counter;
   if (!isCanned) counter = std::to_string(characters()) + "/" + std::to_string(limit());
   const int counterWidth = counter.empty() ? 0 : text::drawRight(display, small, area.right() - 4, area.y, counter);
-  const std::string to = t().get(session().viaRadio ? "compose.to-radio" : "compose.to");
+  const std::string to = t().get(session().viaRadio ? "compose.to-radio" : context().app.profile().radioAllowed ? "compose.to-sms" : "compose.to");
   text::draw(display, small, area.x + 4, area.y, text::ellipsize(small, to, area.w - 12 - counterWidth));
 
   // The recipient: a name, or a number (never shortened), and a tap on it opens the choice.
   const Rect line = recipientLine(area);
   const std::string who = session().recipient.empty()
                               ? t().get("compose.unknown-to")
+                          : session().viaRadio
+                              ? session().recipient   // the radio's own name, never one from the book (D-93)
                               : wording::peerName(session().recipient, context().app.profile().contacts, t());
   const bool isNumber = !session().recipient.empty() && !session().viaRadio &&
                         context().app.profile().contacts.find(session().recipient.c_str()) == nullptr;

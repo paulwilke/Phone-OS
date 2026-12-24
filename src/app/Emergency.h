@@ -19,7 +19,7 @@
 // timeout of its own.
 //
 // **Never on the radio.** The text of an emergency, of a pickup and of a reply to a query goes by the mobile
-// network only (Messaging's cellular-only sending): it names a person by phone number and carries a position,
+// network only (as every text to a phone number, D-93): it names a person by phone number and carries a position,
 // and D-61 keeps both off the radio. A text that cannot leave waits in the queue. An emergency or pickup that
 // starts without a mobile network begins the radio's emergency (EmergencyRadio, D-62).
 //

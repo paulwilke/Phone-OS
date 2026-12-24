@@ -96,7 +96,7 @@ config.radio.label                    = "Funk"
 config.radio.name.label               = "Funkname"
 config.radio.name.help                = "Name dieses Geräts im Langstreckenfunknetz."
 config.radio.peer.label               = "Standardempfänger"
-config.radio.peer.help                = "Name des Geräts, an das Funknachrichten gehen, wenn kein Empfänger gewählt wird."
+config.radio.peer.help                = "Hat zurzeit keine Wirkung: Eine Funknachricht geht nur an das Gerät, das auf der Funkseite gewählt wird."
 config.radio.cellular_retry.label = "Mobilfunksuche (Minuten)"
 config.radio.cellular_retry.help = "Während des Funknotfalls ist das Mobilfunkmodem aus. Alle so viele Minuten wird es bis zu 90 Sekunden lang eingeschaltet, um ein Netz zu suchen. 0 = nie von selbst."
 

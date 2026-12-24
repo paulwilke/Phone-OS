@@ -16,19 +16,18 @@ Any other SMS (from an allowed number) is stored unread and vibrates the *messag
 
 **Radio: anybody in range may write** (D-90). While the radio runs, every radio message is stored unread, shown and can be answered, whoever sent it, during the radio's emergency ([emergency-radio.md](emergency-radio.md)) and outside it. The radio runs only where the parents allowed it (`features.radio`) and somebody switched it on, and then whoever answers counts. `[radio] peer` does not decide who may write. The sender's name is the one the radio reports: **anybody within range can give any name**, so a name on the radio proves nothing. A radio message arrives without a sound or vibration. Tests: `test_messaging` (MSG-60, MSG-61), `test_emergency_radio` (RAD-07, RAD-08), the scenarios `radio-anybody` and `radio-emergency`.
 
-## Outgoing: cellular, else radio, else the queue
+## Outgoing: an SMS is an SMS, a radio message is a radio message
 
-`sendText(peer, text)` sends by the first path that works:
+The two are never mixed up ([D-93](../decisions.md)). `sendText(peer, text)` is for a phone number:
 
-1. **cellular**, when the device is registered (`cellular::registered`: the modem is powered, past the search for a network, and has an operator);
-2. the **radio**, when it is attached, the profile allows it and it is ready. The radio knows contacts by name, not by number, so the message goes to the radio's own default contact;
-3. otherwise the **queue**: the message is stored as waiting, a notice says so, and `poll()` tries again.
+1. by **SMS**, when the device is registered (`cellular::registered`: the modem is powered, past the search for a network, and has an operator);
+2. otherwise into the **queue**: the message is stored as waiting, a notice says so, and `poll()` tries again.
 
-The queue holds `kOutboxSize` (8) messages; one more is refused with a notice and does not enter the history. A queued message keeps its **full text** (up to the modem's limit) although the history entry keeps 160 bytes, cut on a character boundary. The queue goes out in order, as paths allow; a message that goes out by radio becomes a radio entry and is then awaited like any radio message. The notice after a flush says that what was waiting is out, so "waits for network" does not stay on screen.
+It never takes the radio, not at once and not from the queue: the radio knows contacts by name and not by number, so the text would reach whoever was heard last, perhaps a stranger. This holds for the SOS and the reply to a parent's query too, which carry a position (D-61); during the radio's emergency the modem is searching (D-64), so they leave as soon as it is registered, while the radio keeps running.
 
-`hasWork()` says whether the queue could leave: the modem is powered (it will register; this includes the radio's emergency, where the modem is kept on, D-64) or the radio is usable **and a waiting message may take it**. **A message waiting with no path at all is not work**: staying awake for it helps nobody.
+The queue holds `kOutboxSize` (8) messages; one more is refused with a notice and does not enter the history. A queued message keeps its **full text** (up to the modem's limit) although the history entry keeps 160 bytes, cut on a character boundary. The queue goes out in order. The notice after a flush says that what was waiting is out, so "waits for network" does not stay on screen.
 
-**Cellular only.** `sendText(peer, text, cellularOnly)` with `cellularOnly` set never takes the radio, not even when it waits in the queue and the radio comes up later. The SOS and the reply to a parent's position query are sent so (`Emergency::sendText`): they name a person by phone number and carry a position, and D-61 keeps both off the radio, where the default contact is whoever was heard last. Such a text waits for the mobile network (during the radio's emergency the modem is on and searching, D-64, so it leaves as soon as it is registered, while the radio keeps running). Tests: MSG-65, MSG-66.
+`hasWork()` says whether the queue could leave: the modem is powered (it will register; this includes the radio's emergency). **A message waiting with the modem off is not work**: staying awake for it helps nobody.
 
 `sendRadioText(peer, text)` sends over the radio and nothing else, to a named contact (empty = the default one): the radio page chooses a contact, not a number. It is refused with a notice when the radio is unusable or does not know the contact, and leaves no entry.
 

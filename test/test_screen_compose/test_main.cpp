@@ -331,6 +331,20 @@ void test_a_radio_contact_gets_the_message_over_the_radio() {
   TEST_ASSERT_FALSE(again.screen.handle(Input::touch(line.x + 3, line.y + 3)));
 }
 
+void test_the_page_says_which_way_a_message_goes_where_there_are_two() {
+  Page sms(ProfileBuilder().freeText(true).radio(true).build());
+  sms.rig.session.recipient = kParentOne;
+  sms.screen.render(sms.rig.frame);
+  TEST_ASSERT_TRUE(sms.says("To (SMS)", FontSize::Small));
+  // A radio contact named like a parent's number stays what it is: its own name, and the radio.
+  Page radio(ProfileBuilder().freeText(true).radio(true).build());
+  radio.rig.session.recipient = kParentOne;
+  radio.rig.session.viaRadio = true;
+  radio.screen.render(radio.rig.frame);
+  TEST_ASSERT_TRUE(radio.says("To (radio)", FontSize::Small));
+  TEST_ASSERT_FALSE(radio.says("Parent One"));
+}
+
 // ---- ready-made messages --------------------------------------------------------------------------
 
 void test_without_free_text_it_offers_ready_made_messages_and_a_tap_sends_one() {
@@ -511,6 +525,7 @@ int main(int, char**) {
   RUN_TEST(test_when_the_core_cannot_take_the_message_the_text_stays);
   RUN_TEST(test_school_time_does_not_stop_a_message);
   RUN_TEST(test_a_radio_contact_gets_the_message_over_the_radio);
+  RUN_TEST(test_the_page_says_which_way_a_message_goes_where_there_are_two);
   RUN_TEST(test_without_free_text_it_offers_ready_made_messages_and_a_tap_sends_one);
   RUN_TEST(test_the_first_ready_made_message_asks_to_be_picked_up_and_one_key_sends_it);
   RUN_TEST(test_a_ready_made_message_goes_out_in_the_parents_language_not_the_childs);

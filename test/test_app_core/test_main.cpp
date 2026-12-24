@@ -366,7 +366,7 @@ void test_the_network_dropping_and_returning() {
   TEST_ASSERT_TRUE(s.registered);
 }
 
-void test_the_radio_starts_on_request_and_carries_a_message_when_cellular_is_off() {
+void test_the_radio_starts_on_request_and_a_text_still_waits_for_the_network() {
   Device d(ProfileBuilder().childName("Alex").radio(true).build(), false);
   TEST_ASSERT_TRUE(d.core.requestRadioStart());                      // the host starts the radio on request
   TEST_ASSERT_TRUE(d.core.takeRadioStartRequest());
@@ -379,8 +379,11 @@ void test_the_radio_starts_on_request_and_carries_a_message_when_cellular_is_off
   d.poll();
   d.modem.shutdown();                                                // what switching the power off does to the modem
   TEST_ASSERT_TRUE(Connectivity::NetworkLabel::Kind::Radio == d.core.state().network.kind);
-  // With cellular off a message goes by radio.
-  TEST_ASSERT_TRUE(d.core.send(kParentOne, "By radio"));
+  // With cellular off a text to a number waits (D-93); what is written to a radio contact goes over the radio.
+  TEST_ASSERT_TRUE(d.core.send(kParentOne, "By SMS"));
+  TEST_ASSERT_EQUAL(0, d.radio.sent().size());
+  TEST_ASSERT_EQUAL(1, d.core.state().queued);
+  TEST_ASSERT_TRUE(d.core.sendRadio("Node One", "By radio"));
   TEST_ASSERT_EQUAL(1, d.radio.sent().size());
 }
 
@@ -818,7 +821,7 @@ int main() {
   RUN_TEST(test_the_state_tells_how_the_sos_search_is_going_and_to_whom);
   RUN_TEST(test_a_remote_query_alone_is_answered_without_the_child_noticing);
   RUN_TEST(test_the_network_dropping_and_returning);
-  RUN_TEST(test_the_radio_starts_on_request_and_carries_a_message_when_cellular_is_off);
+  RUN_TEST(test_the_radio_starts_on_request_and_a_text_still_waits_for_the_network);
   RUN_TEST(test_run_time_settings_change_the_profile);
   RUN_TEST(test_the_trigger_words_come_from_every_language);
   RUN_TEST(test_the_clock_follows_the_time_zone);

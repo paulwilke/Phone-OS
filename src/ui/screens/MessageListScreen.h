@@ -8,7 +8,7 @@
 //
 // **Entries of the device are worded from codes** (`wording::systemEntry`), so a missed call
 // yesterday reads in today's language, and a contact renamed since is renamed in it. They are marked
-// "!", radio messages "~", and what has not been read yet "✉".
+// "!", an SMS and a radio message say so in words (D-93), and what has not been read yet "✉".
 //
 // What the marks of an outgoing message say: "(waiting)" while it sits in the queue; over the radio,
 // "arrived" or "unconfirmed" when the network said so; an SMS gets no answer from the network, and
@@ -56,6 +56,8 @@ private:
   std::vector<const Message*> visible() const;
   const Message* selected() const;
   Reply replyFor(const Message& message) const;
+  std::string kind(const Message& m);
+  std::string nameOf(const Message& m);
   std::string head(const Message& message, bool forRow, int width);
   std::string detailHead(const Message& message, int width);
   Rect textArea(const Rect& area, const Message& message);

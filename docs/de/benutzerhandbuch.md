@@ -103,7 +103,7 @@ Der Messchip des Akkus wird mit einer falschen Akkugröße geliefert. Bei jedem 
 
 ## Kein Netz, keine SIM
 
-- **Kein Netz** ("Kein Netz" auf dem Sperrbildschirm und unter **Netz**): Ein Anruf wird mit dem Hinweis "Kein Netz" abgelehnt; ein Text wartet in einer Warteschlange von acht ("Nachricht wartet auf Netz") und geht ab, wenn das Netz wieder da ist; ein SOS sagt "Nicht gesendet" und lässt sich wiederholen, und der Funk wird genutzt, wenn er an ist.
+- **Kein Netz** ("Kein Netz" auf dem Sperrbildschirm und unter **Netz**): Ein Anruf wird mit dem Hinweis "Kein Netz" abgelehnt; ein Text wartet in einer Warteschlange von acht ("Nachricht wartet auf Netz") und geht ab, wenn das Netz wieder da ist; ein SOS sagt "Nicht gesendet" und lässt sich wiederholen. Ein Text geht nie über Funk: Eine Funknachricht schreibt man auf der Seite **Funk** oder als Antwort auf eine Funknachricht, und wo der Funk erlaubt ist, steht bei jeder Nachricht "SMS" oder "Funk".
 - **Keine SIM** (**Netz** sagt "SIM: keine Karte" und "Es steckt keine SIM-Karte im Gerät."): Das Gerät kann weder anrufen noch Texte senden. Eine SIM, die ihre PIN braucht, sagt "PIN fehlt": Die PIN ist `sim_pin` in `secrets.toml`, und das Gerät versucht sie einmal je Start. War die PIN falsch ("PIN falsch"), nicht neu starten, bevor sie stimmt: Drei Fehlversuche sperren die SIM, und nur die PUK des Anbieters kann sie dann retten ("gesperrt").
 - **Nur SMS** und "Anrufe noch nicht bereit" heißen, dass das Netz dieser SIM keine Anrufe erlaubt oder sie noch nicht bereit gemacht hat; Texte funktionieren.
 

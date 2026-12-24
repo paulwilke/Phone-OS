@@ -103,7 +103,7 @@ The battery's gauge chip is delivered with a wrong battery size. At every start 
 
 ## No network, no SIM
 
-- **No network** ("No network" on the lock page and on **Network**): a call is refused with the notice "No network"; a text is kept in a queue of eight ("Message waits for network") and goes out when the network is back; an SOS says "Not sent" and can be tried again, and the radio is used when it is on.
+- **No network** ("No network" on the lock page and on **Network**): a call is refused with the notice "No network"; a text is kept in a queue of eight ("Message waits for network") and goes out when the network is back; an SOS says "Not sent" and can be tried again. A text never goes over the radio: a radio message is written on the **Radio** page or as an answer to one, and where the radio is allowed the pages say "SMS" or "Radio" with every message.
 - **No SIM** (**Network** says "SIM: no card" and "There is no SIM card in the device."): the device cannot call or text. A SIM that needs its PIN says "PIN missing": the PIN is `sim_pin` in `secrets.toml`, and the device tries it once per start. If the PIN was wrong ("PIN wrong"), do not restart until it is right: three wrong tries lock the SIM, and only the provider's PUK can then unlock it ("locked").
 - **SMS only** and "calls not ready" mean that the network does not allow calls for this SIM, or has not made them ready yet; texts work.
 

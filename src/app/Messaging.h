@@ -12,14 +12,11 @@
 // when the profile allows the radio, and then from anybody: whoever switched the radio on needs
 // somebody to answer (D-90).
 //
-// **Outgoing: cellular, else radio, else the queue.** A message goes by cellular when the device
-// is registered; otherwise by the radio when the profile allows it and it is ready (the radio
-// knows contacts by name, not by number, so it takes its own default contact); otherwise it waits
-// in a queue of kOutboxSize and a notice says so. A text that is **cellular only** (the SOS and the reply to
-// a parent's query: they name a person by phone number and carry a position, D-61) never takes the radio and
-// waits for the mobile network. The queue is tried at every poll, and a message
-// waiting with no path at all does not count as work: it cannot leave, and staying awake for it
-// helps nobody.
+// **Outgoing: by SMS, else the queue.** A text to a phone number goes by SMS when the device is registered;
+// otherwise it waits in a queue of kOutboxSize and a notice says so. It never takes the radio (D-93): the radio
+// knows contacts by name and not by number, so the text would reach whoever was heard last, perhaps a stranger.
+// What goes over the radio is written to a radio contact (sendRadioText). The queue is tried at every poll, and a
+// message waiting with the modem off does not count as work: it cannot leave, and staying awake for it helps nobody.
 //
 // **After sending.** A radio message is later confirmed or not by the radio; the reports come in
 // the order of sending, so the oldest awaited message gets the first report (at most
@@ -75,7 +72,6 @@ public:
   // unconfirmed, logged and noticed, as a report would be. The old radio must still exist during the call.
   void setRadio(RadioLink* radio);
   void setHooks(Hooks* hooks) { hooks_ = hooks; }
-  // Optional: where the radio's emergency is told. Without it no radio message from a stranger is accepted.
   // Reads what the remote query depends on: the words that trigger it (the trigger word of every
   // language, and the profile's extra words) and how visible it is on the device (the profile's
   // command notice). Call again when the languages or the profile change.
@@ -86,9 +82,9 @@ public:
   // is awake.
   bool poll();
 
-  // Sends a message by the best path, or queues it. False when the recipient or text is empty or
-  // the queue is full. `cellularOnly` keeps it off the radio, also when it waits in the queue.
-  bool sendText(const std::string& peer, const std::string& text, bool cellularOnly = false);
+  // Sends a text by SMS, or queues it until there is a network. False when the recipient or text is empty or
+  // the queue is full.
+  bool sendText(const std::string& peer, const std::string& text);
   // Sends over the radio and nothing else, to a named radio contact ("" = the default one).
   bool sendRadioText(const std::string& peer, const std::string& text);
 
@@ -98,9 +94,8 @@ public:
   bool remove(uint32_t seq) { return store_.remove(seq); }
 
   size_t pending() const { return outbox_.size(); }
-  // Is there queued work the device should stay awake for? Only if the queue could leave: the
-  // modem is powered (it will register and the queue goes) or the radio is usable. A message that
-  // waits with no path at all cannot leave, and staying awake for it helps nobody.
+  // Is there queued work the device should stay awake for? Only while the modem is powered: it will register and
+  // the queue goes.
   bool hasWork();
   // Can the radio carry a message now: attached, allowed by the profile, and ready.
   bool radioUsable();
@@ -112,7 +107,6 @@ private:
   struct Waiting {
     std::string peer, text;
     uint32_t seq;
-    bool cellularOnly;
   };
 
   // CommandHost
@@ -127,7 +121,7 @@ private:
   void handleSendFailures(bool& activity);
   void collectDeliveries();
   void flushQueue();
-  bool deliver(const std::string& peer, const std::string& text, bool cellularOnly, MsgSource& path);
+  bool sendSms(const std::string& peer, const std::string& text);
   uint32_t record(MsgSource source, MsgDir dir, const std::string& peer, const std::string& text, bool pending = false);
   void awaitReport(uint32_t seq);
   std::string nameOf(const std::string& phone) const { return profile_.contacts.displayName(phone.c_str()); }
