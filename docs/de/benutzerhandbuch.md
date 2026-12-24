@@ -30,7 +30,7 @@ Die Grenzen dieser Regel, damit niemand ihr zu viel zutraut:
 - **Ein Familienmitglied, das die Nummer unterdrückt, wird abgewiesen** wie jeder verdeckte Anruf.
 - Eine Flut füllt das Protokoll nicht: eine Zeile je Absender in zehn Minuten, dann eine Zeile, die den Rest zählt.
 - **Der Funk ist die Ausnahme.** Er ist aus, solange die Eltern ihn nicht erlaubt haben und ihn niemand einschaltet. Solange er läuft, kann jeder in Reichweite mit so einem Funkgerät dem Kind schreiben, und das Kind kann antworten. Ein Name im Funk beweist nichts.
-- Solange der **Notfallmodus** an ist, dürfen alle anrufen (unten).
+- Solange der **Notfallmodus** an ist, dürfen alle anrufen und schreiben (unten).
 
 Ein Kontakt hat eine Rolle: **parent** (Eltern) oder **family** (Familie) (`role`). Ein Elternteil darf das Gerät auch per Text nach seiner Position fragen (unten); die Familie darf anrufen und schreiben.
 
@@ -62,7 +62,7 @@ Für eine Katastrophe, in der das Mobilfunknetz lange ausfällt. Die letzte Kach
 
 Solange der Modus an ist (die Kachel trägt ein "!"):
 
-- **dürfen alle anrufen und angerufen werden.** Auf der Seite **Telefon** gibt es die Zeile **Neue Nummer**, um eine Nummer zu tippen. Auch eine unterdrückte Nummer klingelt. Für Texte gilt weiter, was die Eltern eingestellt haben: Der Text eines Fremden kommt nicht an;
+- **sind Anrufe und SMS mit allen erlaubt**, in beide Richtungen. Auf den Seiten **Telefon** und **Text** gibt es die Zeile **Neue Nummer**, um eine Nummer zu tippen. Auch eine unterdrückte Nummer klingelt. Haben die Eltern Freitext nicht eingeschaltet, lassen sich die fertigen Nachrichten senden, an jede Nummer. Eine SMS, die beim Beenden des Modus noch auf ein Netz wartet, geht trotzdem ab; eine Antwort, die erst danach von jemandem kommt, der nicht im Kontaktbuch steht, kommt nicht an;
 - gibt es **keine Schulzeit**;
 - lässt sich der **Funk** benutzen, auch wenn die Eltern ihn nicht erlaubt haben. Die Kachel **Funk** liegt auf der ersten Seite. Funk erreicht nur andere MeshCore-Funkgeräte in Reichweite, keine Telefone;
 - **spart das Gerät Akku**: Ohne Netz sucht es alle 30 Minuten 90 Sekunden lang danach, oder in dem Abstand, der auf der Elternseite (**Erweitert**) eingestellt ist, und bleibt im Netz, wenn es eines findet. Das WLAN geht zu Beginn aus.

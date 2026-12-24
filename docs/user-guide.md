@@ -30,7 +30,7 @@ The limits of this rule, so that nobody trusts it too much:
 - **A family member who withholds the number is rejected** like any other hidden call.
 - A flood does not fill the log: one line per sender in ten minutes, then one line that counts the rest.
 - **The radio is the exception.** It is off unless the parents allowed it and somebody switched it on. While it runs, anybody in range with such a radio can write to the child, and the child can answer. A name on the radio proves nothing.
-- While the **emergency mode** is on, everybody may call (below).
+- While the **emergency mode** is on, everybody may call and write (below).
 
 A contact has a role: **parent** or **family** (`role`). A parent may also ask the device for its position by text (below); family may call and write.
 
@@ -62,7 +62,7 @@ For a disaster in which the mobile network fails for a long time. The last tile 
 
 While the mode is on (the tile has a "!"):
 
-- **everybody may call and be called.** The page **Phone** has the row **New number** to type a number. A hidden number rings too. Texts stay as the parents set them: a text from a stranger does not arrive;
+- **everybody may call and write an SMS, and be called and written to.** The pages **Phone** and **Text** have the row **New number** to type a number. A hidden number rings too. Where the parents did not switch on free text, the ready-made messages can be sent, to any number. An SMS that still waits for a network when the mode is ended is sent all the same; an answer that comes later from somebody who is not in the contact book does not arrive;
 - there is **no school time**;
 - the **radio** may be used, also when the parents did not allow it. The tile **Radio** is on the first page. Radio reaches only other MeshCore radios in range, not telephones;
 - the phone **saves its battery**: without a network it looks for one every 30 minutes for 90 seconds, or at the interval set on the parents' page (**Advanced**), and stays in it when it finds one. Wi-Fi goes off at the beginning.

@@ -285,7 +285,7 @@ radio.antenna      = "Pour la radio, visser de préférence une antenne LoRa."
 # The emergency mode (D-96). The word that is typed has letters from a to z only.
 emergency-mode.title = "Mode urgence"
 emergency-mode.title-on = "Le mode urgence est activé"
-emergency-mode.about = "Quand le réseau mobile est coupé longtemps : tu peux utiliser la radio et appeler tout le monde, tout le monde peut t'appeler, et le temps d'école ne compte plus. Il reste activé jusqu'à ce que tu l'arrêtes."
+emergency-mode.about = "Quand le réseau mobile est coupé longtemps : tu peux utiliser la radio, les appels et les SMS sont permis avec tout le monde, et le temps d'école ne compte plus. Il reste activé jusqu'à ce que tu l'arrêtes."
 emergency-mode.type = "Pour l'activer, écris :"
 emergency-mode.word = "urgence"
 emergency-mode.switch-on = "Activer"

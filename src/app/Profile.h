@@ -113,13 +113,19 @@ struct Profile {
   // May the child call this number? It must be in the contact book (any spelling of the
   // number) or be the target of a call action. In the emergency mode every phone number may be called.
   bool mayCall(const std::string& number) const;
+  // May the child write an SMS to this number? Anybody with free text; otherwise the same numbers as for a call, in the
+  // emergency mode too. What the child may write (free text or the ready-made messages) stays `freeText`.
+  bool mayWriteTo(const std::string& number) const { return freeText || mayCall(number); }
+  // Is this a phone number that the emergency mode opens for calls and SMS?
+  bool openedByEmergencyMode(const std::string& number) const;
 
   // May this sender reach the child? The household's central rule: only the contact book and the
   // targets of the call actions (the same number in any spelling; a name, a short code or nothing
-  // at all is never allowed). There is no switch, and for an SMS no exception.
+  // at all is never allowed). There is no switch.
   bool mayReceiveFrom(const std::string& number) const;
-  // The same for a call, with one exception: in the emergency mode anybody may call, also with a hidden number.
-  bool mayBeCalledBy(const std::string& number) const { return emergencyMode || mayReceiveFrom(number); }
+  // The rule as it holds now, for a call and an SMS, with its one exception: in the emergency mode anybody may call and
+  // write, also with a hidden number or a name.
+  bool mayReach(const std::string& number) const { return emergencyMode || mayReceiveFrom(number); }
 
   // Whom the SOS button reaches: `target` if given, otherwise the first of sosRecipients(); empty when
   // there is nobody, in which case there is no SOS button.

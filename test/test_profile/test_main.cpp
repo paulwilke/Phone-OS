@@ -180,11 +180,19 @@ void test_in_the_emergency_mode_every_number_may_call_and_be_called() {
   TEST_ASSERT_FALSE(p.radioAllowed);                       // what the parents set is not touched
   for (const char* n : {kStranger, "0170 9999999", kParentOne}) {
     TEST_ASSERT_TRUE_MESSAGE(p.mayCall(n), n);
-    TEST_ASSERT_TRUE_MESSAGE(p.mayBeCalledBy(n), n);
+    TEST_ASSERT_TRUE_MESSAGE(p.mayReach(n), n);
   }
   TEST_ASSERT_FALSE(p.mayCall(""));
   TEST_ASSERT_FALSE(p.mayCall("Provider"));
-  TEST_ASSERT_FALSE(p.mayReceiveFrom(kStranger));          // an SMS
+  TEST_ASSERT_TRUE(p.mayReach(""));                        // hidden, or a name: it may come, but there is no way to answer
+  TEST_ASSERT_TRUE(p.mayWriteTo(kStranger));
+  TEST_ASSERT_FALSE(p.mayWriteTo("Provider"));
+  TEST_ASSERT_FALSE(p.freeText);
+  TEST_ASSERT_FALSE(p.mayReceiveFrom(kStranger));          // the rule itself, which holds again afterwards
+  p.emergencyMode = false;
+  TEST_ASSERT_FALSE(p.mayReach(kStranger));
+  TEST_ASSERT_FALSE(p.mayWriteTo(kStranger));
+  TEST_ASSERT_TRUE(p.mayWriteTo(kGrandma));
   TEST_ASSERT_TRUE(p.mayReceiveFrom(kGrandma));
 }
 

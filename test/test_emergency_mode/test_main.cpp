@@ -157,13 +157,70 @@ void test_everybody_may_call_the_device_in_the_mode() {
   TEST_ASSERT_TRUE(d.modem.state() == ModemState::InCall);
 }
 
-void test_an_sms_of_a_stranger_stays_unseen_in_the_mode() {
+void test_an_sms_of_a_stranger_arrives_in_the_mode_only() {
+  Device d;
+  d.modem.injectSms(kStranger, "before", 1);
+  d.run(1);
+  TEST_ASSERT_EQUAL(0, d.core.state().unread);
+  d.core.startEmergencyMode();
+  d.modem.injectSms(kStranger, "hello", 2);
+  d.modem.injectSms("Provider", "Your balance", 3);          // a name is no number; it may come, like a hidden caller
+  d.run(1);
+  TEST_ASSERT_EQUAL(2, d.core.state().unread);
+  TEST_ASSERT_EQUAL_STRING(kStranger, d.core.history().at(0).peer);
+  TEST_ASSERT_EQUAL_STRING("hello", d.core.history().at(0).text);
+  d.core.endEmergencyMode();
+  d.modem.injectSms(kStranger, "after", 4);
+  d.run(1);
+  TEST_ASSERT_EQUAL(2, d.core.state().unread);               // what came stays, nothing new comes
+}
+
+void test_a_position_query_of_a_stranger_is_only_a_text_in_the_mode() {
   Device d;
   d.core.startEmergencyMode();
-  d.modem.injectSms(kStranger, "hello", 1);
-  d.modem.injectSms(kGrandma, "how are you", 2);
+  const std::string trigger = d.translator.getIn("en", "sms.command.where");
+  TEST_ASSERT_EQUAL_STRING("#WhereAreYou", trigger.c_str());
+  d.modem.injectSms(kStranger, trigger, 1);
+  d.run(120);
+  TEST_ASSERT_EQUAL(1, d.core.history().count());
+  TEST_ASSERT_EQUAL_STRING(trigger.c_str(), d.core.history().at(0).text);
+  TEST_ASSERT_TRUE(d.modem.sent().empty());                  // no position leaves
+}
+
+void test_an_sms_may_be_written_to_every_number_in_the_mode_only() {
+  Device d;
+  TEST_ASSERT_FALSE(d.core.write(kStranger, "we are safe"));
+  TEST_ASSERT_TRUE(d.core.state().notice.kind == NoticeKind::CallNotAllowed);
+  TEST_ASSERT_TRUE(d.core.write(kParentOne, "we are safe"));
+  d.core.startEmergencyMode();
+  TEST_ASSERT_TRUE(d.core.write(kStranger, "we are safe"));
+  TEST_ASSERT_FALSE(d.core.write("Provider", "stop"));       // no phone number, as for a call
+  d.core.endEmergencyMode();
+  TEST_ASSERT_FALSE(d.core.write(kStranger, "and now?"));
   d.run(1);
-  TEST_ASSERT_EQUAL(1, d.core.state().unread);
+  TEST_ASSERT_EQUAL(2, d.modem.sent().size());
+  TEST_ASSERT_EQUAL_STRING(kStranger, d.modem.sent()[1].phone.c_str());
+}
+
+// Accepted while it was allowed: it is a promise, and the end of the mode, which switches the modem on, is when it leaves.
+void test_an_sms_to_a_stranger_that_waits_when_the_mode_ends_still_leaves() {
+  Device d;
+  d.noNetwork();
+  d.run(1);
+  d.core.startEmergencyMode();
+  TEST_ASSERT_TRUE(d.core.write(kStranger, "we are safe"));
+  TEST_ASSERT_EQUAL(1, d.core.state().queued);
+  d.secondsUntilCellular(false, 600);
+  TEST_ASSERT_TRUE(d.core.endEmergencyMode());
+  d.run(5);
+  TEST_ASSERT_EQUAL(1, d.core.state().queued);
+  TEST_ASSERT_FALSE(d.core.write(kStranger, "a second one"));
+  d.network();
+  d.run(5);
+  TEST_ASSERT_EQUAL(0, d.core.state().queued);
+  TEST_ASSERT_EQUAL(1, d.modem.sent().size());
+  TEST_ASSERT_EQUAL_STRING(kStranger, d.modem.sent()[0].phone.c_str());
+  TEST_ASSERT_TRUE(d.radio.sent().empty());                  // an SMS stays an SMS (D-93)
 }
 
 void test_the_radio_runs_in_the_mode_although_the_parents_did_not_allow_it() {
@@ -574,7 +631,10 @@ int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_everybody_may_be_called_in_the_mode_and_in_school_time);
   RUN_TEST(test_everybody_may_call_the_device_in_the_mode);
-  RUN_TEST(test_an_sms_of_a_stranger_stays_unseen_in_the_mode);
+  RUN_TEST(test_an_sms_of_a_stranger_arrives_in_the_mode_only);
+  RUN_TEST(test_a_position_query_of_a_stranger_is_only_a_text_in_the_mode);
+  RUN_TEST(test_an_sms_may_be_written_to_every_number_in_the_mode_only);
+  RUN_TEST(test_an_sms_to_a_stranger_that_waits_when_the_mode_ends_still_leaves);
   RUN_TEST(test_the_radio_runs_in_the_mode_although_the_parents_did_not_allow_it);
   RUN_TEST(test_the_radio_can_be_switched_off_and_on_again_without_a_restart);
   RUN_TEST(test_a_radio_that_does_not_start_is_told_and_can_be_tried_again);

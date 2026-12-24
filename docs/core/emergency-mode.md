@@ -12,9 +12,12 @@ One flag, `Profile::emergencyMode`, that the rules themselves ask. It lives in m
 |---|---|
 | the radio (`Profile::radioAvailable`) | may be used, also with `features.radio` off; it is switched on and off by hand, without a restart |
 | who may be called (`mayCall`) | every number; the phone page has a row to type one |
-| who may call (`mayBeCalledBy`) | everybody; a hidden number rings after the three seconds in which its number could still have come |
-| who may write an SMS (`mayReceiveFrom`), free text | **as the parents set it** |
+| who may be written an SMS (`mayWriteTo`) | every number, by the same rule; the page "To whom?" has a row to type one, and who wrote can be answered |
+| who may call and write an SMS (`mayReach`) | everybody; a hidden number rings after the three seconds in which its number could still have come |
+| what may be written (`freeText`) | **as the parents set it**: without free text the ready-made messages |
 | school time (`schoolTime`) | none |
+
+A stranger's SMS is stored, shown and felt like a contact's. It is never a remote query: the trigger word of a stranger is an ordinary text, and no position is sent.
 
 An SMS stays an SMS and a radio message a radio message (D-93). As there is no school time, a radio message vibrates at every hour (D-95). The airtime limit of the radio holds (D-61), over every switching off and on ([hardware/device.md](../hardware/device.md)).
 
@@ -41,10 +44,12 @@ Until somebody ends it on its page, never by itself: over a restart and an empty
 
 Ending it stops the radio and the receiver, switches the modem on, and every rule of the parents holds again.
 
+**Texts at the end.** An SMS to a stranger that still waits for a network leaves with the next one: it was accepted while it was allowed, and the end of the mode is often the moment at which the network is back. A draft that was not sent stays a draft; sending it is refused with "Number not allowed" (`AppCore::write`). What strangers wrote stays in the inbox, but cannot be answered any more, and an answer that comes after the end is dropped like every stranger's text ([messaging.md](messaging.md)).
+
 ## Not done
 
 A radio message vibrates (D-95) and makes no sound. The device dials 112 like any number, so only while it is registered in its own operator's network ([../security.md](../security.md)).
 
 ## Tests
 
-`test_emergency_mode` (EMO-01 to EMO-29), `test_airtime_carry`, `test_profile`, `test_calls`, `test_school_time`, `test_config_loader`, `test_runtime` (typed, kept, started again), the pages in `test_screen_emergency_mode`, `test_screen_home`, `test_screen_phone`, `test_screen_number`, `test_screen_radio`, and the scenario `emergency-mode` on the card `sim/data-strict`, where the parents closed everything. Not tried on the device.
+`test_emergency_mode` (EMO-01 to EMO-32), `test_airtime_carry`, `test_profile`, `test_calls`, `test_school_time`, `test_config_loader`, `test_runtime` (typed, kept, started again), the pages in `test_screen_emergency_mode`, `test_screen_home`, `test_screen_phone`, `test_screen_recipient`, `test_screen_number`, `test_screen_compose`, `test_screen_messages`, `test_screen_radio`, and the scenario `emergency-mode` on the card `sim/data-strict`, where the parents closed everything. Not tried on the device.

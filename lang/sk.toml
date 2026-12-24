@@ -284,7 +284,7 @@ radio.antenna      = "Pre rádio je najlepšie priskrutkovať anténu LoRa."
 # The emergency mode (D-96). The word that is typed has letters from a to z only.
 emergency-mode.title = "Núdzový režim"
 emergency-mode.title-on = "Núdzový režim je zapnutý"
-emergency-mode.about = "Pre katastrofu, pri ktorej mobilná sieť na dlho vypadne. Potom sa dá používať LoRa, môžeš volať komukoľvek a ktokoľvek môže volať tebe a školský čas neplatí. Zostane zapnutý, kým ho tu neukončíš."
+emergency-mode.about = "Pre katastrofu, pri ktorej mobilná sieť na dlho vypadne. Potom sa dá používať LoRa, hovory a SMS sú povolené s kýmkoľvek a školský čas neplatí. Zostane zapnutý, kým ho tu neukončíš."
 emergency-mode.type = "Na zapnutie napíš:"
 emergency-mode.word = "katastrofa"
 emergency-mode.switch-on = "Zapnúť"

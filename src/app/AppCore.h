@@ -186,6 +186,9 @@ public:
 
   // --- messages ---
   bool send(const std::string& peer, const std::string& text) { return messaging_.sendText(peer, text); }
+  // The child writes an SMS: only to a number the profile allows at this moment (`Profile::mayWriteTo`), so a draft to a
+  // stranger that outlived the emergency mode stays a draft. False with a notice when it is refused.
+  bool write(const std::string& peer, const std::string& text);
   bool sendRadio(const std::string& peer, const std::string& text) { return messaging_.sendRadioText(peer, text); }
   bool deleteMessage(uint32_t seq) { return messaging_.remove(seq); }
   void markAllRead() { store_.markAllRead(); }

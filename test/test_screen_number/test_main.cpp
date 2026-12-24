@@ -298,6 +298,17 @@ void test_a_number_to_be_called_is_refused_when_the_mode_has_ended_meanwhile() {
   TEST_ASSERT_TRUE(page.rig.core.state().callState == ModemState::Ready);
 }
 
+void test_a_number_is_written_to_without_free_text_in_the_emergency_mode_only() {
+  Page page(ProfileBuilder().childName("Alex").freeText(false).build());
+  page.type("01709999999");
+  page.key(Key::Select);
+  TEST_ASSERT_EQUAL(0, page.rig.nav.calls.size());
+  page.rig.core.startEmergencyMode();
+  page.key(Key::Select);
+  TEST_ASSERT_TRUE(page.rig.nav.opened(screen::kCompose));
+  TEST_ASSERT_EQUAL_STRING("+491709999999", page.rig.session.recipient.c_str());
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_the_keyboard_types_digits_and_a_plus_in_front);
@@ -320,5 +331,6 @@ int main(int, char**) {
   RUN_TEST(test_the_pictures_in_english_and_german);
   RUN_TEST(test_a_number_typed_to_be_called_is_dialled_in_the_emergency_mode);
   RUN_TEST(test_a_number_to_be_called_is_refused_when_the_mode_has_ended_meanwhile);
+  RUN_TEST(test_a_number_is_written_to_without_free_text_in_the_emergency_mode_only);
   return UNITY_END();
 }

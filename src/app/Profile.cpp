@@ -10,10 +10,11 @@ bool Profile::mayReceiveFrom(const std::string& number) const {
   return false;
 }
 
-bool Profile::mayCall(const std::string& number) const {
-  if (emergencyMode && !phone::canonical(number.c_str(), contacts.countryCode()).empty()) return true;
-  return mayReceiveFrom(number);
+bool Profile::openedByEmergencyMode(const std::string& number) const {
+  return emergencyMode && !phone::canonical(number.c_str(), contacts.countryCode()).empty();
 }
+
+bool Profile::mayCall(const std::string& number) const { return openedByEmergencyMode(number) || mayReceiveFrom(number); }
 
 std::string Profile::sosRecipient(const std::string& target) const {
   if (!target.empty()) return target;

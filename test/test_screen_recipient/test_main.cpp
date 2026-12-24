@@ -189,6 +189,24 @@ void test_the_pictures_in_english_and_german() {
   }
 }
 
+// D-96: without free text, and with nobody in the book, any number may be written to while the mode is on.
+void test_in_the_emergency_mode_the_short_list_offers_a_new_number() {
+  for (const Profile& p : {ProfileBuilder().freeText(false).build(), ProfileBuilder().noContacts().freeText(false).build()}) {
+    Page page(p);
+    TEST_ASSERT_FALSE(hasRow(page.rig.frame, "New number"));
+    page.rig.core.startEmergencyMode();
+    page.draw();
+    TEST_ASSERT_TRUE(hasRow(page.rig.frame, "New number"));
+    press(page.screen, Key::Down, p.contacts.count() > 0 ? 2 : 0);   // Parent One, Other, New number
+    page.screen.handle(Input::pressed(Key::Select));
+    TEST_ASSERT_TRUE(page.rig.nav.opened(screen::kNumber));
+    TEST_ASSERT_FALSE(page.rig.session.toCall);
+    page.rig.core.endEmergencyMode();
+    page.draw();
+    TEST_ASSERT_FALSE(hasRow(page.rig.frame, "New number"));
+  }
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_the_short_list_is_the_call_targets_then_other_and_cancel);
@@ -197,6 +215,7 @@ int main(int, char**) {
   RUN_TEST(test_back_from_other_returns_to_the_short_list_and_cancel_goes_back);
   RUN_TEST(test_new_number_ends_the_list_behind_other_only_where_any_recipient_is_allowed);
   RUN_TEST(test_with_nobody_in_any_list_free_text_still_offers_a_new_number);
+  RUN_TEST(test_in_the_emergency_mode_the_short_list_offers_a_new_number);
   RUN_TEST(test_a_target_in_no_book_is_shown_by_its_number);
   RUN_TEST(test_without_call_targets_everybody_is_on_the_short_list);
   RUN_TEST(test_a_tap_on_a_row_chooses_it_and_the_page_opens_afresh);

@@ -7,7 +7,7 @@
 // call action), with cellular switched on and the device registered. Each refusal is a notice
 // saying which.
 //
-// **Only the contact book may call the child** (Profile::mayBeCalledBy). A call from any other
+// **Only the contact book may call the child** (Profile::mayReach). A call from any other
 // number, or with no number, is hung up at once: no ring, no vibration, no notice, no history
 // entry, no missed call, and nothing on the screen — until it is over the call does not exist for
 // the rest of the core (state() says Ready and peer() is empty). One log line says that it

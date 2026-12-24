@@ -5,7 +5,7 @@
 // the child choose any recipient (`Profile::freeText`). Calls go to the numbers the profile allows
 // (`Profile::mayCall`), and that is a security limit of the parents, not of this page.
 //
-// In the emergency mode (D-96) every number may be called. The phone page then opens this page to call
+// In the emergency mode (D-96) every number may be written to and called. The phone page then opens this page to call
 // (`Session::toCall`), and "Next" is "Call": it dials the number, and the core says why when it refuses.
 //
 // Twelve large keys on the screen, as on every phone, because on the keyboard the digits are on the

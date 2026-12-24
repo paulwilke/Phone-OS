@@ -18,8 +18,10 @@ bool somebodyToReach(const Profile& profile) { return profile.contacts.count() >
 std::vector<std::vector<HomeScreen::Kind>> HomeScreen::pages() const {
   const Profile& profile = context().app.profile();
   std::vector<Kind> child, device;
-  if (somebodyToReach(profile) || profile.emergencyMode) child.push_back(Kind::Phone);
-  if (somebodyToReach(profile)) child.push_back(Kind::Text);
+  if (somebodyToReach(profile) || profile.emergencyMode) {   // in the mode any number may be typed (D-96)
+    child.push_back(Kind::Phone);
+    child.push_back(Kind::Text);
+  }
   if (!profile.sosRecipient(std::string()).empty()) child.push_back(Kind::Sos);
   child.push_back(Kind::Inbox);
   if (profile.radioAvailable()) child.push_back(Kind::Radio);

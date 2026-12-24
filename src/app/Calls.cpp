@@ -8,7 +8,7 @@ std::string Calls::nameOf(const std::string& phone) const {
   return profile_.contacts.displayName(phone.c_str());
 }
 
-bool Calls::callerAllowed() const { return peer_.empty() ? withheld_ && profile_.emergencyMode : profile_.mayBeCalledBy(peer_); }
+bool Calls::callerAllowed() const { return peer_.empty() ? withheld_ && profile_.emergencyMode : profile_.mayReach(peer_); }
 
 ModemState Calls::state() const {
   const ModemState s = modem_.state();
@@ -112,7 +112,7 @@ void Calls::handleIncoming(const CallEvent& ev) {
     peer_.clear();
     return;
   }
-  if (!profile_.mayBeCalledBy(ev.phone)) {
+  if (!profile_.mayReach(ev.phone)) {
     if (!rejectedUnknown_) {
       rejectUnknown(ev.phone);
     }
@@ -137,7 +137,7 @@ void Calls::handleEvent(const CallEvent& ev) {
   // about a number we allowed.
   if (ev.type != CallEventType::Incoming && !dialedOut_) {
     const std::string& who = ev.phone.empty() ? peer_ : ev.phone;
-    if (!profile_.mayBeCalledBy(who)) return;
+    if (!profile_.mayReach(who)) return;
   }
   switch (ev.type) {
     case CallEventType::Incoming:

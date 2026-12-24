@@ -6,8 +6,8 @@
 //
 // While it is on (one flag, `Profile::emergencyMode`, that the rules themselves ask):
 //   * the radio may be used, whatever `features.radio` says (Profile::radioAvailable),
-//   * any number may be called and anybody may call, a hidden number too (Profile::mayCall, mayBeCalledBy); who may
-//     write an SMS does not change,
+//   * any number may be called and written an SMS, and anybody may call and write, a hidden number too
+//     (Profile::mayCall, mayWriteTo, mayReach); what the child may write (free text or not) does not change,
 //   * there is no school time (Profile::schoolTime),
 //   * the battery is spared: the modem is on only while it has a network or looks for one, and looks by itself
 //     every half hour (Connectivity, the save mode it shares with the radio's emergency).

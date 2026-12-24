@@ -6,9 +6,9 @@ The whitelist decides who may reach the child. Both modules return data and prob
 
 ## The central promise
 
-**Only the people in the contact book may write to the device and call it. Nobody else.** No advertising, no sales calls, no strangers, no flooding of the child with messages. This is a security rule of the household and the first thing the device promises the parents; it has no switch, and one exception: **while the emergency mode is on everybody may call and be called** ([emergency-mode.md](emergency-mode.md), D-96); texts keep the rule even then.
+**Only the people in the contact book may write to the device and call it. Nobody else.** No advertising, no sales calls, no strangers, no flooding of the child with messages. This is a security rule of the household and the first thing the device promises the parents; it has no switch, and one exception: **while the emergency mode is on everybody may call and write an SMS, and be called and written to** ([emergency-mode.md](emergency-mode.md), D-96).
 
-`Profile::mayReceiveFrom(number)` answers it for texts, and `mayBeCalledBy(number)`, the same outside the emergency mode, for calls. A number is allowed when it is in the contact book, whatever its role (parent, family, anybody stored), or is the target of a call action, and it is the same number in every spelling (`0170 1111111`, `0049 170 1111111` and `+491701111111` are one person). Everything else is not allowed: a stranger, a provider's name or short code, an empty sender, a withheld number.
+`Profile::mayReceiveFrom(number)` is the rule, and `mayReach(number)`, the same outside the emergency mode, answers it for texts and calls. A number is allowed when it is in the contact book, whatever its role (parent, family, anybody stored), or is the target of a call action, and it is the same number in every spelling (`0170 1111111`, `0049 170 1111111` and `+491701111111` are one person). Everything else is not allowed: a stranger, a provider's name or short code, an empty sender, a withheld number.
 
 | What arrives | From a number that is not allowed | From an allowed number |
 |---|---|---|

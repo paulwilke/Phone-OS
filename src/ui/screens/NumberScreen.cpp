@@ -59,8 +59,8 @@ bool NumberScreen::accept() {
     nav().open(screen::kCall);
     return true;
   }
-  // Writing to any recipient is the profile's decision; without it this page leads nowhere.
-  if (!context().app.profile().freeText) return false;
+  // Writing to any recipient is the profile's decision, or the emergency mode's; without it this page leads nowhere.
+  if (!context().app.profile().freeText && !context().app.profile().openedByEmergencyMode(number_)) return false;
   char canonical[phone::kNormalizedSize] = {};
   const char* country = context().app.profile().contacts.countryCode();
   session().recipient = phone::normalize(number_.c_str(), country, canonical, sizeof canonical) ? canonical : number_;

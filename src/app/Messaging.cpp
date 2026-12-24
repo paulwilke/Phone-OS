@@ -79,12 +79,13 @@ void Messaging::handleSms(const SmsMessage& sms) {
   // in the book anyway). The log line stays so that parents can see that something knocked, and it
   // carries the start of the text, so that they can read what the network or the provider sent
   // (a balance, a tariff, a PIN notice); a flood is one line per sender per ten minutes (DropLog.h).
-  if (!profile_.mayReceiveFrom(sms.phone)) {
+  // In the emergency mode anybody may write (D-96), and a stranger's text is only that, never a query.
+  if (!profile_.mayReach(sms.phone)) {
     drops_.smsDropped(sms.phone, sms.body, profile_.contacts.countryCode());
     return;
   }
   // A query is recognised first and never stored as a message.
-  if (command_.handle(sms.phone, sms.body) == SmsCommand::Result::Handled) return;
+  if (profile_.mayReceiveFrom(sms.phone) && command_.handle(sms.phone, sms.body) == SmsCommand::Result::Handled) return;
   record(MsgSource::Sms, MsgDir::In, sms.phone, sms.body);
   // In school time only a parent's message makes itself felt.
   if (profile_.messageVibration && (!school_.active() || profile_.contacts.isAdmin(sms.phone.c_str())))

@@ -30,7 +30,7 @@ Les limites de cette règle, pour que personne ne lui fasse trop confiance :
 - **Un membre de la famille qui masque son numéro est refusé** comme tout appel masqué.
 - Une inondation ne remplit pas le journal : une ligne par expéditeur en dix minutes, puis une ligne qui compte le reste.
 - **La radio est l'exception.** Elle est éteinte tant que les parents ne l'ont pas autorisée et que personne ne l'allume. Tant qu'elle marche, toute personne à portée avec une telle radio peut écrire à l'enfant, et l'enfant peut répondre. Un nom à la radio ne prouve rien.
-- Tant que le **mode urgence** est activé, tout le monde peut appeler (plus bas).
+- Tant que le **mode urgence** est activé, tout le monde peut appeler et écrire (plus bas).
 
 Un contact a un rôle : **parent** ou **family** (famille) (`role`). Un parent peut aussi demander sa position à l'appareil par texto (ci-dessous) ; la famille peut appeler et écrire.
 
@@ -62,7 +62,7 @@ Pour une catastrophe où le réseau mobile est coupé longtemps. La dernière tu
 
 Tant que le mode est activé (la tuile porte un "!") :
 
-- **tout le monde peut appeler et être appelé.** La page **Appels** a la ligne **Nouveau numéro** pour taper un numéro. Un numéro masqué sonne aussi. Pour les textos, les réglages des parents restent valables : le texto d'un inconnu n'arrive pas ;
+- **les appels et les textos sont permis avec tout le monde**, dans les deux sens. Les pages **Appels** et **Écrire** ont la ligne **Nouveau numéro** pour taper un numéro. Un numéro masqué sonne aussi. Si les parents n'ont pas activé le texte libre, les messages tout prêts peuvent être envoyés, à n'importe quel numéro. Un texto qui attend encore un réseau quand le mode est arrêté part quand même ; une réponse qui arrive plus tard de quelqu'un qui n'est pas dans le carnet de contacts n'est pas reçue ;
 - il n'y a **pas d'heures de classe** ;
 - la **radio** peut servir, même si les parents ne l'ont pas autorisée. La tuile **Radio** est sur la première page. La radio n'atteint que d'autres radios MeshCore à portée, pas des téléphones ;
 - l'appareil **économise la batterie** : sans réseau, il en cherche un toutes les 30 minutes pendant 90 secondes, ou à l'intervalle réglé sur la page des parents (**Avancé**), et y reste s'il en trouve un. Le Wi-Fi s'éteint au début.

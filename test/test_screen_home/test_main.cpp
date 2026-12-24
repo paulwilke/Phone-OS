@@ -234,15 +234,18 @@ void test_in_the_emergency_mode_the_radio_and_the_phone_are_in_front_and_the_til
   const auto before = rig.frame.blackPixels();
   TEST_ASSERT_FALSE(has(home.pages()[0], Kind::Radio));
   TEST_ASSERT_FALSE(has(home.pages()[0], Kind::Phone));
+  TEST_ASSERT_FALSE(has(home.pages()[0], Kind::Text));
   rig.core.startEmergencyMode();
   TEST_ASSERT_TRUE(has(home.pages()[0], Kind::Radio));       // whatever `[features] radio` says
   TEST_ASSERT_TRUE(has(home.pages()[0], Kind::Phone));       // any number may be called: nobody has to be in the book
-  TEST_ASSERT_TRUE(home.selected() == Kind::EmergencyMode);  // the selection stays on its tile, two tiles later
+  TEST_ASSERT_TRUE(has(home.pages()[0], Kind::Text));        // nor to be written to
+  TEST_ASSERT_TRUE(home.selected() == Kind::EmergencyMode);  // the selection stays on its tile, three tiles later
   home.render(rig.frame);
   TEST_ASSERT_TRUE(rig.frame.blackPixels() != before);       // the badge
   rig.core.endEmergencyMode();
   TEST_ASSERT_FALSE(has(home.pages()[0], Kind::Radio));
   TEST_ASSERT_FALSE(has(home.pages()[0], Kind::Phone));
+  TEST_ASSERT_FALSE(has(home.pages()[0], Kind::Text));
 }
 
 // A contact ticked "SOS" is somebody to reach: the SOS tile is there without any call button.

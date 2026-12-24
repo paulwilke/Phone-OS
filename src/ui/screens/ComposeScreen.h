@@ -8,6 +8,7 @@
 // **Free text is the profile's switch** (`Profile::freeText`). Without it the page offers a short
 // list of ready-made messages instead, shown in the child's language and sent in the *parents'*
 // (`Profile::smsLanguage`), because the person who reads an SMS is the parent. Choosing one sends it.
+// The emergency mode opens the recipients (D-96), not this switch.
 // With free text the child types at once, and the ready-made messages are one key away: while nothing
 // is typed the action key is "Templates", which opens the same list; Back, or typing a letter, goes back
 // to the text (owner, 2026-10-08: with free text the ready-made messages were gone).

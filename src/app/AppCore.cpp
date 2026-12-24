@@ -120,6 +120,12 @@ PowerDecision AppCore::poll(bool displayOn, uint32_t nextRenderInMs) {
   return powerCoordination_.apply(needs, displayOn, nextRenderInMs);
 }
 
+bool AppCore::write(const std::string& peer, const std::string& text) {
+  if (profile_.mayWriteTo(peer)) return send(peer, text);
+  notices_.set(NoticeKind::CallNotAllowed);   // "Number not allowed"
+  return false;
+}
+
 size_t AppCore::radioPeerCount() { return radio_ ? radio_->peerCount() : 0; }
 
 bool AppCore::radioPeer(size_t index, RadioPeer& out) { return radio_ && radio_->peerAt(index, out); }

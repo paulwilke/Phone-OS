@@ -285,7 +285,7 @@ radio.antenna      = "Für den Funk am besten eine LoRa-Antenne aufschrauben."
 # The emergency mode (D-96). The word that is typed has letters from a to z only.
 emergency-mode.title = "Notfallmodus"
 emergency-mode.title-on = "Notfallmodus ist an"
-emergency-mode.about = "Für eine Katastrophe, in der das Mobilfunknetz lange ausfällt. Dann lässt sich der Funk benutzen, du darfst alle anrufen und alle dich, und die Schulzeit ist aufgehoben. Er bleibt an, bis du ihn hier beendest."
+emergency-mode.about = "Für eine Katastrophe, in der das Mobilfunknetz lange ausfällt. Dann geht der Funk, Anrufe und SMS sind mit allen erlaubt, und die Schulzeit ist aufgehoben. Er bleibt an, bis du ihn hier beendest."
 emergency-mode.type = "Zum Einschalten tippe:"
 emergency-mode.word = "notfallmodus"
 emergency-mode.switch-on = "Einschalten"

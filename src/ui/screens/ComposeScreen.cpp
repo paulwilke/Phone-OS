@@ -181,8 +181,8 @@ SoftKeys ComposeScreen::keys() {
 
 bool ComposeScreen::send(const std::string& body) {
   if (session().recipient.empty() || body.empty()) return false;
-  const bool sent = session().viaRadio ? app().sendRadio(session().recipient, body) : app().send(session().recipient, body);
-  if (!sent) return false;   // the core said why (a full queue); the text stays
+  const bool sent = session().viaRadio ? app().sendRadio(session().recipient, body) : app().write(session().recipient, body);
+  if (!sent) return false;   // the core said why (a full queue, a number not allowed any more); the text stays
   const bool radio = session().viaRadio;
   text_.clear();
   session().clear();

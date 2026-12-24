@@ -2,7 +2,7 @@
 
 This is the inventory of what the application does, taken from the previous code base: the one class that did everything (`EmergencyApp`), its test suite, the application behaviour exercised by the screen tests, and the Wi-Fi controller with its tests. Every row is one observable behaviour, the component that owns it, and the test that pins it. **Every previous test case appears** in the column *Previous* (`EA:` is the application test, `SC:` the screen tests, `WF:` the Wi-Fi tests), or in the list of what is not ported at the end, with the reason.
 
-**One rule stands above the tables:** only the contact book may write to the device and call it (`Profile::mayReceiveFrom`, [contacts.md](core/contacts.md)); the rows PRO-09, PRO-10, MSG-46 to 57 and CAL-39 to 49 pin it, and every other row about incoming texts and calls is about an allowed number. **One exception, for calls only:** while the emergency mode is on everybody may call and be called (D-96, PRO-11, CAL-58 to 60, EMO-01 to 03).
+**One rule stands above the tables:** only the contact book may write to the device and call it (`Profile::mayReceiveFrom`, [contacts.md](core/contacts.md)); the rows PRO-09, PRO-10, MSG-46 to 57 and CAL-39 to 49 pin it, and every other row about incoming texts and calls is about an allowed number. **One exception:** while the emergency mode is on everybody may call and write and be called and written to (D-96, PRO-11, CAL-58 to 60, EMO-01 to 03, EMO-30 to 32).
 
 The application core is split into small components with one owner each, composed by a thin facade (`AppCore`). The core contains **no sentence**: it produces notices and system entries as codes with arguments (`src/app/Notice.h`, `src/app/SystemEntry.h`), and the interface words them from the catalogs when it draws. The only text the core produces is the body of an SMS that leaves the device, and that wording also comes from the catalogs.
 
@@ -42,7 +42,7 @@ Tests in `test/test_profile/`.
 | PRO-08 | A number may be called when it is in the contact book (any spelling) or a call target of the home actions | `test_who_may_be_called` | EA:test_calls_only_to_known_numbers | done |
 | PRO-09 | A number may reach the child (SMS or call) exactly when it is in the contact book in any spelling or is a call target; a name, a short code and nothing are refused | `test_who_may_reach_the_child` | — | done |
 | PRO-10 | Receiving and calling are one notion: for every number `mayReceiveFrom` and `mayCall` agree | `test_receiving_and_calling_are_one_notion` | — | done |
-| PRO-11 | While the emergency mode is on every phone number may be called and may call, and the radio is available; who may write an SMS does not change, nor does what the parents set (D-96) | `test_in_the_emergency_mode_every_number_may_call_and_be_called` | — | done |
+| PRO-11 | While the emergency mode is on every phone number may be called and written to, anybody may call and write, and the radio is available; what the parents set does not change and holds again afterwards (D-96) | `test_in_the_emergency_mode_every_number_may_call_and_be_called` | — | done |
 
 ## Notices
 
@@ -449,7 +449,10 @@ Tests in `test/test_emergency_mode/`.
 |---|---|---|---|---|
 | EMO-01 | With the mode on every number may be called, also in school time | `test_everybody_may_be_called_in_the_mode_and_in_school_time` | — | done |
 | EMO-02 | Everybody may call the device, and the call can be answered | `test_everybody_may_call_the_device_in_the_mode` | — | done |
-| EMO-03 | An SMS of a stranger is dropped in the mode as well | `test_an_sms_of_a_stranger_stays_unseen_in_the_mode` | — | done |
+| EMO-03 | An SMS of a stranger arrives in the mode, and is dropped before it and after it | `test_an_sms_of_a_stranger_arrives_in_the_mode_only` | — | done |
+| EMO-30 | A stranger's trigger word is an ordinary text in the mode, and no position is sent | `test_a_position_query_of_a_stranger_is_only_a_text_in_the_mode` | — | done |
+| EMO-31 | An SMS may be written to every number in the mode, and before it and after it only to those the parents allow | `test_an_sms_may_be_written_to_every_number_in_the_mode_only` | — | done |
+| EMO-32 | An SMS to a stranger that waits for a network when the mode ends still leaves, by SMS | `test_an_sms_to_a_stranger_that_waits_when_the_mode_ends_still_leaves` | — | done |
 | EMO-04 | The radio runs and carries messages although the profile does not allow it; it does not start by itself | `test_the_radio_runs_in_the_mode_although_the_parents_did_not_allow_it` | — | done |
 | EMO-05 | The radio is switched off and on again without a restart | `test_the_radio_can_be_switched_off_and_on_again_without_a_restart` | — | done |
 | EMO-06 | A radio that does not start is told and can be tried again; the mode stays on | `test_a_radio_that_does_not_start_is_told_and_can_be_tried_again` | — | done |

@@ -26,8 +26,9 @@ The defaults are those of a freshly flashed device that has no settings file: me
 These questions are answered by the profile itself, because they are rules of the household and not of a component:
 
 - `mayCall(number)`: the number is in the contact book (in any spelling: `0170 1111111` is the contact `+491701111111`) or is the target of a call action. An empty text and anything that is not a phone number is refused. While the emergency mode is on, every phone number is allowed.
-- `mayReceiveFrom(number)`: may this sender write to the child? The contact book and the call targets, as for `mayCall`. A name, a short code or nothing at all is never allowed. No setting changes it, and the emergency mode does not either.
-- `mayBeCalledBy(number)`: may this caller ring? The same as `mayReceiveFrom`, and everybody while the emergency mode is on.
+- `mayReceiveFrom(number)`: may this sender write to the child? The contact book and the call targets, as for `mayCall`. A name, a short code or nothing at all is never allowed. No setting changes it.
+- `mayReach(number)`: may this caller ring, may this sender's SMS arrive? The same as `mayReceiveFrom`, and everybody while the emergency mode is on.
+- `mayWriteTo(number)`: may the child write an SMS to it? With free text anybody, otherwise as `mayCall`, so in the emergency mode every phone number. `openedByEmergencyMode(number)` is that last part alone, for the pages.
 - `sosRecipients()`: everybody an SOS goes to: the contacts ticked `sos = true` in `contacts.toml` (`sosContacts`, in the order of the file, the same person once), or else the first call target alone; empty when there is nobody (owner, 2026-10-08).
 - `sosRecipient(target)`: the target when one is given (it needs no list entry), otherwise the first of `sosRecipients()`; empty when there is nobody, in which case there is no SOS button.
 

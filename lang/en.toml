@@ -285,7 +285,7 @@ radio.antenna      = "Ideally a LoRa antenna is screwed on for the radio."
 # The emergency mode (D-96). The word that is typed has letters from a to z only.
 emergency-mode.title = "Emergency mode"
 emergency-mode.title-on = "Emergency mode is on"
-emergency-mode.about = "For a disaster in which the mobile network fails for a long time. The radio can then be used, you may call everybody and everybody may call you, and school time is off. It stays on until you end it here."
+emergency-mode.about = "For a disaster in which the mobile network fails for a long time. The radio can then be used, calls and texts are open to and from everybody, and school time is off. It stays on until you end it here."
 emergency-mode.type = "To switch it on, type this word:"
 emergency-mode.word = "emergency"
 emergency-mode.switch-on = "Switch on"
