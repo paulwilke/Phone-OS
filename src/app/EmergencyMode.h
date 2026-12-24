@@ -15,10 +15,10 @@
 // **It stays on until somebody ends it**, over a restart and an empty battery: what is chosen is a line of words
 // (`encode`), which the Runtime keeps on the card.
 //
-// **With the SOS.** There is one owner of the modem and the radio at any time. An SOS radio emergency (EmergencyRadio)
-// that is running when the mode is switched on is taken over; while the mode is on none begins, because the mode has
-// what it would bring. An SOS in the mode looks for the mobile network at once, switches the automatic search on
-// again, so that its text leaves when there is a network, and the radio on when there is none at that moment.
+// **The SOS is another thing and is not changed** (owner, 2026-12-24): it knows nothing of the mode, and its radio
+// emergency (EmergencyRadio) begins and ends in the mode as it does without it. The mode only looks on: when an SOS
+// begins it switches the modem and the automatic search on, should somebody have switched them off, so that the text
+// can leave; and a radio switched on in the mode runs on when the SOS is ended.
 
 #include <string>
 
@@ -39,7 +39,7 @@ public:
     bool gps = false;       // the receiver runs all the time; off, it still runs for an SOS or the position page
   };
 
-  EmergencyMode(Profile& profile, Connectivity& connectivity, Positioning& positioning, EmergencyRadio& sosRadio, Logger& log)
+  EmergencyMode(Profile& profile, Connectivity& connectivity, Positioning& positioning, const EmergencyRadio& sosRadio, Logger& log)
       : profile_(profile), connectivity_(connectivity), positioning_(positioning), sosRadio_(sosRadio), log_(log) {}
 
   bool active() const { return choices_.on; }
@@ -58,8 +58,8 @@ public:
   bool setSearch(bool on);
   bool setGps(bool on);
 
-  // An emergency or a pickup was started while the mode is on. `registered`: the device has a network now.
-  void sosStarted(bool registered);
+  // Told at every pass whether an emergency or a pickup is under way.
+  void watchSos(bool running);
   // The host could not start the radio.
   void radioStartFailed();
   bool radioFailed() const { return radioFailed_; }
@@ -73,13 +73,15 @@ public:
 
 private:
   void hold(bool on);
+  void wantRadio(bool on);
 
   Profile& profile_;
   Connectivity& connectivity_;
   Positioning& positioning_;
-  EmergencyRadio& sosRadio_;
+  const EmergencyRadio& sosRadio_;
   Logger& log_;
   Choices choices_;
+  bool sosRunning_ = false;
   bool radioFailed_ = false;
   bool unsaved_ = false;
 };

@@ -23,7 +23,6 @@ AppCore::AppCore(Clock& clock, Power& power, Modem& modem, GnssReceiver& gnss, H
       emergencyMode_(profile_, connectivity_, positioning_, emergencyRadio_, logger_) {
   messaging_.setHooks(this);
   emergency_.setRadioEmergency(&emergencyRadio_);
-  emergency_.setEmergencyMode(&emergencyMode_);
 }
 
 void AppCore::setRadio(RadioLink* radio) {
@@ -106,6 +105,7 @@ PowerDecision AppCore::poll(bool displayOn, uint32_t nextRenderInMs) {
 
   positioning_.poll();
   emergency_.poll();
+  emergencyMode_.watchSos(emergency_.ping().active() && !emergency_.ping().isQuery());
 
   PowerCoordination::Needs needs;
   needs.callActive = calls_.modemBusy();

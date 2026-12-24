@@ -2,8 +2,6 @@
 
 Code: `src/app/EmergencyRadio.{h,cpp}`, with `Connectivity` (save mode, the start and stop requests), `Messaging` (who may write) and `Emergency` (the start); tests in `test/test_emergency_radio/`. Decisions: D-59 (the radio is an emergency path, hidden in normal use), D-61 (the SOS sends nothing on it), D-62 (when it ends), D-67 (the modem is off and searches on demand and by a timer).
 
-This is the radio's part of an SOS. The [emergency mode](emergency-mode.md) (D-96) is what somebody switches on by hand for a long failure; while it is on, this emergency does not begin, and one that runs is handed over to it (`handOver()`).
-
 ## The antenna
 
 The owner's note (2026-11-04): the emergency radio ideally uses a **LoRa antenna screwed on** for it; the radio is not a normal function but for the case that the mobile network has failed. The radio page says so under the Europe note ("Ideally a LoRa antenna is screwed on for the radio.", `radio.antenna`, in every shipped language); [hardware/device.md](../hardware/device.md) has the hardware side.

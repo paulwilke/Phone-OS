@@ -27,6 +27,8 @@
 // modem by hand; and Wi-Fi, switched off at the beginning, may be switched on again. A modem switched off by hand
 // comes back for a visit at each search: it stays kVisitSeconds with the network it found, so that waiting texts
 // arrive and leave, longer while the device is busy with it, and is switched off again.
+// The radio's emergency of an SOS may begin and end while the mode is on and the other way round: each asks for the
+// searches on its own, and they end with the last of the two.
 //
 // **Wi-Fi** is switched through the WifiController, with one rule in front of it: not on a nearly
 // empty battery unless a cable feeds the device (the biggest consumer after the modem must not
@@ -100,7 +102,7 @@ public:
   // True once per request: the host starts the radio.
   bool takeRadioStartRequest();
   // Asks the host to stop the radio (the emergency is over). False when it is not attached; a start that the host has
-  // not taken yet is then taken back.
+  // not taken yet is then taken back. Nothing happens while the emergency mode keeps the radio.
   bool requestRadioStop();
   // True once per request: the host stops the radio and detaches it with setRadio(nullptr).
   bool takeRadioStopRequest();
@@ -122,6 +124,8 @@ public:
   void enterEmergencyMode(bool automaticSearch, bool byHandOff);
   // Cellular is on afterwards, as after every start of the device.
   void leaveEmergencyMode();
+  // The radio was switched on in the mode: the end of an SOS does not stop it.
+  void keepRadio(bool kept) { radioKept_ = kept; }
   void setAutomaticSearch(bool on) { automaticSearch_ = on; }
   // The minutes between two searches of the emergency mode, for the page.
   uint32_t emergencySearchMinutes() const {
@@ -164,7 +168,9 @@ private:
   void startSearch(const char* why);
   bool switchModem(bool on);  // the search's own switch: no notice, not refused by save mode; true when it is as asked
   uint32_t searchMinutes() const;   // between two searches by the timer; 0 = never
-  bool emergencyMode_ = false;      // save mode holds for the emergency mode and not for the SOS
+  bool sosSaveMode_ = false;        // save mode holds for the radio's emergency of an SOS
+  bool emergencyMode_ = false;      // save mode holds for the emergency mode
+  bool radioKept_ = false;
   bool automaticSearch_ = true;
   bool byHandOff_ = false;
   bool modemNeeded_ = false;

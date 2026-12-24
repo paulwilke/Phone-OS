@@ -8,22 +8,27 @@ void EmergencyMode::hold(bool on) {
   radioFailed_ = false;
 }
 
+void EmergencyMode::wantRadio(bool on) {
+  choices_.radio = on;
+  connectivity_.keepRadio(on);
+}
+
 void EmergencyMode::start() {
   if (choices_.on) return;
   choices_ = Choices();
   hold(true);
   unsaved_ = true;
   log_.log("Emergency mode on: calls are free, no school time, the radio may be used");
-  // A radio that runs, by the SOS or from its page, goes on running.
-  sosRadio_.handOver();
-  choices_.radio = connectivity_.radioAttached() || connectivity_.radioStartPending();
+  // A radio switched on from its page goes on running; the one of an SOS is the SOS's.
+  wantRadio(!sosRadio_.active() && (connectivity_.radioAttached() || connectivity_.radioStartPending()));
   connectivity_.enterEmergencyMode(choices_.search, false);
 }
 
 bool EmergencyMode::end() {
   if (!choices_.on) return false;
   positioning_.want(Positioning::Reason::EmergencyMode, false);
-  connectivity_.requestRadioStop();
+  connectivity_.keepRadio(false);
+  if (!sosRadio_.active()) connectivity_.requestRadioStop();
   choices_ = Choices();
   hold(false);
   connectivity_.leaveEmergencyMode();
@@ -38,18 +43,18 @@ void EmergencyMode::restore(const std::string& words) {
   choices_ = stored;
   hold(true);
   log_.log("Emergency mode on: it was on before the start");
-  sosRadio_.handOver();
   connectivity_.enterEmergencyMode(choices_.search, choices_.modemOff);
+  wantRadio(choices_.radio);
   if (choices_.radio) connectivity_.requestRadioStart();
   positioning_.want(Positioning::Reason::EmergencyMode, choices_.gps);
 }
 
 bool EmergencyMode::setRadio(bool on) {
-  if (!choices_.on) return false;
+  if (!choices_.on || (!on && sosRadio_.active())) return false;   // the radio of an SOS ends with it (D-62)
   radioFailed_ = false;
+  wantRadio(on);
   if (on) connectivity_.requestRadioStart();
   else connectivity_.requestRadioStop();
-  choices_.radio = on;
   unsaved_ = true;
   log_.log(on ? "Emergency mode: radio switched on" : "Emergency mode: radio switched off");
   return true;
@@ -80,16 +85,17 @@ bool EmergencyMode::setGps(bool on) {
   return true;
 }
 
-void EmergencyMode::sosStarted(bool registered) {
-  if (!choices_.on) return;
+void EmergencyMode::watchSos(bool running) {
+  const bool begins = running && !sosRunning_;
+  sosRunning_ = running;
+  if (!choices_.on || !begins) return;
   setModem(true);
   if (!choices_.search) setSearch(true);
-  if (!registered && !connectivity_.radioAttached()) setRadio(true);
 }
 
 void EmergencyMode::radioStartFailed() {
   if (!choices_.on) return;
-  choices_.radio = false;
+  wantRadio(false);
   radioFailed_ = true;
   unsaved_ = true;
   log_.log("Emergency mode: the radio did not start");

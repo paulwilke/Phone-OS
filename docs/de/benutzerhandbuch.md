@@ -67,7 +67,7 @@ Solange der Modus an ist (die Kachel trägt ein "!"):
 - lässt sich der **Funk** benutzen, auch wenn die Eltern ihn nicht erlaubt haben. Die Kachel **Funk** liegt auf der ersten Seite. Funk erreicht nur andere MeshCore-Funkgeräte in Reichweite, keine Telefone;
 - **spart das Gerät Akku**: Ohne Netz sucht es alle 30 Minuten 90 Sekunden lang danach, oder in dem Abstand, der auf der Elternseite (**Erweitert**) eingestellt ist, und bleibt im Netz, wenn es eines findet. Das WLAN geht zu Beginn aus.
 
-Die Seite des Modus lässt sich jederzeit wieder öffnen. Sie schaltet den **Funk**, das **Mobilfunknetz** (aus, oder an: Dann sucht das Gerät sofort), die **automatische Netzsuche** und **GPS** ein und aus. Ein **SOS** geht wie immer; sein Text geht ab, sobald es ein Netz gibt, und ohne Netz schaltet es auch den Funk ein.
+Die Seite des Modus lässt sich jederzeit wieder öffnen. Sie schaltet den **Funk**, das **Mobilfunknetz** (aus, oder an: Dann sucht das Gerät sofort), die **automatische Netzsuche** und **GPS** ein und aus. Ein **SOS** geht wie immer; sein Text geht ab, sobald es ein Netz gibt.
 
 **Der Modus bleibt an, bis ihn jemand beendet**, auch nach dem Ausschalten und nach einem leeren Akku. Zum Beenden die letzte Zeile, **Notfallmodus beenden**, zweimal drücken. Dann ist alles wieder so, wie es die Eltern eingestellt haben. Ein Kind kann mit dem Modus die Schulzeit umgehen; das Systemprotokoll sagt, wann er ein- und ausgeschaltet wurde. Auf dem Gerät ist der Modus noch nicht erprobt.
 

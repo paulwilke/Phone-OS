@@ -28,7 +28,12 @@ An SMS stays an SMS and a radio message a radio message (D-93). As there is no s
 
 ## With the SOS
 
-The modem and the radio have one owner at any time. While the mode is on, the radio's own emergency ([emergency-radio.md](emergency-radio.md)) does not begin; one that is running when the mode is switched on is handed over, its radio and its search go on. **An SOS works as always.** It switches the modem on to look at once, the automatic search on if it was off, and, without a network at that moment, the radio on. Its text goes by SMS only (D-61) and leaves with the first network. There is no "End SOS" then: what the SOS switched on is switched off on the page of the mode.
+The SOS and the emergency mode are two things: the SOS calls for help, the mode puts the phone into another way of use for days (owner, 2026-12-24). **The SOS is not changed and knows nothing of the mode.** Its text goes by SMS only (D-61) and leaves with the first network; without a network, and where the parents allowed the radio, its radio emergency ([emergency-radio.md](emergency-radio.md)) begins and is ended with "End SOS", in the mode as without it. Only the five taps of school time are not asked for, as there is no school time.
+
+What the two share, the modem and the radio, is settled on the mode's side:
+
+- **The modem.** When an SOS begins, the mode switches the modem and the automatic search on, should somebody have switched them off (`EmergencyMode::watchSos`), so that the text can leave. Both ask `Connectivity` for the searches; they end with the last of the two.
+- **The radio.** One that was switched on in the mode runs on when the SOS is ended (`Connectivity::keepRadio`). One that the SOS started ends with it; until then the row "Radio" of the page leads to the SOS page, where "End SOS" is. Ending the mode does not end it either.
 
 ## How long it lasts
 
@@ -42,4 +47,4 @@ A radio message vibrates (D-95) and makes no sound. The device dials 112 like an
 
 ## Tests
 
-`test_emergency_mode` (EMO-01 to EMO-27), `test_airtime_carry`, `test_profile`, `test_calls`, `test_school_time`, `test_config_loader`, `test_runtime` (typed, kept, started again), the pages in `test_screen_emergency_mode`, `test_screen_home`, `test_screen_phone`, `test_screen_number`, `test_screen_radio`, and the scenario `emergency-mode` on the card `sim/data-strict`, where the parents closed everything. Not tried on the device.
+`test_emergency_mode` (EMO-01 to EMO-29), `test_airtime_carry`, `test_profile`, `test_calls`, `test_school_time`, `test_config_loader`, `test_runtime` (typed, kept, started again), the pages in `test_screen_emergency_mode`, `test_screen_home`, `test_screen_phone`, `test_screen_number`, `test_screen_radio`, and the scenario `emergency-mode` on the card `sim/data-strict`, where the parents closed everything. Not tried on the device.

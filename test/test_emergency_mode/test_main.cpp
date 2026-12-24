@@ -379,11 +379,10 @@ void test_the_sos_works_in_the_mode_and_its_text_leaves_with_the_next_network() 
   d.core.setEmergencySearch(false);
   d.core.setCellularEnabled(false);
   d.sos();
+  d.run(1);
   TEST_ASSERT_TRUE(d.cellular());                          // it searches at once
   TEST_ASSERT_TRUE(d.mode().search);                       // and goes on searching
-  d.run(1);
-  TEST_ASSERT_TRUE(d.core.state().radioAttached);          // and the radio is there meanwhile
-  TEST_ASSERT_FALSE(d.core.state().emergencyRadio);        // one owner of modem and radio: the mode
+  TEST_ASSERT_FALSE(d.core.state().radioAttached);         // as without the mode: the parents did not allow it to the SOS
   d.run(400);
   TEST_ASSERT_EQUAL(0, d.modem.sent().size());
   d.network();
@@ -401,21 +400,61 @@ void test_an_sos_with_a_network_leaves_the_radio_as_it_is() {
   TEST_ASSERT_TRUE(d.modem.sent().size() >= 1);
 }
 
-void test_the_mode_takes_over_the_radio_emergency_of_an_sos() {
-  Device d(ProfileBuilder().childName("Alex").radio(true).build());
+Profile radioAllowed() { return ProfileBuilder().childName("Alex").radio(true).build(); }
+
+void test_an_sos_without_a_network_begins_and_ends_its_radio_emergency_in_the_mode() {
+  Device d(radioAllowed());
   d.noNetwork();
   d.run(1);
+  d.core.startEmergencyMode();
   d.sos();
   d.run(1);
   TEST_ASSERT_TRUE(d.core.state().emergencyRadio);
   TEST_ASSERT_TRUE(d.core.state().radioAttached);
+  TEST_ASSERT_FALSE(d.core.switchRadioOff());              // "End SOS" is the way, as without the mode
+  TEST_ASSERT_TRUE(d.core.endSos());
+  d.run(1);
+  TEST_ASSERT_FALSE(d.core.state().radioAttached);
+  TEST_ASSERT_TRUE(d.mode().on);
+  d.run(100);
+  TEST_ASSERT_FALSE(d.cellular());
+  TEST_ASSERT_TRUE(d.secondsUntilCellular(true, 31 * 60) < 31 * 60);   // the mode's search goes on
+}
+
+void test_a_radio_switched_on_in_the_mode_runs_on_when_an_sos_is_ended() {
+  Device d(radioAllowed());
+  d.noNetwork();
+  d.run(1);
+  d.core.startEmergencyMode();
+  TEST_ASSERT_TRUE(d.core.requestRadioStart());
+  d.run(1);
+  d.sos();
+  d.run(1);
+  TEST_ASSERT_TRUE(d.core.endSos());
+  d.run(5);
+  TEST_ASSERT_TRUE(d.core.state().radioAttached);
+  TEST_ASSERT_EQUAL(1, d.radioStarts);
+  TEST_ASSERT_TRUE(d.core.switchRadioOff());
+  d.run(1);
+  TEST_ASSERT_FALSE(d.core.state().radioAttached);
+}
+
+void test_the_radio_emergency_of_an_sos_outlasts_the_mode() {
+  Device d(radioAllowed());
+  d.noNetwork();
+  d.run(1);
+  d.sos();
+  d.run(1);
   d.core.startEmergencyMode();
   d.run(5);
-  TEST_ASSERT_FALSE(d.core.state().emergencyRadio);
-  TEST_ASSERT_TRUE(d.mode().radio);
-  TEST_ASSERT_TRUE(d.core.state().radioAttached);          // it ran on, no second start
-  TEST_ASSERT_EQUAL(1, d.radioStarts);
+  TEST_ASSERT_TRUE(d.core.state().emergencyRadio);
+  TEST_ASSERT_EQUAL(1, d.radioStarts);                     // it ran on, no second start
   d.core.endEmergencyMode();
+  d.run(2);
+  TEST_ASSERT_TRUE(d.core.state().emergencyRadio);
+  TEST_ASSERT_TRUE(d.core.state().radioAttached);
+  TEST_ASSERT_FALSE(d.core.setWifiMode(WifiMode::Station));   // save mode is the SOS's own again
+  TEST_ASSERT_TRUE(d.core.endSos());
   d.run(2);
   TEST_ASSERT_FALSE(d.core.state().radioAttached);
   TEST_ASSERT_TRUE(d.cellular());
@@ -552,7 +591,9 @@ int main(int, char**) {
   RUN_TEST(test_it_never_ends_by_itself);
   RUN_TEST(test_the_sos_works_in_the_mode_and_its_text_leaves_with_the_next_network);
   RUN_TEST(test_an_sos_with_a_network_leaves_the_radio_as_it_is);
-  RUN_TEST(test_the_mode_takes_over_the_radio_emergency_of_an_sos);
+  RUN_TEST(test_an_sos_without_a_network_begins_and_ends_its_radio_emergency_in_the_mode);
+  RUN_TEST(test_a_radio_switched_on_in_the_mode_runs_on_when_an_sos_is_ended);
+  RUN_TEST(test_the_radio_emergency_of_an_sos_outlasts_the_mode);
   RUN_TEST(test_the_choices_are_words_and_come_back_from_them);
   RUN_TEST(test_it_lasts_over_a_restart_with_what_was_chosen);
   RUN_TEST(test_a_modem_switched_off_by_hand_stays_off_after_a_restart_but_for_the_visits);

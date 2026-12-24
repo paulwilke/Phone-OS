@@ -12,7 +12,7 @@ The word, the field and the line above them stand at the foot of the page and ar
 
 | Row | Value | Enter or a tap |
 |---|---|---|
-| Radio | on, off, "does not start" | starts or stops the radio, without a restart. Writing is on the radio page, whose tile is on the first page now |
+| Radio | on, off, "does not start" | starts or stops the radio, without a restart. Writing is on the radio page, whose tile is on the first page now. While the radio of an SOS runs the row leads to the SOS page, whose "End SOS" ends it |
 | Mobile network | off, "searching ...", connected | switches the modem off, or on, which looks for a network at once |
 | Search every 30 min | on, off | the automatic search |
 | GPS | on, off | the receiver all the time, or only when something needs it |

@@ -22,7 +22,8 @@ const Rect kContent = ScreenLayout::standard().content;
 struct Page {
   DeviceRig rig;
   EmergencyModeScreen screen;
-  explicit Page(const std::string& language = "en") : rig(), screen(rig.context()) {
+  explicit Page(const std::string& language = "en", Profile profile = ProfileBuilder().childName("Alex").build())
+      : rig(std::move(profile)), screen(rig.context()) {
     rig.language(language);
     rig.poll();
     screen.onEnter();
@@ -169,6 +170,22 @@ void test_the_rows_show_the_state_and_switch() {
   TEST_ASSERT_TRUE(page.mode().gps);
 }
 
+// The radio of an SOS is ended with "End SOS" (D-62): the row says that it runs and leads there.
+void test_the_radio_of_an_sos_is_ended_on_the_sos_page() {
+  Page page("en", ProfileBuilder().childName("Alex").radio(true).build());
+  page.rig.modem.setNetwork("", 0);
+  page.rig.poll();
+  page.switchOn();
+  TEST_ASSERT_TRUE(page.rig.core.beginSos());
+  TEST_ASSERT_TRUE(page.rig.core.chooseSos(SosPing::Kind::Emergency));
+  TEST_ASSERT_TRUE(page.rig.core.state().emergencyRadio);
+  page.draw();
+  page.key(Key::Select);
+  TEST_ASSERT_TRUE(page.rig.nav.opened(screen::kSos));
+  TEST_ASSERT_TRUE(page.rig.core.state().emergencyRadio);
+  TEST_ASSERT_FALSE(page.mode().radio);
+}
+
 void test_a_radio_that_did_not_start_is_said_in_its_row() {
   Page page;
   page.switchOn();
@@ -287,6 +304,7 @@ int main(int, char**) {
   RUN_TEST(test_back_deletes_and_with_an_empty_field_goes_back);
   RUN_TEST(test_what_was_typed_is_gone_when_the_page_is_opened_again);
   RUN_TEST(test_the_rows_show_the_state_and_switch);
+  RUN_TEST(test_the_radio_of_an_sos_is_ended_on_the_sos_page);
   RUN_TEST(test_a_radio_that_did_not_start_is_said_in_its_row);
   RUN_TEST(test_ending_takes_two_presses_on_its_row);
   RUN_TEST(test_the_page_opens_on_the_switches_while_the_mode_is_on_and_back_leaves_it_on);

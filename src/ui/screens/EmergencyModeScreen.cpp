@@ -51,7 +51,7 @@ void EmergencyModeScreen::rebuild() {
   const auto onOff = [&](bool value) { return t().get(value ? "option.on" : "option.off"); };
   const char* modem = !state().cellularEnabled ? "option.off" : state().registered ? "net.connected" : "emergency-mode.searching";
   rows_.setRows({
-      {t().get("emergency-mode.radio"), mode.radioFailed ? t().get("emergency-mode.radio-failed") : onOff(mode.radio)},
+      {t().get("emergency-mode.radio"), mode.radioFailed ? t().get("emergency-mode.radio-failed") : onOff(mode.radio || state().emergencyRadio)},
       {t().get("emergency-mode.modem"), t().get(modem)},
       {t().get("emergency-mode.search", {{"n", static_cast<int>(mode.searchMinutes)}}), onOff(mode.search)},
       {t().get("emergency-mode.gps"), onOff(mode.gps)},
@@ -148,7 +148,10 @@ void EmergencyModeScreen::choose(size_t row) {
   const AppCore::State::EmergencyModeState& mode = state().emergencyMode;
   switch (row) {
     case kRadio:
-      if (mode.radio) app().switchRadioOff();
+      // The radio of an SOS ends with "End SOS" (D-62): the row leads there.
+      if (state().emergencyRadio) {
+        if (app().beginSos()) nav().open(screen::kSos);
+      } else if (mode.radio) app().switchRadioOff();
       else app().requestRadioStart();
       return;
     case kModem: app().setCellularEnabled(!state().cellularEnabled); return;

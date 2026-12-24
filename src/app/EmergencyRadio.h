@@ -6,14 +6,13 @@
 //
 // While it is active:
 //   * the radio is started (Connectivity's start request; starting the software is the host's job),
-//   * save mode holds: Wi-Fi off, the modem off except for searches (Connectivity, D-67),
+//   * save mode holds: Wi-Fi off, the modem on and searching (Connectivity, D-64),
 //   * anybody in range may write and be answered, as whenever the radio runs (Messaging, D-90).
 //
 // The SOS itself sends nothing on the radio (D-61): the radio is for a conversation, and Messaging keeps the
 // SOS text off it. The text goes by SMS as soon as the modem is registered, while the radio keeps running.
 //
-// With `features.radio` off nothing of this happens. While the emergency mode is on (EmergencyMode, D-96) none begins:
-// the mode has the radio and the search for a network itself.
+// With `features.radio` off nothing of this happens.
 
 #include "Connectivity.h"
 #include "Logger.h"
@@ -29,8 +28,6 @@ public:
   void sosStarted(bool registered);
   // The SOS is ended on the device. False when no emergency was on.
   bool end();
-  // The emergency mode (D-96) takes the radio and the modem over as they are: nothing is stopped or switched back.
-  void handOver() { active_ = false; }
   // The host could not start the radio (the chip does not answer): the emergency ends, so that the device
   // does not sit in save mode without a radio.
   void startFailed();

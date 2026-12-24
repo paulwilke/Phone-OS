@@ -15,7 +15,7 @@ The application core is split into small components with one owner each, compose
 | Calls | dialling and answering rules, school-time rejection, failed-call reasons, volume |
 | Emergency | the SOS flow, the SOS ping and the reply to a remote query, one search at a time |
 | Connectivity | cellular on and off, radio start, stop and restart requests, save mode, Wi-Fi |
-| EmergencyMode | the emergency mode (D-96): what is chosen in it, kept over a restart; takes the modem and the radio over from EmergencyRadio while it is on |
+| EmergencyMode | the emergency mode (D-96): what is chosen in it, kept over a restart; looks on when an SOS begins and changes nothing of it |
 | EmergencyRadio | the radio's emergency (D-62): begins with an SOS without a mobile network, lasts until the SOS is ended on the device |
 | WifiController | Wi-Fi modes, the idle switch-off, the access point password |
 | PowerCoordination | the power policy applied to modem, radio chip and processor; the front light |
@@ -464,9 +464,9 @@ Tests in `test/test_emergency_mode/`.
 | EMO-15 | Wi-Fi is switched off at the beginning and may be switched on again | `test_wifi_is_switched_off_at_the_beginning_and_may_be_switched_on_again` | — | done |
 | EMO-16 | Ending it stops the radio and the receiver, switches the modem on, and the parents' rules hold again | `test_the_end_puts_the_parents_rules_back` | — | done |
 | EMO-17 | It never ends by itself | `test_it_never_ends_by_itself` | — | done |
-| EMO-18 | An SOS in the mode searches at once, switches the automatic search and, without a network, the radio on; its text leaves with the next network, and the radio's own emergency does not begin | `test_the_sos_works_in_the_mode_and_its_text_leaves_with_the_next_network` | — | done |
+| EMO-18 | An SOS in the mode switches the modem and the automatic search on, and its text leaves with the next network; where the parents did not allow the radio it starts none, as without the mode | `test_the_sos_works_in_the_mode_and_its_text_leaves_with_the_next_network` | — | done |
 | EMO-19 | An SOS with a network leaves the radio as it is | `test_an_sos_with_a_network_leaves_the_radio_as_it_is` | — | done |
-| EMO-20 | A radio emergency that runs is taken over: the radio runs on, and ending the mode stops it | `test_the_mode_takes_over_the_radio_emergency_of_an_sos` | — | done |
+| EMO-20 | Without a network an SOS begins its radio emergency in the mode too, "End SOS" ends it, and the mode's searches go on | `test_an_sos_without_a_network_begins_and_ends_its_radio_emergency_in_the_mode` | — | done |
 | EMO-21 | The choices are written as words and read back; an unknown word is ignored | `test_the_choices_are_words_and_come_back_from_them` | — | done |
 | EMO-22 | The mode lasts over a restart with what was chosen, an ended one stays ended, and a device that never used it has no file | `test_it_lasts_over_a_restart_with_what_was_chosen` | — | done |
 | EMO-23 | A modem switched off by hand stays off after a restart but for the visits | `test_a_modem_switched_off_by_hand_stays_off_after_a_restart_but_for_the_visits` | — | done |
@@ -474,6 +474,8 @@ Tests in `test/test_emergency_mode/`.
 | EMO-25 | A listing that is empty or leaves the file out once does not lose the mode | `test_a_listing_that_leaves_the_file_out_once_does_not_lose_the_mode` | — | done |
 | EMO-26 | A write the card refuses is tried again | `test_a_write_the_card_refuses_is_tried_again` | — | done |
 | EMO-27 | What somebody does at the device counts more than a file not read yet | `test_what_is_done_at_the_device_counts_more_than_a_file_not_read_yet` | — | done |
+| EMO-28 | A radio switched on in the mode runs on when an SOS is ended | `test_a_radio_switched_on_in_the_mode_runs_on_when_an_sos_is_ended` | — | done |
+| EMO-29 | The radio emergency of an SOS runs on when the mode is switched on or ended during it | `test_the_radio_emergency_of_an_sos_outlasts_the_mode` | — | done |
 
 ## One Wi-Fi controller and the parents' page
 

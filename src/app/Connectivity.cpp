@@ -147,6 +147,7 @@ bool Connectivity::takeRadioStartRequest() {
 }
 
 bool Connectivity::requestRadioStop() {
+  if (radioKept_) return false;
   if (!radio_) {
     radioStartRequested_ = false;
     return false;
@@ -162,7 +163,12 @@ bool Connectivity::takeRadioStopRequest() {
 }
 
 void Connectivity::enterSaveMode() {
-  if (saveMode_) return;
+  if (sosSaveMode_) return;
+  sosSaveMode_ = true;
+  if (emergencyMode_) {   // it searches already; when it ends first, cellular is on, and so it is left to the SOS
+    cellularWasOn_ = true;
+    return;
+  }
   cellularWasOn_ = cellularEnabled();
   // The modem is off between the searches (D-67); the timer starts now.
   switchModem(false);
@@ -174,7 +180,9 @@ void Connectivity::enterSaveMode() {
 }
 
 void Connectivity::leaveSaveMode() {
-  if (!saveMode_) return;
+  if (!sosSaveMode_) return;
+  sosSaveMode_ = false;
+  if (emergencyMode_) return;   // its searches go on
   saveMode_ = false;
   savePhase_ = SavePhase::Off;
   savePhaseSince_ = 0;
@@ -201,7 +209,13 @@ void Connectivity::enterEmergencyMode(bool automaticSearch, bool byHandOff) {
 
 void Connectivity::leaveEmergencyMode() {
   if (!emergencyMode_) return;
-  emergencyMode_ = saveMode_ = byHandOff_ = false;
+  emergencyMode_ = byHandOff_ = false;
+  if (sosSaveMode_) {   // the radio's emergency of an SOS lasts longer: save mode is its own again
+    cellularWasOn_ = true;
+    setWifiMode(WifiMode::Off);
+    return;
+  }
+  saveMode_ = false;
   savePhase_ = SavePhase::Off;
   savePhaseSince_ = 0;
   switchModem(true);

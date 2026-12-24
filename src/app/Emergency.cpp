@@ -49,10 +49,7 @@ bool Emergency::start(const std::string& peer, SosPing::Kind kind) {
   sos_.setWording(wording());
   if (!sos_.start(peer.c_str(), clock_.uptimeSeconds(), kind)) return false;
   syncReceiver();
-  if (kind != SosPing::Kind::Query) {
-    if (emergencyMode_ && emergencyMode_->active()) emergencyMode_->sosStarted(messaging_.registered());
-    else if (radioEmergency_) radioEmergency_->sosStarted(messaging_.registered());
-  }
+  if (kind != SosPing::Kind::Query && radioEmergency_) radioEmergency_->sosStarted(messaging_.registered());
   const std::string name = profile_.contacts.displayName(peer.c_str());
   if (kind == SosPing::Kind::Query) log_.log("Remote query: searching, answer to " + name);
   else log_.log(std::string("SOS ping (") + (kind == SosPing::Kind::Pickup ? "pickup" : "emergency") + ") started to " + name);
