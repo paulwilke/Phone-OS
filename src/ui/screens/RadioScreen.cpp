@@ -35,8 +35,8 @@ void RadioScreen::rebuild() {
   if (context().app.profile().radioAllowed) {
     if (!s.radioAttached) {
       control(Control::Start, t().get("radio.start"));
-    } else {
-      control(Control::Stop, t().get("radio.stop"));
+    } else if (!s.emergencyRadio) {
+      control(Control::Stop, t().get("radio.stop"));   // during the emergency "End SOS" is the way (D-62)
     }
     if (s.emergencyRadio) control(Control::Search, t().get("radio.search"));   // D-67
     // The row comes and goes by itself, above the contacts: a contact that is selected stays selected.
@@ -54,6 +54,14 @@ void RadioScreen::rebuild() {
         rows_.push_back({false, Control::Start, peer.name, t().get("radio.peer-line", {{"route", route.c_str()}, {"age", age.c_str()}}), peer.name});
       }
     }
+  }
+  if (!writtenTo_.empty() && returned_) {
+    for (size_t i = 0; i < rows_.size(); ++i)
+      if (rows_[i].name == writtenTo_) {
+        selected_ = i;
+        break;
+      }
+    writtenTo_.clear();
   }
   if (selected_ >= rows_.size()) selected_ = rows_.empty() ? 0 : rows_.size() - 1;
 }
@@ -182,7 +190,7 @@ bool RadioScreen::activate(const Row& row) {
   if (row.isControl) {
     switch (row.control) {
       case Control::Start: app().requestRadioStart(); break;
-      case Control::Stop: app().requestRestart(); break;
+      case Control::Stop: app().switchRadioOff(); break;
       case Control::Search: app().searchMobileNetwork(); break;
       case Control::SetClock: nav().open(screen::kSetClock); break;
     }
@@ -191,6 +199,8 @@ bool RadioScreen::activate(const Row& row) {
   if (!writable()) return false;
   session().recipient = row.name;
   session().viaRadio = true;
+  writtenTo_ = row.name;
+  returned_ = false;
   nav().open(screen::kCompose);
   return true;
 }

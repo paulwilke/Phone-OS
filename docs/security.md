@@ -76,4 +76,4 @@ The device does not defend against being located by the network (the cell the de
 ## Things the device does not do and this page does not promise
 
 - No firmware binary is handed out (D-23: no firmware binary is handed out); whoever builds the firmware answers for the result.
-- The emergency radio (LoRa) is MeshCore as it is (D-59), with MeshCore's own cipher and nothing of ours on top: a radio name can be spoofed by whoever is in range ([messaging.md](core/messaging.md)), and during the radio's emergency anybody in range may write to the device (D-62). It is not verified on the device ([open-points.md](open-points.md), point 9).
+- The emergency radio (LoRa) is MeshCore as it is (D-59), with MeshCore's own cipher and nothing of ours on top: a radio name can be spoofed by whoever is in range ([messaging.md](core/messaging.md)), and while the radio runs anybody in range may write to the device (D-90). It is not verified on the device ([open-points.md](open-points.md), point 9).

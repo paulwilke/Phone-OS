@@ -48,6 +48,7 @@
 class Messaging : private CommandHost {
 public:
   static constexpr size_t kOutboxSize = 8;
+  static constexpr size_t kUrgentPlaces = 8;   // beyond kOutboxSize, for the text of an emergency alone (D-94)
   static constexpr size_t kAwaitingSize = 4;
 
   // What Messaging asks of the rest of the core.
@@ -83,8 +84,9 @@ public:
   bool poll();
 
   // Sends a text by SMS, or queues it until there is a network. False when the recipient or text is empty or
-  // the queue is full.
-  bool sendText(const std::string& peer, const std::string& text);
+  // the queue is full. An `urgent` text (an emergency's or a pickup's) has places of its own when the child's texts
+  // fill the queue, and leaves before them.
+  bool sendText(const std::string& peer, const std::string& text, bool urgent = false);
   // Sends over the radio and nothing else, to a named radio contact ("" = the default one).
   bool sendRadioText(const std::string& peer, const std::string& text);
 
@@ -107,6 +109,7 @@ private:
   struct Waiting {
     std::string peer, text;
     uint32_t seq;
+    bool urgent;
   };
 
   // CommandHost

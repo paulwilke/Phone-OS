@@ -99,6 +99,8 @@ Tests in `test/test_school_time/`.
 | SCH-07 | A window across midnight is lifted until its end | `test_a_window_across_midnight_is_lifted_until_its_end` | — | done |
 | SCH-08 | Lifting when no school time runs changes nothing | `test_lifting_when_no_school_time_runs_changes_nothing` | — | done |
 | SCH-09 | The lift is logged on every log level | `test_lifting_is_logged_and_never_dropped_from_the_log` | SC:test_sos_in_school_time_needs_five_taps_and_lifts_the_lock | done |
+| SCH-33 | A lift ends when that school time would have ended, also when the clock is corrected backwards (D-94) | `test_a_lift_is_not_stretched_when_the_clock_is_corrected_backwards` | — | done |
+| SCH-34 | A lift holds when the clock is corrected forwards (D-94) | `test_a_lift_is_not_taken_away_when_the_clock_is_corrected_forwards` | — | done |
 | SCH-10 | The windows may change while the device runs | `test_the_profile_may_change_while_the_device_runs` | — | done |
 
 ### Windows that can be switched off
@@ -242,6 +244,8 @@ Tests in `test/test_messaging/`.
 | MSG-66 | A queued text is no work with cellular off, also when the radio runs, and keeps nothing awake | `test_a_text_that_cannot_leave_is_no_work` | — | done |
 | MSG-67 | Detaching the radio takes the reports it has already, marks every message still awaiting one unconfirmed with the notice and a log line, and the next radio's first report goes to its own message | `test_detaching_the_radio_takes_its_reports_and_marks_the_rest_unconfirmed` | — | done |
 | MSG-68 | Attaching the radio that is attached already changes nothing: its messages keep awaiting their reports | `test_attaching_the_same_radio_again_keeps_its_messages_awaiting_their_reports` | — | done |
+| MSG-69 | The text of an emergency has places of its own when the child's texts fill the queue, and leaves before them (D-94) | `test_an_emergency_text_has_places_of_its_own_and_leaves_first` | — | done |
+| MSG-70 | The places for an emergency are bounded too | `test_the_places_for_an_emergency_are_bounded_too` | — | done |
 
 ## Dropped lines
 
@@ -372,6 +376,7 @@ Tests in `test/test_emergency/`.
 | EME-37 | One refused text of an SOS to several is no failure, and the child is not told | `test_one_refused_text_of_several_is_no_failure_and_the_child_is_not_told` | — | done |
 | EME-38 | An SOS to several fails only when every text was refused, vibrated once | `test_the_emergency_fails_only_when_every_text_was_refused` | — | done |
 | EME-39 | A query reply goes to its asker alone, whoever is ticked for the SOS | `test_a_query_reply_still_goes_to_its_asker_alone` | — | done |
+| EME-40 | An SOS is queued although the child's texts fill the queue (D-94) | `test_an_emergency_is_queued_although_the_childs_texts_fill_the_queue` | — | done |
 
 ## Connectivity
 

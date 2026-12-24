@@ -16,7 +16,7 @@
 //               searched, how accurate the position is — and, once sent, how accurate it was and to whom
 //               it went, "waits for network" when it is still queued. The text of the message is not
 //               shown: its link is longer than the screen and says nothing to a child.
-//   not sent    "Not sent. No network and no radio. Try again." with an action that starts again.
+//   not sent    "Not sent. The text did not leave. Try again." with an action that starts again.
 //
 // **Leaving the page releases the search** (`leaveSos()`, called from `onLeave()`, so every way out —
 // back, the lock, the home key — does it): nothing is sent and the receiver is let go. A ping
