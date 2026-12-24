@@ -707,7 +707,7 @@ Consequences: `src/app` (Messaging's acceptance rule, the start and stop of the 
 Verified: host-tested: the acceptance rule, the start and stop requests and save mode (`test_emergency_radio`, `test_connectivity`, `test_messaging`, the scenario `radio-emergency`); compiled: the start and stop in `device/main.cpp`; not verified on the device
 
 ## D-63: How the radio's emergency is built (details of D-59, D-61 and D-62 that the agent chose)
-Date: 2026-11-03   Status: open; item (8) changed by D-79: the chip is awake while a radio is attached and asleep otherwise, and its rail is never cut
+Date: 2026-11-03   Status: open; item (8) changed by D-79: the chip is awake while a radio is attached and asleep otherwise, and its rail is never cut; in (4) the fallback of other texts to the radio superseded by D-93
 Decided by: agent (waiting for the owner's confirmation)
 
 Context: D-62 says the emergency begins when the SOS is used without a mobile network, lasts until the SOS is ended on the device, and brings save mode back. Building it left choices that those decisions do not make and that have reasonable alternatives.
@@ -1061,3 +1061,14 @@ Decision: The third. From three minutes after the start without a time the radio
 Reason: The owner's; and school time must not become something the child can move: it never locks while the time is unknown, so setting the clock by hand gives the child nothing it did not have.
 Consequences: `src/ui/screens/SetClockScreen`, `src/ui/Keypad` (shared with the number page), `AppCore::clockMaySet`, `setClockByHand` and `noteTimeDelivered`, `TimeSync` rule 3, `device/main.cpp`; [screen-setclock.md](ui/screen-setclock.md). Without a named zone in `settings.toml` the typed time counts as UTC until the network tells the zone.
 Verified: host-tested (`test_screen_set_clock`, `test_app_core`, `test_screen_clock`, `test_screen_radio`, `test_time_sync`, the scenario `clock-by-hand`); not verified on the device
+
+## D-93: An SMS is an SMS and a radio message is a radio message
+Date: 2026-12-24   Status: decided
+Decided by: owner (2026-12-24: a text without a network waits for it; the two are not to be mixed up, and one must see which is which); agent (the words on the pages, and that a radio contact is never named from the contact book)
+
+Context: A text to a phone number took the radio when there was no mobile network and the radio ran, and went to the radio's default contact. The device never sets one (`[radio] peer` was read and never handed to the adapter), so the text went to the contact heard last. Since D-90 that may well be a stranger: "Pick me up", written to a parent, would have gone to somebody else, and the history would have shown it as sent to the parent. The history told the two apart by a "~" only, and looked the name of a radio contact up in the contact book, so that a node named with a parent's number would have appeared as the parent.
+Options: Hand `[radio] peer` to the adapter (the text still goes to a device and not to the person, and to nobody the child chose). Ask each time (one more question in an emergency). Never send a text over the radio.
+Decision: The third. A text to a number goes by SMS or waits in the queue. Only what is written to a radio contact, on the radio page or as an answer, goes over the radio. Where the parents allowed the radio, the history, the message, the question before deleting and the compose page say "SMS" or "Radio" in words. A radio contact is shown by the name the radio gives and never by one from the book.
+Reason: The owner's. A message must reach the one it is written to, or say that it has not left.
+Consequences: Without a network a text no longer leaves by radio on its own: who wants to be heard writes on the radio page. `[radio] peer` has no effect any more; it stays in `settings.toml` so that old cards load, and the parents' page says so. `src/app/Messaging` (the cellular-only switch is gone, every text is), `MessageListScreen`, `ComposeScreen`; [messaging.md](core/messaging.md), [screen-messages.md](ui/screen-messages.md).
+Verified: host-tested (`test_messaging`, `test_app_core`, `test_screen_messages`, `test_screen_compose`); not verified on the device

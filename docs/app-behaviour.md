@@ -188,15 +188,15 @@ Tests in `test/test_messaging/`.
 | MSG-08 | In school time only a parent's message vibrates; the message is stored either way | `test_in_school_time_only_parents_vibrate` | EA:test_message_vibration_in_school_time_only_for_parents | done |
 | MSG-09 | An incoming SMS counts as the modem being awake | `test_an_incoming_sms_means_the_modem_is_awake` | EA:test_incoming_sms_counts_as_awake | done |
 | MSG-10 | A message is sent by cellular when registered | `test_a_message_goes_by_cellular` | EA:test_send_text_over_network | done |
-| MSG-11 | Cellular has priority over the radio | `test_cellular_has_priority_over_the_radio` | EA:test_cellular_has_priority_over_mesh | done |
-| MSG-12 | Without cellular the radio carries it, with no phone number, to the radio's own contact, and nothing waits; the entry says radio | `test_the_radio_takes_over_when_cellular_is_gone` | EA:test_mesh_takes_over_when_cellular_is_gone | done |
-| MSG-13 | With cellular switched off the radio carries messages and calls are refused | `test_cellular_off_uses_the_radio` | EA:test_cellular_off_uses_mesh_and_blocks_calls | done |
+| MSG-11 | With a network and the radio a text goes by SMS | `test_with_a_network_and_the_radio_a_text_goes_by_sms` | EA:test_cellular_has_priority_over_mesh | done |
+| MSG-12 | Without a network a text to a number waits and never takes the radio, not at once and not from the queue (D-93; the previous code sent it to the radio's own contact) | `test_a_text_never_takes_the_radio_and_waits_for_the_network` | EA:test_mesh_takes_over_when_cellular_is_gone | done |
+| MSG-13 | With cellular switched off a text waits, and what is written to a radio contact goes over the radio (D-93) | `test_with_cellular_off_a_text_waits_beside_a_running_radio` | EA:test_cellular_off_uses_mesh_and_blocks_calls | done |
 | MSG-14 | Without a path the message is queued, shown as waiting, and a notice says so | `test_without_a_path_a_message_is_queued` | EA:test_send_without_network_is_queued_and_sent_later | done |
 | MSG-15 | A queued message goes out when the network returns; the waiting notice is replaced by 'message is out' | `test_a_queued_message_goes_out_when_the_network_returns` | EA:test_send_without_network_is_queued_and_sent_later | done |
-| MSG-16 | A queued message goes out by radio when the radio comes up, without cellular, and the entry becomes a radio entry | `test_a_queued_message_goes_out_by_radio` | EA:test_without_cellular_and_without_mesh_it_waits | done |
+| MSG-16 | A queued text stays in the queue when the radio comes up (D-93) | `test_a_queued_text_stays_when_the_radio_comes_up` | EA:test_without_cellular_and_without_mesh_it_waits | done |
 | MSG-17 | The queue holds kOutboxSize (8); one more is refused with a notice | `test_the_queue_is_bounded` | EA:test_queue_is_bounded | done |
 | MSG-18 | A message waiting without any path does not keep the modem awake | `test_a_message_without_any_path_does_not_keep_the_modem_awake` | EA:test_waiting_message_without_any_path_does_not_block_sleep | done |
-| MSG-19 | A waiting message with a path counts as pending work | `test_a_message_with_a_path_is_pending_work` | EA:test_pending_message_wakes_the_modem | done |
+| MSG-19 | A waiting text is pending work while the modem is on | `test_a_waiting_text_is_pending_work_while_the_modem_is_on` | EA:test_pending_message_wakes_the_modem | done |
 | MSG-20 | Without radio attached everything works as before | `test_without_a_radio_everything_works_as_before` | EA:test_without_mesh_attached_everything_works_as_before | done |
 | MSG-21 | A profile without the radio never sends by radio | `test_a_profile_without_the_radio_never_sends_by_radio` | EA:test_persona_without_mesh_never_uses_it | done |
 | MSG-22 | A profile without the radio ignores incoming radio messages | `test_a_profile_without_the_radio_ignores_incoming_radio_messages` | EA:test_persona_without_mesh_ignores_incoming_mesh | done |
@@ -239,8 +239,7 @@ Tests in `test/test_messaging/`.
 | MSG-59 | The text of a dropped message is in the log cut clean at 120 characters, without control characters; an empty text has no text part | `test_the_text_of_a_dropped_message_is_in_the_log_cut_clean_and_without_control_characters` | — | done |
 | MSG-60 | While the radio runs, a radio message from anybody is stored and counted unread, whatever `[radio] peer` says (D-90) | `test_a_radio_message_from_anybody_is_stored_and_counted_unread` | — | done |
 | MSG-61 | A profile without the radio stores no radio message | `test_a_profile_without_the_radio_stores_no_radio_message` | — | done |
-| MSG-65 | A cellular-only text (the SOS, a reply to a query) never takes the radio, not even from the queue, and goes out when the network is back | `test_a_cellular_only_text_never_takes_the_radio_and_waits_for_the_network` | — | done |
-| MSG-66 | A queued text that cannot leave (cellular off, may not take the radio) is no work and keeps nothing awake | `test_a_text_that_cannot_leave_is_no_work` | — | done |
+| MSG-66 | A queued text is no work with cellular off, also when the radio runs, and keeps nothing awake | `test_a_text_that_cannot_leave_is_no_work` | — | done |
 | MSG-67 | Detaching the radio takes the reports it has already, marks every message still awaiting one unconfirmed with the notice and a log line, and the next radio's first report goes to its own message | `test_detaching_the_radio_takes_its_reports_and_marks_the_rest_unconfirmed` | — | done |
 | MSG-68 | Attaching the radio that is attached already changes nothing: its messages keep awaiting their reports | `test_attaching_the_same_radio_again_keeps_its_messages_awaiting_their_reports` | — | done |
 
@@ -523,7 +522,7 @@ Tests in `test/test_app_core/`.
 | APP-04 | An SOS in school time with the override | `test_an_sos_in_school_time_with_the_override` | — | done |
 | APP-05 | A remote query during an SOS | `test_a_remote_query_during_an_sos` | — | done |
 | APP-06 | The network dropping and returning | `test_the_network_dropping_and_returning` | — | done |
-| APP-07 | The radio starts on request and carries a message when cellular is off (cellular, else radio) | `test_the_radio_starts_on_request_and_carries_a_message_when_cellular_is_off` | — | done |
+| APP-07 | The radio starts on request; with cellular off a text still waits and a radio message goes out | `test_the_radio_starts_on_request_and_a_text_still_waits_for_the_network` | — | done |
 | APP-08 | Settings the child may change at run time (message vibration, how visible a remote query is) change the profile until restart | `test_run_time_settings_change_the_profile` | SC:test_options_toggle_message_vibration_and_volume, SC:test_status_screen_cycles_command_notice | done |
 | APP-09 | The time zone of the profile sets the clock's offset from the epoch, so school time stays on the wall clock across the change of the clocks | `test_the_clock_follows_the_time_zone` | — | done |
 | APP-10 | The core contains no sentence: every notice and system entry is a code | `test_the_core_produces_only_codes` | — | done |

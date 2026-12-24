@@ -83,7 +83,7 @@ A document marked "top" lives at the top of `docs/`, not in the folder, because 
 | [core/school-time.md](core/school-time.md) | school time on the clock and the emergency lift |
 | [core/time-zones.md](core/time-zones.md) | named time zones, summer-time rules, calendar arithmetic |
 | [core/calls.md](core/calls.md) | dialling rules, every call rejected in school time, ringing, why a call failed, volume |
-| [core/messaging.md](core/messaging.md) | messages in and out: remote queries first, cellular else radio else the queue, delivery reports, send failures |
+| [core/messaging.md](core/messaging.md) | messages in and out: remote queries first, a text by SMS or into the queue and never by radio, delivery reports, send failures |
 | [core/message-store.md](core/message-store.md) | the message history, its append-only log format, restoring and deleting |
 | [core/sms-command.md](core/sms-command.md) | the remote location query by SMS: trigger words, admin check, outcomes |
 | [core/emergency.md](core/emergency.md) | the SOS button and the reply to a location query as one search at a time; the receiver, school time, the outcome, the wording |

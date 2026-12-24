@@ -352,7 +352,7 @@ void test_a_message_goes_by_cellular() {
   TEST_ASSERT_EQUAL(0, r.messaging.pending());
 }
 
-void test_cellular_has_priority_over_the_radio() {
+void test_with_a_network_and_the_radio_a_text_goes_by_sms() {
   Rig r(withRadio());
   r.radioUp();
   TEST_ASSERT_TRUE(r.messaging.sendText(kParentOne, "On my way"));
@@ -361,53 +361,65 @@ void test_cellular_has_priority_over_the_radio() {
   TEST_ASSERT_TRUE(r.at(0).source == MsgSource::Sms);
 }
 
-void test_the_radio_takes_over_when_cellular_is_gone() {
+void test_a_text_never_takes_the_radio_and_waits_for_the_network() {
   Rig r(withRadio());
-  r.radioUp("Node One");
+  r.radioUp();
   r.networkLost();
   TEST_ASSERT_TRUE(r.messaging.sendText(kParentOne, "Pick me up"));
-  TEST_ASSERT_EQUAL(0, r.modem.sent().size());
-  TEST_ASSERT_EQUAL(1, r.radio.sent().size());
-  TEST_ASSERT_EQUAL_STRING("Pick me up", r.radio.sent()[0].text.c_str());
-  TEST_ASSERT_EQUAL_STRING("Node One", r.radio.sent()[0].peer.c_str());   // the radio's own contact, no phone number
-  TEST_ASSERT_EQUAL(0, r.messaging.pending());                           // nothing waits: it went out
-  TEST_ASSERT_TRUE(r.at(0).source == MsgSource::Radio);
-  TEST_ASSERT_FALSE(r.at(0).pending);
-  TEST_ASSERT_TRUE(r.noticeIs(NoticeKind::MessageSentRadio));
+  TEST_ASSERT_TRUE(r.noticeIs(NoticeKind::MessageWaiting));
+  r.messaging.poll();
+  TEST_ASSERT_EQUAL(0, r.radio.sent().size());            // not at once and not from the queue
+  TEST_ASSERT_EQUAL(1, r.messaging.pending());
+  TEST_ASSERT_TRUE(r.at(0).source == MsgSource::Sms);
+  TEST_ASSERT_TRUE(r.at(0).pending);
+  r.networkBack();
+  r.messaging.poll();
+  TEST_ASSERT_EQUAL(1, r.modem.sent().size());
+  TEST_ASSERT_EQUAL(0, r.radio.sent().size());
+  TEST_ASSERT_EQUAL(0, r.messaging.pending());
 }
 
-void test_cellular_off_uses_the_radio() {
+void test_with_cellular_off_a_text_waits_beside_a_running_radio() {
   Rig r(withRadio());
   r.radioUp();
   r.power.setEnabled(PowerDomain::Cellular, false);
   TEST_ASSERT_FALSE(r.messaging.registered());
   TEST_ASSERT_TRUE(r.messaging.sendText(kParentOne, "Arrived"));
-  TEST_ASSERT_EQUAL(0, r.modem.sent().size());
+  TEST_ASSERT_EQUAL(1, r.messaging.pending());
+  TEST_ASSERT_EQUAL(0, r.radio.sent().size());
+  TEST_ASSERT_TRUE(r.messaging.sendRadioText("Node One", "Is anybody there?"));   // what is written to a radio contact
   TEST_ASSERT_EQUAL(1, r.radio.sent().size());
 }
 
-void test_a_cellular_only_text_never_takes_the_radio_and_waits_for_the_network() {
+void test_a_queued_text_stays_when_the_radio_comes_up() {
   Rig r(withRadio());
-  r.radioUp();
   r.networkLost();
-  TEST_ASSERT_TRUE(r.messaging.sendText(kParentOne, "SOS", true));
-  TEST_ASSERT_EQUAL(0, r.radio.sent().size());
-  TEST_ASSERT_EQUAL(1, r.messaging.pending());
+  r.messaging.sendText(kParentOne, "Pick me up");
+  r.radioUp();
   r.messaging.poll();
-  TEST_ASSERT_EQUAL(0, r.radio.sent().size());            // not by the queue either
+  TEST_ASSERT_EQUAL(1, r.messaging.pending());
+  TEST_ASSERT_EQUAL(0, r.radio.sent().size());
+  TEST_ASSERT_TRUE(r.at(0).source == MsgSource::Sms);
+}
+
+void test_a_waiting_text_is_pending_work_while_the_modem_is_on() {
+  Rig r;
+  TEST_ASSERT_FALSE(r.messaging.hasWork());
+  r.networkLost();
+  r.messaging.sendText(kParentOne, "Hello");
+  TEST_ASSERT_TRUE(r.messaging.hasWork());
   r.networkBack();
   r.messaging.poll();
-  TEST_ASSERT_EQUAL(1, r.modem.sent().size());
-  TEST_ASSERT_EQUAL(0, r.messaging.pending());
+  TEST_ASSERT_FALSE(r.messaging.hasWork());               // and now it is out
 }
 
 void test_a_text_that_cannot_leave_is_no_work() {
   Rig r(withRadio());
   r.radioUp();
   r.power.setEnabled(PowerDomain::Cellular, false);
-  TEST_ASSERT_TRUE(r.messaging.sendText(kParentOne, "SOS", true));
+  TEST_ASSERT_TRUE(r.messaging.sendText(kParentOne, "Arrived"));
   TEST_ASSERT_EQUAL(1, r.messaging.pending());
-  TEST_ASSERT_FALSE(r.messaging.hasWork());               // cellular is off and the text may not take the radio
+  TEST_ASSERT_FALSE(r.messaging.hasWork());               // cellular is off, and the radio does not carry it
   r.power.setEnabled(PowerDomain::Cellular, true);
   TEST_ASSERT_TRUE(r.messaging.hasWork());
 }
@@ -436,23 +448,6 @@ void test_a_queued_message_goes_out_when_the_network_returns() {
   TEST_ASSERT_FALSE(r.at(0).pending);
   TEST_ASSERT_TRUE(r.at(0).source == MsgSource::Sms);
   TEST_ASSERT_TRUE(r.noticeIs(NoticeKind::MessageSent));         // "waits for network" does not stay
-}
-
-void test_a_queued_message_goes_out_by_radio() {
-  Rig r(withRadio());
-  r.networkLost();
-  r.messaging.sendText(kParentOne, "Pick me up");
-  TEST_ASSERT_EQUAL(1, r.messaging.pending());
-  r.radioUp();
-  r.messaging.poll();
-  TEST_ASSERT_EQUAL(0, r.messaging.pending());
-  TEST_ASSERT_EQUAL(1, r.radio.sent().size());
-  TEST_ASSERT_TRUE(r.at(0).source == MsgSource::Radio);          // the entry says how it left
-  TEST_ASSERT_FALSE(r.at(0).pending);
-  TEST_ASSERT_TRUE(r.noticeIs(NoticeKind::MessageSentRadio));
-  r.radio.confirm(true);                                         // and it is awaited like any radio message
-  r.messaging.poll();
-  TEST_ASSERT_TRUE(r.at(0).delivery == MsgDelivery::Confirmed);
 }
 
 void test_the_queue_is_bounded() {
@@ -484,18 +479,7 @@ void test_a_message_without_any_path_does_not_keep_the_modem_awake() {
   r.messaging.sendText(kParentOne, "Hello");
   TEST_ASSERT_TRUE(r.messaging.hasWork());                       // the modem is powered: it may register
   r.power.setEnabled(PowerDomain::Cellular, false);
-  TEST_ASSERT_FALSE(r.messaging.hasWork());                      // no modem, no radio: it cannot leave
-}
-
-void test_a_message_with_a_path_is_pending_work() {
-  Rig r(withRadio());
-  r.power.setEnabled(PowerDomain::Cellular, false);
-  r.messaging.sendText(kParentOne, "Hello");
-  TEST_ASSERT_FALSE(r.messaging.hasWork());
-  r.radioUp();
-  TEST_ASSERT_TRUE(r.messaging.hasWork());                       // the radio could carry it
-  r.messaging.poll();
-  TEST_ASSERT_FALSE(r.messaging.hasWork());                      // and now it is out
+  TEST_ASSERT_FALSE(r.messaging.hasWork());                      // no modem: it cannot leave
 }
 
 void test_without_a_radio_everything_works_as_before() {
@@ -596,7 +580,7 @@ void test_a_radio_message_is_marked_confirmed() {
   Rig r(withRadio());
   r.radioUp();
   r.networkLost();
-  r.messaging.sendText(kParentOne, "Pick me up");
+  r.messaging.sendRadioText("Node One", "Pick me up");
   TEST_ASSERT_TRUE(r.at(0).delivery == MsgDelivery::Unknown);    // no answer yet
   r.radio.confirm(true);
   r.messaging.poll();
@@ -608,7 +592,7 @@ void test_a_radio_message_without_confirmation_says_so() {
   Rig r(withRadio());
   r.radioUp();
   r.networkLost();
-  r.messaging.sendText(kParentOne, "Pick me up");
+  r.messaging.sendRadioText("Node One", "Pick me up");
   r.radio.confirm(false);
   r.messaging.poll();
   TEST_ASSERT_TRUE(r.at(0).delivery == MsgDelivery::Unconfirmed);
@@ -620,8 +604,8 @@ void test_two_radio_messages_keep_their_order() {
   Rig r(withRadio());
   r.radioUp();
   r.networkLost();
-  r.messaging.sendText(kParentOne, "first");
-  r.messaging.sendText(kParentOne, "second");
+  r.messaging.sendRadioText("Node One", "first");
+  r.messaging.sendRadioText("Node One", "second");
   r.radio.confirm(false);
   r.radio.confirm(true);
   r.messaging.poll();
@@ -643,7 +627,7 @@ void test_the_oldest_awaited_report_is_forgotten() {
   Rig r(withRadio());
   r.radioUp();
   r.networkLost();
-  for (size_t i = 0; i < Messaging::kAwaitingSize + 1; ++i) r.messaging.sendText(kParentOne, "m" + std::to_string(i));
+  for (size_t i = 0; i < Messaging::kAwaitingSize + 1; ++i) r.messaging.sendRadioText("Node One", "m" + std::to_string(i));
   for (size_t i = 0; i < Messaging::kAwaitingSize + 1; ++i) r.radio.confirm(true);
   r.messaging.poll();                                            // five reports, four awaited
   TEST_ASSERT_TRUE(r.at(0).delivery == MsgDelivery::Unknown);    // the oldest was forgotten: it stays unconfirmed
@@ -664,8 +648,8 @@ void test_detaching_the_radio_takes_its_reports_and_marks_the_rest_unconfirmed()
   Rig r(withRadio());
   r.radioUp();
   r.networkLost();
-  r.messaging.sendText(kParentOne, "first");
-  r.messaging.sendText(kParentOne, "second");
+  r.messaging.sendRadioText("Node One", "first");
+  r.messaging.sendRadioText("Node One", "second");
   TEST_ASSERT_TRUE(r.radio.confirm(true));                          // the radio has the first report, not yet taken
   r.messaging.setRadio(nullptr);
   TEST_ASSERT_TRUE(r.at(0).delivery == MsgDelivery::Confirmed);     // taken before the radio went
@@ -677,7 +661,7 @@ void test_detaching_the_radio_takes_its_reports_and_marks_the_rest_unconfirmed()
   next.setUp(true);
   next.addPeer("Node One", true, 0);
   r.messaging.setRadio(&next);
-  r.messaging.sendText(kParentOne, "third");
+  r.messaging.sendRadioText("Node One", "third");
   TEST_ASSERT_TRUE(next.confirm(true));
   r.messaging.poll();
   TEST_ASSERT_TRUE(r.at(2).delivery == MsgDelivery::Confirmed);     // its first report is its own message's
@@ -688,7 +672,7 @@ void test_attaching_the_same_radio_again_keeps_its_messages_awaiting_their_repor
   Rig r(withRadio());
   r.radioUp();
   r.networkLost();
-  r.messaging.sendText(kParentOne, "Pick me up");
+  r.messaging.sendRadioText("Node One", "Pick me up");
   r.messaging.setRadio(&r.radio);
   TEST_ASSERT_TRUE(r.at(0).delivery == MsgDelivery::Unknown);       // still awaited: the radio owes its report
   TEST_ASSERT_FALSE(r.noticeIs(NoticeKind::RadioUnconfirmed));
@@ -738,7 +722,7 @@ void test_sending_is_logged() {
   Rig q(withRadio());
   q.radioUp();
   q.networkLost();
-  q.messaging.sendText(kParentOne, "Radio now");
+  q.messaging.sendRadioText("Node One", "Radio now");
   TEST_ASSERT_TRUE(q.log.contains("(radio): Radio now"));
   Rig w;
   w.networkLost();
@@ -889,18 +873,17 @@ int main() {
   RUN_TEST(test_a_flood_from_a_stranger_leaves_the_history_untouched);
   RUN_TEST(test_a_dropped_sms_still_proves_the_modem_awake);
   RUN_TEST(test_a_message_goes_by_cellular);
-  RUN_TEST(test_cellular_has_priority_over_the_radio);
-  RUN_TEST(test_the_radio_takes_over_when_cellular_is_gone);
-  RUN_TEST(test_cellular_off_uses_the_radio);
+  RUN_TEST(test_with_a_network_and_the_radio_a_text_goes_by_sms);
   RUN_TEST(test_without_a_path_a_message_is_queued);
   RUN_TEST(test_a_queued_message_goes_out_when_the_network_returns);
-  RUN_TEST(test_a_queued_message_goes_out_by_radio);
-  RUN_TEST(test_a_cellular_only_text_never_takes_the_radio_and_waits_for_the_network);
+  RUN_TEST(test_a_text_never_takes_the_radio_and_waits_for_the_network);
+  RUN_TEST(test_with_cellular_off_a_text_waits_beside_a_running_radio);
+  RUN_TEST(test_a_queued_text_stays_when_the_radio_comes_up);
+  RUN_TEST(test_a_waiting_text_is_pending_work_while_the_modem_is_on);
   RUN_TEST(test_a_text_that_cannot_leave_is_no_work);
   RUN_TEST(test_the_queue_is_bounded);
   RUN_TEST(test_the_queue_goes_out_in_order_and_keeps_what_cannot_leave_yet);
   RUN_TEST(test_a_message_without_any_path_does_not_keep_the_modem_awake);
-  RUN_TEST(test_a_message_with_a_path_is_pending_work);
   RUN_TEST(test_without_a_radio_everything_works_as_before);
   RUN_TEST(test_a_profile_without_the_radio_never_sends_by_radio);
   RUN_TEST(test_a_profile_without_the_radio_ignores_incoming_radio_messages);

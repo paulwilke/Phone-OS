@@ -135,8 +135,8 @@ void test_a_radio_message_says_whether_it_arrived_and_an_sms_says_nothing() {
   page.rig.radio.confirm(true);
   page.rig.poll();
   page.letter('o');
-  TEST_ASSERT_TRUE(page.says("~ You  14:32 arrived", FontSize::Small) || page.says("~ You  14:32 arrived", FontSize::Small, true));
-  TEST_ASSERT_TRUE(page.saysEither("You  14:32", FontSize::Small));                // the SMS: no mark
+  TEST_ASSERT_TRUE(page.says("Radio \xC2\xB7 You  14:32 arrived", FontSize::Small) || page.says("Radio \xC2\xB7 You  14:32 arrived", FontSize::Small, true));
+  TEST_ASSERT_TRUE(page.saysEither("SMS \xC2\xB7 You  14:32", FontSize::Small));   // the SMS says nothing about arriving
   Page unconfirmed(ProfileBuilder().radio(true).freeText(true).build());
   unconfirmed.rig.radio.setUp(true);
   unconfirmed.rig.radio.addPeer("Node One", true, 0);
@@ -146,7 +146,7 @@ void test_a_radio_message_says_whether_it_arrived_and_an_sms_says_nothing() {
   unconfirmed.rig.radio.confirm(false);
   unconfirmed.rig.poll();
   unconfirmed.letter('o');
-  TEST_ASSERT_TRUE(unconfirmed.saysEither("~ You  14:32 unconfirmed", FontSize::Small));
+  TEST_ASSERT_TRUE(unconfirmed.saysEither("Radio \xC2\xB7 You  14:32 unconfirmed", FontSize::Small));
 }
 
 void test_a_radio_message_that_came_in_is_marked_and_named_by_its_radio_name() {
@@ -157,7 +157,55 @@ void test_a_radio_message_that_came_in_is_marked_and_named_by_its_radio_name() {
   page.rig.radio.deliver("Node One", "Over the air", 1);
   page.rig.poll();
   page.draw();
-  TEST_ASSERT_TRUE(page.says(std::string(kEnvelope) + " ~ Node One  14:32", FontSize::Small, true));
+  TEST_ASSERT_TRUE(page.says(std::string(kEnvelope) + " Radio \xC2\xB7 Node One  14:32", FontSize::Small, true));
+}
+
+void test_sms_and_radio_are_told_apart_in_the_list_and_in_the_message() {
+  Page page(ProfileBuilder().radio(true).build());
+  page.rig.radio.setUp(true);
+  page.rig.radio.addPeer("Node One", true, 0);
+  page.rig.core.setRadio(&page.rig.radio);
+  page.rig.modem.injectSms(kParentOne, "By sms", 1);
+  page.rig.poll();
+  page.rig.radio.deliver("Node One", "Over the air", 1);
+  page.rig.poll();
+  page.draw();
+  TEST_ASSERT_TRUE(page.saysEither(std::string(kEnvelope) + " Radio \xC2\xB7 Node One  14:32", FontSize::Small));
+  TEST_ASSERT_TRUE(page.saysEither(std::string(kEnvelope) + " SMS \xC2\xB7 Parent One  14:32", FontSize::Small));
+  page.key(Key::Select);
+  TEST_ASSERT_TRUE(page.says("Radio \xC2\xB7 14:32 from Node One", FontSize::Small));
+  page.key(Key::Back);
+  page.key(Key::Down);
+  page.key(Key::Select);
+  TEST_ASSERT_TRUE(page.says("SMS \xC2\xB7 14:32 from Parent One", FontSize::Small));
+}
+
+void test_a_radio_contact_with_a_parents_number_as_its_name_is_not_shown_as_the_parent() {
+  Page page(ProfileBuilder().radio(true).build());
+  page.rig.radio.setUp(true);
+  page.rig.radio.addPeer(kParentOne, true, 0);
+  page.rig.core.setRadio(&page.rig.radio);
+  page.rig.radio.deliver(kParentOne, "Come outside", 1);
+  page.rig.poll();
+  page.draw();
+  TEST_ASSERT_FALSE(page.saysEither(std::string(kEnvelope) + " Radio \xC2\xB7 Parent One  14:32", FontSize::Small));
+  page.key(Key::Select);
+  TEST_ASSERT_FALSE(page.says("Radio \xC2\xB7 14:32 from Parent One", FontSize::Small));
+}
+
+void test_a_long_number_is_whole_beside_the_word_for_its_way() {
+  const std::string number = "+" + std::string(15, '7');   // made, the longest a number can be
+  Page page(ProfileBuilder().radio(true).freeText(true).build());
+  Message m;
+  m.source = MsgSource::Sms;
+  m.dir = MsgDir::In;
+  m.time = page.rig.clock.epochUtc() - 30 * 86400;          // an earlier day: the date in front of the time
+  strncpy(m.peer, number.c_str(), sizeof m.peer - 1);
+  strncpy(m.text, "Hello", sizeof m.text - 1);
+  const_cast<MessageStore&>(page.rig.core.history()).add(m);
+  page.draw();
+  TEST_ASSERT_TRUE(page.saysEither(std::string(kEnvelope) + " SMS \xC2\xB7 " + number, FontSize::Small));
+  TEST_ASSERT_FALSE_MESSAGE(page.rig.frame.clipped(), page.rig.frame.describeClips().c_str());
 }
 
 // ---- entries of the device ----------------------------------------------------------------------------
@@ -561,6 +609,9 @@ int main(int, char**) {
   RUN_TEST(test_what_was_sent_is_in_the_other_list_with_what_became_of_it);
   RUN_TEST(test_a_radio_message_says_whether_it_arrived_and_an_sms_says_nothing);
   RUN_TEST(test_a_radio_message_that_came_in_is_marked_and_named_by_its_radio_name);
+  RUN_TEST(test_a_long_number_is_whole_beside_the_word_for_its_way);
+  RUN_TEST(test_sms_and_radio_are_told_apart_in_the_list_and_in_the_message);
+  RUN_TEST(test_a_radio_contact_with_a_parents_number_as_its_name_is_not_shown_as_the_parent);
   RUN_TEST(test_a_missed_call_is_worded_from_its_code_in_the_language_of_the_moment);
   RUN_TEST(test_an_entry_that_is_open_changes_its_words_when_the_language_changes);
   RUN_TEST(test_the_whole_entry_is_in_the_message_view_and_the_failed_location_reply_is_there_too);

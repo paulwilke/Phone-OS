@@ -63,7 +63,22 @@ MessageListScreen::Reply MessageListScreen::replyFor(const Message& m) const {
   return (profile.freeText || profile.contacts.find(m.peer) != nullptr) ? Reply::Write : Reply::None;
 }
 
-// "✉ Parent One  14:32 (waiting)": the marks, the name (shortened when the line is too long), the time.
+// "SMS · " or "Radio · ": the two are never mixed up (D-93). Where the parents did not allow the radio everything is
+// an SMS, and nothing needs saying.
+std::string MessageListScreen::kind(const Message& m) {
+  if (m.source == MsgSource::Radio) return t().get("messages.radio") + " \xC2\xB7 ";
+  if (m.source == MsgSource::Sms && context().app.profile().radioAllowed) return t().get("messages.sms") + " \xC2\xB7 ";
+  return std::string();
+}
+
+// A radio contact is called what the radio calls it, never looked up in the book: anybody can give a node the number
+// of a parent as its name, and it would stand there under the parent's name.
+std::string MessageListScreen::nameOf(const Message& m) {
+  if (m.source == MsgSource::Radio) return m.peer[0] ? std::string(m.peer) : t().get("peer.unknown");
+  return wording::peerName(m.peer, context().app.profile().contacts, t());
+}
+
+// "✉ SMS · Parent One  14:32 (waiting)": the marks, the name (shortened when the line is too long), the time.
 std::string MessageListScreen::head(const Message& m, bool forRow, int width) {
   const Font& small = font(FontSize::Small);
   const AppCore::State::WallClock at = app().wallClockOf(m.time);
@@ -72,16 +87,20 @@ std::string MessageListScreen::head(const Message& m, bool forRow, int width) {
   std::string lead;
   if (forRow) {
     if (!m.read && m.dir == MsgDir::In) lead += std::string(symbol::kEnvelope) + " ";
-    if (m.source == MsgSource::Radio) lead += "~ ";
     if (m.source == MsgSource::System) lead += "! ";
   }
+  lead += kind(m);
   if (m.source == MsgSource::System) return lead + time;
   const phone::ContactBook& book = context().app.profile().contacts;
-  const std::string name = m.dir == MsgDir::In ? wording::peerName(m.peer, book, t()) : t().get("messages.you");
+  const std::string name = m.dir == MsgDir::In ? nameOf(m) : t().get("messages.you");
   const bool isNumber = m.dir == MsgDir::In && book.find(m.peer) == nullptr && m.peer[0] != '\0' && m.source != MsgSource::Radio;
   const std::string rest = "  " + time + marks;
   const int room = width - 8 - text::width(small, lead + rest);
-  return lead + (isNumber ? name : text::ellipsize(small, name, room)) + rest;
+  if (isNumber) {
+    // A number is never shortened: where it leaves no room for the time, the open message has the time.
+    return lead + name + (text::width(small, name) <= room ? rest : marks);
+  }
+  return text::ellipsize(small, lead + text::ellipsize(small, name, room) + rest, width - 8);
 }
 
 std::string MessageListScreen::body(const Message& m) {
@@ -103,7 +122,7 @@ size_t MessageListScreen::rowsOnShow(const Rect& area) {
   return rows > 0 ? static_cast<size_t>(rows) : 1;
 }
 
-// "14:32 from Parent One" with the marks of an outgoing message; the name is shortened inside the
+// "SMS · 14:32 from Parent One" with the marks of an outgoing message; the name is shortened inside the
 // line, a number is not.
 std::string MessageListScreen::detailHead(const Message& m, int width) {
   const Font& small = font(FontSize::Small);
@@ -111,16 +130,17 @@ std::string MessageListScreen::detailHead(const Message& m, int width) {
   if (m.source == MsgSource::System) return time;
   const phone::ContactBook& book = context().app.profile().contacts;
   const char* key = m.dir == MsgDir::In ? "messages.from" : "messages.to";
-  std::string name = wording::peerName(m.peer, book, t());
+  std::string name = nameOf(m);
+  const std::string lead = kind(m);
   const std::string marks = deliveryMarks(m, t());
   std::string line = t().get(key, {{"time", time.c_str()}, {"name", name.c_str()}});
   const bool isNumber = book.find(m.peer) == nullptr && m.peer[0] != '\0' && m.source != MsgSource::Radio;
-  if (!isNumber && text::width(small, line + marks) > width - 8) {
-    const int room = width - 8 - text::width(small, t().get(key, {{"time", time.c_str()}, {"name", ""}}) + marks);
+  if (!isNumber && text::width(small, lead + line + marks) > width - 8) {
+    const int room = width - 8 - text::width(small, t().get(key, {{"time", time.c_str()}, {"name", ""}}) + lead + marks);
     name = text::ellipsize(small, name, room);
     line = t().get(key, {{"time", time.c_str()}, {"name", name.c_str()}});
   }
-  return line + marks;
+  return lead + line + marks;
 }
 
 // The text of a message lies between its head and the hint about deleting.

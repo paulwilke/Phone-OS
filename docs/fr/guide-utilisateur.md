@@ -103,7 +103,7 @@ La puce de mesure de la batterie est livrée avec une mauvaise taille de batteri
 
 ## Pas de réseau, pas de SIM
 
-- **Pas de réseau** ("Pas de réseau" sur l'écran verrouillé et sous **Réseau**) : un appel est refusé avec l'avis "Pas de réseau" ; un texto attend dans une file de huit ("Message en attente de réseau") et part quand le réseau revient ; un SOS dit "Non envoyé" et peut être réessayé, et la radio est utilisée si elle est activée.
+- **Pas de réseau** ("Pas de réseau" sur l'écran verrouillé et sous **Réseau**) : un appel est refusé avec l'avis "Pas de réseau" ; un texto attend dans une file de huit ("Message en attente de réseau") et part quand le réseau revient ; un SOS dit "Non envoyé" et peut être réessayé. Un texto ne part jamais par radio : un message radio s'écrit sur la page **Radio** ou en réponse à un autre, et là où la radio est autorisée, chaque message indique "SMS" ou "Radio".
 - **Pas de SIM** (**Réseau** dit "SIM : pas de carte" et "Il n'y a pas de carte SIM dans l'appareil.") : l'appareil ne peut ni appeler ni envoyer de textos. Une SIM qui demande son PIN dit "PIN manquant" : le PIN est `sim_pin` dans `secrets.toml`, et l'appareil l'essaie une fois par démarrage. Si le PIN était faux ("PIN faux"), ne pas redémarrer avant qu'il soit juste : trois essais ratés bloquent la SIM, et seul le PUK de l'opérateur peut alors la sauver ("verrouillée").
 - **SMS seulement** et "appels pas prêts" signifient que le réseau n'autorise pas les appels pour cette SIM, ou ne les a pas encore rendus prêts ; les textos fonctionnent.
 

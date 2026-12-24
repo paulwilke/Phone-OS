@@ -85,7 +85,7 @@ public:
   struct Host {
     virtual ~Host() = default;
     virtual bool readFix(GnssFix& out) = 0;
-    // Cellular, else radio, else the queue. False when not even queueing worked.
+    // By SMS, or into the queue until there is a network. False when not even queueing worked.
     virtual bool sendText(const char* peer, const std::string& text) = 0;
     // The last position the receiver had before this search, whoever asked for it, and its age in
     // seconds; false when there has been none since the device started.

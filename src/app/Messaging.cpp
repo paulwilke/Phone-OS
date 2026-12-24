@@ -41,17 +41,9 @@ void Messaging::configure(const std::vector<std::string>& triggers) {
   command_.setConfig(config);
 }
 
-// A queued text that may take the radio can leave when the radio is usable; one that is cellular only needs
-// the modem. With the modem on (also during the radio's emergency, D-64) a queued text is work and keeps the
-// device awake until it has left; with cellular switched off by the child, a text that cannot leave is none.
-bool Messaging::hasWork() {
-  if (outbox_.empty()) return false;
-  if (power_.isEnabled(PowerDomain::Cellular)) return true;
-  if (!radioUsable()) return false;
-  for (const Waiting& w : outbox_)
-    if (!w.cellularOnly) return true;
-  return false;
-}
+// A waiting text leaves by SMS only, so it is work while the modem is on (also during the radio's emergency, D-64)
+// and keeps the device awake until it has left; with cellular switched off it cannot leave and is none.
+bool Messaging::hasWork() { return !outbox_.empty() && power_.isEnabled(PowerDomain::Cellular); }
 
 bool Messaging::radioUsable() { return radio_ != nullptr && profile_.radioAllowed && radio_->ready(); }
 
@@ -133,18 +125,8 @@ void Messaging::recordCommand(const CommandRecord& rec, CommandNotice notice) {
   if (notice == CommandNotice::Notify) notices_.set(refused ? NoticeKind::QueryRefused : NoticeKind::LocationQueried, rec.phone);
 }
 
-// Cellular first, then the radio. The radio has no phone numbers, only contact names: the
-// recipient is the radio's own default contact, so none is passed.
-bool Messaging::deliver(const std::string& peer, const std::string& text, bool cellularOnly, MsgSource& path) {
-  if (registered() && modem_.sendSms(phone::dialable(peer, profile_.contacts.countryCode()), text)) {
-    path = MsgSource::Sms;
-    return true;
-  }
-  if (!cellularOnly && radioUsable() && radio_->send(std::string(), text)) {
-    path = MsgSource::Radio;
-    return true;
-  }
-  return false;
+bool Messaging::sendSms(const std::string& peer, const std::string& text) {
+  return registered() && modem_.sendSms(phone::dialable(peer, profile_.contacts.countryCode()), text);
 }
 
 void Messaging::awaitReport(uint32_t seq) {
@@ -153,29 +135,25 @@ void Messaging::awaitReport(uint32_t seq) {
   awaiting_.push_back(seq);
 }
 
-bool Messaging::sendText(const std::string& peer, const std::string& text, bool cellularOnly) {
+bool Messaging::sendText(const std::string& peer, const std::string& text) {
   // A text the modem would refuse for ever must not sit in the queue keeping the device awake.
   if (peer.empty() || text.empty() || text.size() > kMaxSmsBytes) return false;
 
-  MsgSource path = MsgSource::Sms;
-  if (deliver(peer, text, cellularOnly, path)) {
-    const uint32_t seq = record(path, MsgDir::Out, peer, text);
-    if (path == MsgSource::Radio) {
-      awaitReport(seq);
-      notices_.set(NoticeKind::MessageSentRadio);
-    }
-    log_.log("Message sent to " + nameOf(peer) + (path == MsgSource::Radio ? " (radio): " : " (SMS): ") + text.substr(0, 60));
+  if (sendSms(peer, text)) {
+    record(MsgSource::Sms, MsgDir::Out, peer, text);
+    log_.log("Message sent to " + nameOf(peer) + " (SMS): " + text.substr(0, 60));
     return true;
   }
 
-  // No path: wait until one comes back.
+  // No network: wait until one comes back. Never the radio: it knows no phone numbers, and whoever it reaches is
+  // not the one the text is for (D-93).
   if (outbox_.size() >= kOutboxSize) {
     notices_.set(NoticeKind::QueueFull);
     return false;
   }
   const uint32_t seq = record(MsgSource::Sms, MsgDir::Out, peer, text, true);
-  outbox_.push_back({peer, text, seq, cellularOnly});
-  log_.log("Message waiting: no network and no radio, queued");
+  outbox_.push_back({peer, text, seq});
+  log_.log("Message waiting: no network, queued");
   notices_.set(NoticeKind::MessageWaiting);
   return true;
 }
@@ -196,25 +174,19 @@ bool Messaging::sendRadioText(const std::string& peer, const std::string& text) 
 void Messaging::flushQueue() {
   if (outbox_.empty()) return;
 
-  size_t sent = 0, viaRadio = 0;
+  bool sent = false;
   std::deque<Waiting> kept;
   for (Waiting& w : outbox_) {
-    MsgSource path = MsgSource::Sms;
-    if (deliver(w.peer, w.text, w.cellularOnly, path)) {
-      store_.markSent(w.seq, path);
-      ++sent;
-      if (path == MsgSource::Radio) {
-        awaitReport(w.seq);
-        ++viaRadio;
-      }
+    if (sendSms(w.peer, w.text)) {
+      store_.markSent(w.seq, MsgSource::Sms);
+      sent = true;
     } else {
       kept.push_back(std::move(w));
     }
   }
   outbox_ = std::move(kept);
   // Say that what was waiting is out: the old "waits for network" must not stay on the screen.
-  if (viaRadio) notices_.set(NoticeKind::MessageSentRadio);
-  else if (sent) notices_.set(NoticeKind::MessageSent);
+  if (sent) notices_.set(NoticeKind::MessageSent);
 }
 
 // Reports are matched by position, so a message left awaiting a report of a radio that is gone would take the
