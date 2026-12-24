@@ -1074,13 +1074,13 @@ Consequences: Without a network a text no longer leaves by radio on its own: who
 Verified: host-tested (`test_messaging`, `test_app_core`, `test_screen_messages`, `test_screen_compose`); not verified on the device
 
 ## D-94: What waits is not lost to the radio page, an SOS always finds a place in the queue, and a lift does not depend on the clock
-Date: 2026-12-24   Status: open
-Decided by: agent (waiting for the owner's confirmation)
+Date: 2026-12-24   Status: decided in (2), (3) and the words of `sos.failed-detail`; (1) open
+Decided by: agent ((2), (3) and the words confirmed by owner on 2026-12-24; (1) waiting for the owner's confirmation)
 
 Context: A review of D-89 to D-93 together, before they were merged, found three things that each of them alone did not show. (1) After a radio message the radio page came back with its first row selected, "Radio off (restart)"; a second Enter restarted the device at once, and what waits for the network is in memory only: an SOS text would have been lost without a word. (2) Since a text no longer takes the radio (D-93), eight waiting texts of the child fill the queue, and an SOS after them was refused. (3) An SOS in school time lifts the lock until a moment of the clock; with a year mistyped by hand (D-92) and corrected by the network, that moment was a year away and school time never locked again until a restart.
 Options: (1) Ask before the restart; keep the queue on the card (a "Pick me up" could leave days later); stop the radio without a restart, as the end of the SOS does. (2) Push a text of the child out (it was promised to go); places of its own. (3) Drop the lift when the clock changes (the parents could not call back); count it on the uptime.
 Decision: (1) "Radio off" stops the radio without a restart, is not offered during the SOS's radio emergency ("End SOS" is the way, D-62), and after writing the contact is selected. (2) The text of an emergency or a pickup has eight places of its own and leaves first. (3) The lift is counted on the uptime.
-Reason: Each keeps a promise already made with the least change.
+Reason: Each keeps a promise already made with the least change. The owner said on the same day that the SOS stays as it is built apart from these three, and that the emergency mode is a separate thing.
 Consequences: Each start of the radio leaves about 5 KB of memory until the next restart (open point 9), which the restart of the radio page used to give back. The queue is still in memory: a restart from another page, or an empty battery, loses what waits. `RadioScreen`, `Messaging`, `Emergency`, `SchoolTime`, `AppCore::switchRadioOff`; the words `radio.stop` and `sos.failed-detail`; also in `device/MeshCoreRadio.cpp`: a contact heard before the time was known shows no age instead of seven years.
 Verified: host-tested (`test_screen_radio`, `test_messaging`, `test_emergency`, `test_school_time`); compiled (`device/`); not verified on the device
 
