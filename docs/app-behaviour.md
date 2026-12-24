@@ -246,6 +246,9 @@ Tests in `test/test_messaging/`.
 | MSG-68 | Attaching the radio that is attached already changes nothing: its messages keep awaiting their reports | `test_attaching_the_same_radio_again_keeps_its_messages_awaiting_their_reports` | — | done |
 | MSG-69 | The text of an emergency has places of its own when the child's texts fill the queue, and leaves before them (D-94) | `test_an_emergency_text_has_places_of_its_own_and_leaves_first` | — | done |
 | MSG-70 | The places for an emergency are bounded too | `test_the_places_for_an_emergency_are_bounded_too` | — | done |
+| MSG-71 | A radio message vibrates the message pattern, once for what came together (D-95) | `test_a_radio_message_vibrates_like_an_sms` | — | done |
+| MSG-72 | With message vibration off a radio message is stored and does not vibrate | `test_a_radio_message_does_not_vibrate_with_message_vibration_off` | — | done |
+| MSG-73 | In school time a radio message does not vibrate, whatever name it carries, until an emergency lifts the lock | `test_in_school_time_a_radio_message_does_not_vibrate_until_an_emergency_lifts_it` | — | done |
 
 ## Dropped lines
 
