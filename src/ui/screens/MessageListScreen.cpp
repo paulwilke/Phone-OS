@@ -151,7 +151,8 @@ void MessageListScreen::drawHint(Display& display, const Rect& area) {
 }
 
 size_t MessageListScreen::rowsOnShow(const Rect& area) {
-  const int rows = (area.h - headerHeight(area) - hintHeight(area)) / rowHeight();
+  // The last row's dividing line and the empty top line of the hint share a pixel: five rows fit, as without the hint.
+  const int rows = (area.h - headerHeight(area) - hintHeight(area) + 1) / rowHeight();
   return rows > 0 ? static_cast<size_t>(rows) : 1;
 }
 

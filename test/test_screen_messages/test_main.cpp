@@ -509,6 +509,8 @@ void test_deleting_at_the_end_of_a_long_list_keeps_the_rows_filled() {
   for (int i = 0; i < 4; ++i) page.letter('x');
   TEST_ASSERT_TRUE(page.says("Number 5", FontSize::Text, true));
   for (const char* above : {"Number 6", "Number 7", "Number 8", "Number 9"}) TEST_ASSERT_TRUE_MESSAGE(page.says(above, FontSize::Text), above);
+  TEST_ASSERT_TRUE(page.says("X: delete message", FontSize::Small));     // five rows and the hint, nothing drawn over the other
+  TEST_ASSERT_FALSE_MESSAGE(page.rig.frame.clipped(), page.rig.frame.describeClips().c_str());
 }
 
 void test_an_unread_message_and_an_entry_of_the_device_go_with_one_press_too() {
