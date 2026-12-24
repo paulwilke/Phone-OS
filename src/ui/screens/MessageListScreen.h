@@ -5,9 +5,13 @@
 //   list      two lines a row: who and when (and the marks), under it the start of the text
 //   message   the whole text, wrapped, scrolled by the arrows, with Reply or Call back
 //
+//   delete    "Not read yet. Delete?" with Keep and Delete, only for a message that has not been read
+//
 // **X deletes at once** (D-97), the selected message in the list and the open one, without a question; the list
-// stays with the next older message selected, so that many go by pressing X again. The selection is a message and
-// not a row: one that arrives while the child looks at the list or reads is never the one X hits.
+// stays with the next older message selected, so that many go by pressing X again. Only a message in the list that
+// has not been read (the one marked "✉") is asked about first; another X does not answer the question, so going
+// through the list with X stops there. The selection is a message and not a row: one that arrives while the child
+// looks at the list or reads is never the one X hits.
 //
 // **Entries of the device are worded from codes** (`wording::systemEntry`), so a missed call
 // yesterday reads in today's language, and a contact renamed since is renamed in it. They are marked
@@ -43,7 +47,7 @@ public:
   void onEnter() override;
 
   // For tests: the state of the page.
-  enum class Mode { List, Message };
+  enum class Mode { List, Message, Delete };
   Mode mode() const { return mode_; }
   bool showingSent() const { return sent_; }
 

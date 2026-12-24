@@ -24,6 +24,9 @@ std::string deliveryMarks(const Message& m, i18n::Translator& t) {
   return std::string();
 }
 
+// Not read yet: what the row marks with the envelope, and what X asks about before deleting (D-97).
+bool isUnread(const Message& m) { return !m.read && m.dir == MsgDir::In; }
+
 }  // namespace
 
 void MessageListScreen::onEnter() {
@@ -102,7 +105,7 @@ std::string MessageListScreen::head(const Message& m, bool forRow, int width) {
   const std::string marks = deliveryMarks(m, t());
   std::string lead;
   if (forRow) {
-    if (!m.read && m.dir == MsgDir::In) lead += std::string(symbol::kEnvelope) + " ";
+    if (isUnread(m)) lead += std::string(symbol::kEnvelope) + " ";
     if (m.source == MsgSource::System) lead += "! ";
   }
   lead += kind(m);
@@ -190,6 +193,21 @@ void MessageListScreen::draw(Display& display, const Rect& area) {
   follow();
   const std::vector<const Message*> list = visible();
 
+  if (mode_ == Mode::Delete) {
+    // The question, and under it the message as its row says it: who, when and the start of the text.
+    const Message& m = *selected();
+    const std::string title = t().get("messages.delete-title");
+    int y = area.y + 8;
+    for (std::string_view line : text::wrap(body_, title, area.w - 8)) {
+      text::draw(display, body_, area.x + 4, y, line);
+      y += body_.lineHeight();
+    }
+    y += 6;
+    text::draw(display, small, area.x + 4, y, head(m, true, area.w));
+    text::draw(display, body_, area.x + 4, y + small.lineHeight(), text::ellipsize(body_, body(m), area.w - 8));
+    return;
+  }
+
   if (mode_ == Mode::Message) {
     const Message& m = *selected();
     int y = area.y;
@@ -245,7 +263,7 @@ void MessageListScreen::draw(Display& display, const Rect& area) {
 
 SoftKeys MessageListScreen::keys() {
   SoftKeys keys;
-  keys.back = t().get("key.back");
+  keys.back = t().get(mode_ == Mode::Delete ? "messages.keep" : "key.back");
   const std::vector<const Message*> list = visible();
   switch (mode_) {
     case Mode::List:
@@ -260,6 +278,7 @@ SoftKeys MessageListScreen::keys() {
         if (r == Reply::Call) keys.action = t().get("messages.call-back");
       }
       break;
+    case Mode::Delete: keys.action = t().get("key.delete"); break;
   }
   return keys;
 }
@@ -297,8 +316,23 @@ bool MessageListScreen::onInput(const Input& input, const Rect& area) {
 
   // The key meant a message that is gone since the last picture: it does nothing to another one.
   if (!stillThere && !list.empty() && (hasX || input.isKey(Key::Select))) return true;
+
+  if (mode_ == Mode::Delete) {
+    if (input.isKey(Key::Select)) {
+      remove();
+      return true;
+    }
+    if (input.isKey(Key::Back)) {
+      mode_ = Mode::List;
+      return true;
+    }
+    return false;   // X too: pressed again and again, it stops at a message nobody has read
+  }
+
   if (hasX && !list.empty()) {
-    remove();   // one press, no question (D-97)
+    // One press, no question (D-97), except for a message in the list that has not been read. An open one has been.
+    if (mode_ == Mode::List && isUnread(*selected())) mode_ = Mode::Delete;
+    else remove();
     return true;
   }
 
