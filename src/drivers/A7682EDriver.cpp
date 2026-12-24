@@ -181,6 +181,7 @@ void A7682EDriver::onRestart() {
   cmtiPending_.clear();
   drainInboxPending_ = false;
   asleep_ = sleepPending_ = wakePending_ = false;
+  shutdownPending_ = shuttingDown_;   // AT+CPOF went with the restart: the modem is still to be switched off
   transport_.setDtr(false);
   reader_.reset();
   job_ = Job::None;
@@ -1359,8 +1360,9 @@ void A7682EDriver::poll() {
   for (int c = transport_.read(); c >= 0; c = transport_.read())
     if (reader_.feed((char)c)) onLine(reader_.line());
 
-  // 2. After switching on, wait until the modem answers.
-  if (state_ == ModemState::PoweringOn && waitUntil_.expired(transport_.now())) {
+  // 2. After switching on, wait until the modem answers. Not when it is switched off meanwhile: the start would run
+  // over the job that switches it off, and nothing would end that any more.
+  if (state_ == ModemState::PoweringOn && !shuttingDown_ && waitUntil_.expired(transport_.now())) {
     waitUntil_.clear();
     setState(ModemState::Initializing);
     startJob(Job::Init);
