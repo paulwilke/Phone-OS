@@ -76,6 +76,8 @@ void test_the_newest_message_is_first_and_unread_ones_are_marked() {
   Page page;
   page.receive(kParentOne, "Older message");
   page.receive(kParentTwo, "Newer message");
+  TEST_ASSERT_TRUE(page.says("Older message", FontSize::Text, true));   // what arrives does not take the selection
+  page.key(Key::Up);
   const Rect newer = shows::where(page.rig.frame, "Newer message", FontSize::Text, kContent, true).value();   // selected: first
   const Rect older = shows::where(page.rig.frame, "Older message", FontSize::Text, kContent).value();
   TEST_ASSERT_TRUE(newer.y < older.y);
@@ -99,6 +101,7 @@ void test_reading_a_message_marks_the_history_read() {
 void test_the_selection_moves_and_the_window_follows_in_a_long_list() {
   Page page;
   for (int i = 1; i <= 9; ++i) page.receive(kParentOne, ("Message number " + std::to_string(i)).c_str());
+  for (int i = 0; i < 8; ++i) page.key(Key::Up);                                 // the newest
   TEST_ASSERT_TRUE(page.saysEither("Message number 9", FontSize::Text));
   TEST_ASSERT_FALSE(page.saysEither("Message number 1", FontSize::Text));        // behind the window
   for (int i = 0; i < 8; ++i) page.key(Key::Down);
@@ -172,6 +175,7 @@ void test_sms_and_radio_are_told_apart_in_the_list_and_in_the_message() {
   page.draw();
   TEST_ASSERT_TRUE(page.saysEither(std::string(kEnvelope) + " Radio \xC2\xB7 Node One  14:32", FontSize::Small));
   TEST_ASSERT_TRUE(page.saysEither(std::string(kEnvelope) + " SMS \xC2\xB7 Parent One  14:32", FontSize::Small));
+  page.key(Key::Up);
   page.key(Key::Select);
   TEST_ASSERT_TRUE(page.says("Radio \xC2\xB7 14:32 from Node One", FontSize::Small));
   page.key(Key::Back);
@@ -423,47 +427,182 @@ void test_nothing_is_offered_for_an_outgoing_message() {
 
 // ---- delete ----------------------------------------------------------------------------------------------------------
 
-void test_x_asks_first_and_keep_changes_nothing() {
-  Page page;
-  page.receive(kParentOne, "Keep me");
-  page.letter('x');
-  TEST_ASSERT_TRUE(page.screen.mode() == MessageListScreen::Mode::Delete);
-  TEST_ASSERT_TRUE(page.says("Delete this message?", FontSize::Text));
-  TEST_ASSERT_EQUAL_STRING("Keep", page.screen.softKeys().back.c_str());
-  TEST_ASSERT_EQUAL_STRING("Delete", page.screen.softKeys().action.c_str());
-  page.key(Key::Back);
-  TEST_ASSERT_TRUE(page.screen.mode() == MessageListScreen::Mode::List);
-  TEST_ASSERT_EQUAL(1, page.rig.core.history().count());
+// The names of the texts left in the list on show, newest first.
+std::string left(Page& page, MsgDir dir = MsgDir::In) {
+  std::string out;
+  const MessageStore& store = page.rig.core.history();
+  for (size_t i = store.count(); i-- > 0;)
+    if (store.at(i).dir == dir) out += std::string(out.empty() ? "" : ",") + store.at(i).text;
+  return out;
 }
 
-void test_delete_removes_the_message_and_the_selection_stays_in_the_list() {
+void test_one_press_of_x_in_the_list_deletes_and_the_next_message_is_selected() {
   Page page;
-  page.receive(kParentOne, "First");
-  page.receive(kParentOne, "Second");
-  page.receive(kParentOne, "Third");
+  for (const char* text : {"First", "Second", "Third", "Fourth"}) page.receive(kParentOne, text);
+  page.rig.core.markAllRead();
+  for (int i = 0; i < 4; ++i) page.key(Key::Up);                    // the newest
   page.key(Key::Down);
-  page.key(Key::Down);                                              // the oldest
+  TEST_ASSERT_TRUE(page.says("X: delete message", FontSize::Small));
   page.letter('x');
-  page.key(Key::Select);
-  TEST_ASSERT_EQUAL(2, page.rig.core.history().count());
+  TEST_ASSERT_EQUAL_STRING("Fourth,Second,First", left(page).c_str());
   TEST_ASSERT_TRUE(page.screen.mode() == MessageListScreen::Mode::List);
-  TEST_ASSERT_TRUE(page.saysEither("Second", FontSize::Text));       // the selection moved up to the last one left
-  TEST_ASSERT_FALSE(page.saysEither("First", FontSize::Text));
-}
-
-void test_deleting_from_the_message_view_returns_to_the_list_and_keep_returns_to_the_message() {
-  Page page;
-  page.receive(kParentOne, "To read");
-  page.key(Key::Select);
+  TEST_ASSERT_TRUE(page.says("Second", FontSize::Text, true));      // the next older one is selected
   page.letter('X');
-  page.key(Key::Back);
-  TEST_ASSERT_TRUE(page.screen.mode() == MessageListScreen::Mode::Message);
+  TEST_ASSERT_EQUAL_STRING("Fourth,First", left(page).c_str());
+  page.letter('x');                                                 // the last row: the one above is selected then
+  TEST_ASSERT_EQUAL_STRING("Fourth", left(page).c_str());
+  TEST_ASSERT_TRUE(page.says("Fourth", FontSize::Text, true));
   page.letter('x');
-  page.key(Key::Select);
-  TEST_ASSERT_TRUE(page.screen.mode() == MessageListScreen::Mode::List);
   TEST_ASSERT_EQUAL(0, page.rig.core.history().count());
   TEST_ASSERT_TRUE(page.says("No messages", FontSize::Text));
-  page.letter('x');                                                 // nothing to delete
+  TEST_ASSERT_FALSE(page.says("X: delete message", FontSize::Small));   // nothing to delete, and nothing said
+  page.letter('x');
+  TEST_ASSERT_TRUE(page.screen.mode() == MessageListScreen::Mode::List);
+}
+
+void test_x_in_the_open_message_deletes_it_and_returns_to_the_list() {
+  Page page;
+  page.receive(kParentOne, "Older");
+  page.receive(kParentOne, "To read");
+  page.key(Key::Up);
+  page.key(Key::Select);
+  page.letter('x');
+  TEST_ASSERT_TRUE(page.screen.mode() == MessageListScreen::Mode::List);
+  TEST_ASSERT_EQUAL_STRING("Older", left(page).c_str());
+  TEST_ASSERT_TRUE(page.says("Older", FontSize::Text, true));
+}
+
+void test_a_message_that_arrives_is_never_the_one_x_hits() {
+  Page page;
+  page.receive(kParentOne, "On show");
+  page.rig.core.markAllRead();
+  page.rig.modem.injectSms(kParentTwo, "Just came", 1);
+  page.rig.poll();                                                  // no picture since: the child sees "On show" selected
+  page.letter('x');
+  TEST_ASSERT_EQUAL_STRING("Just came", left(page).c_str());
+  TEST_ASSERT_EQUAL(1, page.rig.core.state().unread);
+}
+
+void test_a_message_that_arrives_does_not_replace_the_open_one() {
+  Page page;
+  page.receive(kParentOne, "Reading this");
+  page.key(Key::Select);
+  page.receive(kGrandma, "Just came");
+  TEST_ASSERT_TRUE(page.says("Reading this", FontSize::Text));
+  TEST_ASSERT_FALSE(page.says("Just came", FontSize::Text));
+  page.key(Key::Select);                                            // Reply goes to who wrote the open one
+  TEST_ASSERT_EQUAL_STRING(kParentOne, page.rig.session.recipient.c_str());
+  page.letter('x');
+  TEST_ASSERT_EQUAL_STRING("Just came", left(page).c_str());
+}
+
+void test_x_for_a_message_the_history_has_dropped_deletes_no_other() {
+  for (const bool open : {false, true}) {
+    Page page;
+    for (size_t i = 0; i < MessageStore::kCapacity; ++i) page.receive(kParentOne, ("Number " + std::to_string(i)).c_str());
+    for (size_t i = 0; i < MessageStore::kCapacity; ++i) page.key(Key::Down);
+    if (open) page.key(Key::Select);
+    page.rig.core.markAllRead();
+    page.rig.modem.injectSms(kParentTwo, "Just came", 1);           // the full history drops its oldest, the selected one
+    page.rig.poll();
+    page.letter('x');
+    TEST_ASSERT_EQUAL(MessageStore::kCapacity, page.rig.core.history().count());
+    TEST_ASSERT_TRUE(page.screen.mode() == MessageListScreen::Mode::List);
+    TEST_ASSERT_TRUE(page.says("Number 1", FontSize::Text, true));  // now it is on show, and X means it
+    page.letter('x');
+    TEST_ASSERT_EQUAL(MessageStore::kCapacity - 1, page.rig.core.history().count());
+  }
+}
+
+void test_deleting_at_the_end_of_a_long_list_keeps_the_rows_filled() {
+  Page page;
+  for (int i = 1; i <= 9; ++i) page.receive(kParentOne, ("Number " + std::to_string(i)).c_str());
+  page.rig.core.markAllRead();
+  for (int i = 0; i < 9; ++i) page.key(Key::Down);                  // "Number 1", the last row
+  for (int i = 0; i < 4; ++i) page.letter('x');
+  TEST_ASSERT_TRUE(page.says("Number 5", FontSize::Text, true));
+  for (const char* above : {"Number 6", "Number 7", "Number 8", "Number 9"}) TEST_ASSERT_TRUE_MESSAGE(page.says(above, FontSize::Text), above);
+  TEST_ASSERT_TRUE(page.says("X: delete message", FontSize::Small));     // five rows and the hint, nothing drawn over the other
+  TEST_ASSERT_FALSE_MESSAGE(page.rig.frame.clipped(), page.rig.frame.describeClips().c_str());
+}
+
+void test_x_on_an_unread_message_in_the_list_asks_first() {
+  Page page;
+  page.receive(kParentOne, "Older");
+  page.receive(kParentTwo, "Not read");
+  page.key(Key::Up);
+  page.letter('x');
+  TEST_ASSERT_TRUE(page.screen.mode() == MessageListScreen::Mode::Delete);
+  TEST_ASSERT_TRUE(page.says("Not read yet. Delete?", FontSize::Text));
+  TEST_ASSERT_TRUE(page.says(std::string(kEnvelope) + " Parent Two  14:32", FontSize::Small));   // the message as its row says it
+  TEST_ASSERT_TRUE(page.says("Not read", FontSize::Text));
+  TEST_ASSERT_EQUAL_STRING("Keep", page.screen.softKeys().back.c_str());
+  TEST_ASSERT_EQUAL_STRING("Delete", page.screen.softKeys().action.c_str());
+
+  page.letter('x');                                                 // X does not answer the question
+  TEST_ASSERT_TRUE(page.screen.mode() == MessageListScreen::Mode::Delete);
+  TEST_ASSERT_EQUAL_STRING("Not read,Older", left(page).c_str());
+  page.key(Key::Back);                                              // Keep: the list, the same message, still unread
+  TEST_ASSERT_TRUE(page.screen.mode() == MessageListScreen::Mode::List);
+  TEST_ASSERT_TRUE(page.says("Not read", FontSize::Text, true));
+  TEST_ASSERT_EQUAL(2, page.rig.core.state().unread);
+
+  page.letter('x');
+  page.key(Key::Select);                                            // Delete
+  TEST_ASSERT_TRUE(page.screen.mode() == MessageListScreen::Mode::List);
+  TEST_ASSERT_EQUAL_STRING("Older", left(page).c_str());
+  TEST_ASSERT_TRUE(page.says("Older", FontSize::Text, true));
+  page.rig.poll();
+  TEST_ASSERT_EQUAL(1, page.rig.core.state().unread);               // the question about one leaves the other unread
+}
+
+void test_x_pressed_through_the_read_messages_stops_at_the_unread_one() {
+  Page page;
+  page.receive(kParentOne, "Read one");
+  page.receive(kParentOne, "Read two");
+  page.rig.core.markAllRead();
+  page.receive(kParentTwo, "Not read");                             // above the selected one
+  for (int i = 0; i < 3; ++i) page.key(Key::Up);
+  page.key(Key::Down);                                              // "Read two", under the unread one
+  for (int i = 0; i < 6; ++i) page.letter('x');
+  TEST_ASSERT_EQUAL_STRING("Not read", left(page).c_str());
+  TEST_ASSERT_TRUE(page.screen.mode() == MessageListScreen::Mode::Delete);
+}
+
+void test_a_missed_call_nobody_has_seen_is_asked_about_too() {
+  Page page;
+  page.rig.modem.injectIncomingCall(kParentTwo);
+  page.rig.poll();
+  page.rig.modem.remoteHangup();
+  page.rig.poll();
+  page.draw();
+  TEST_ASSERT_EQUAL(1, page.rig.core.state().unread);
+  page.letter('x');
+  TEST_ASSERT_TRUE(page.screen.mode() == MessageListScreen::Mode::Delete);
+  page.key(Key::Back);
+  page.rig.core.markAllRead();
+  page.letter('x');                                                 // seen: one press
+  TEST_ASSERT_EQUAL(0, page.rig.core.history().count());
+}
+
+void test_the_question_stays_with_its_message() {
+  {
+    Page page;
+    page.receive(kParentOne, "Asked about");
+    page.letter('x');
+    page.rig.modem.injectSms(kParentTwo, "Just came", 1);
+    page.rig.poll();
+    page.key(Key::Select);
+    TEST_ASSERT_EQUAL_STRING("Just came", left(page).c_str());
+  }
+  Page page;                                                        // the full history drops the one asked about
+  for (size_t i = 0; i < MessageStore::kCapacity; ++i) page.receive(kParentOne, ("Number " + std::to_string(i)).c_str());
+  for (size_t i = 0; i < MessageStore::kCapacity; ++i) page.key(Key::Down);
+  page.letter('x');
+  page.rig.modem.injectSms(kParentTwo, "Just came", 1);
+  page.rig.poll();
+  page.key(Key::Select);
+  TEST_ASSERT_EQUAL(MessageStore::kCapacity, page.rig.core.history().count());
   TEST_ASSERT_TRUE(page.screen.mode() == MessageListScreen::Mode::List);
 }
 
@@ -474,7 +613,6 @@ void test_deleting_a_waiting_message_does_not_cancel_its_sending() {
   page.rig.poll();
   page.letter('o');
   page.letter('x');
-  page.key(Key::Select);
   TEST_ASSERT_EQUAL(0, page.rig.core.history().count());
   page.rig.core.setCellularEnabled(true);
   page.rig.run(5);
@@ -563,7 +701,7 @@ void test_every_view_is_drawn_inside_the_screen_in_every_language() {
     rig.poll();
     MessageListScreen page(rig.context());
     page.onEnter();
-    for (int view = 0; view < 6; ++view) {
+    for (int view = 0; view < 8; ++view) {
       FrameBuffer fb;
       page.render(fb);
       // The pseudo-language is exempt from the width of the action word beside the arrows (94 pixels
@@ -573,11 +711,13 @@ void test_every_view_is_drawn_inside_the_screen_in_every_language() {
         clipped = clipped || language != i18n::kPseudoCode || e.firstY < ScreenLayout::standard().softKeys.y;
       TEST_ASSERT_FALSE_MESSAGE(clipped, (language + " view " + std::to_string(view) + ":\n" + fb.describeClips()).c_str());
       switch (view) {
-        case 0: page.handle(Input::pressed(Key::Select)); break;                      // a message
-        case 1: page.handle(Input::text('x')); break;                                  // its delete question
-        case 2: page.handle(Input::pressed(Key::Back)); page.handle(Input::pressed(Key::Back)); page.handle(Input::text('o')); break;   // sent
-        case 3: page.handle(Input::text('o')); page.handle(Input::pressed(Key::Down)); page.handle(Input::pressed(Key::Down)); break;  // a system entry
-        case 4: page.handle(Input::pressed(Key::Select)); break;
+        case 0: page.handle(Input::text('x')); break;                                  // not read: the question
+        case 1: page.handle(Input::pressed(Key::Back)); break;                         // Keep
+        case 2: page.handle(Input::pressed(Key::Select)); break;                       // a message
+        case 3: page.handle(Input::text('x')); break;                                  // deleted: the list again
+        case 4: page.handle(Input::text('o')); break;                                  // sent
+        case 5: page.handle(Input::text('o')); page.handle(Input::pressed(Key::Down)); break;   // the long name
+        case 6: page.handle(Input::pressed(Key::Select)); break;
         default: break;
       }
     }
@@ -600,12 +740,13 @@ void test_the_pictures_in_english_and_german() {
     page.render(rig.frame);
     golden::expect(rig.frame, std::string("messages_list_") + language);
     page.handle(Input::pressed(Key::Down));
-    page.handle(Input::pressed(Key::Select));
-    page.render(rig.frame);
-    golden::expect(rig.frame, std::string("messages_read_") + language);
     page.handle(Input::text('x'));
     page.render(rig.frame);
     golden::expect(rig.frame, std::string("messages_delete_") + language);
+    page.handle(Input::pressed(Key::Back));
+    page.handle(Input::pressed(Key::Select));
+    page.render(rig.frame);
+    golden::expect(rig.frame, std::string("messages_read_") + language);
   }
 }
 
@@ -649,9 +790,16 @@ int main(int, char**) {
   RUN_TEST(test_a_radio_message_is_answered_over_the_radio);
   RUN_TEST(test_a_missed_call_can_be_called_back_when_the_number_may_be_called);
   RUN_TEST(test_nothing_is_offered_for_an_outgoing_message);
-  RUN_TEST(test_x_asks_first_and_keep_changes_nothing);
-  RUN_TEST(test_delete_removes_the_message_and_the_selection_stays_in_the_list);
-  RUN_TEST(test_deleting_from_the_message_view_returns_to_the_list_and_keep_returns_to_the_message);
+  RUN_TEST(test_one_press_of_x_in_the_list_deletes_and_the_next_message_is_selected);
+  RUN_TEST(test_x_in_the_open_message_deletes_it_and_returns_to_the_list);
+  RUN_TEST(test_a_message_that_arrives_is_never_the_one_x_hits);
+  RUN_TEST(test_a_message_that_arrives_does_not_replace_the_open_one);
+  RUN_TEST(test_x_for_a_message_the_history_has_dropped_deletes_no_other);
+  RUN_TEST(test_deleting_at_the_end_of_a_long_list_keeps_the_rows_filled);
+  RUN_TEST(test_x_on_an_unread_message_in_the_list_asks_first);
+  RUN_TEST(test_x_pressed_through_the_read_messages_stops_at_the_unread_one);
+  RUN_TEST(test_a_missed_call_nobody_has_seen_is_asked_about_too);
+  RUN_TEST(test_the_question_stays_with_its_message);
   RUN_TEST(test_deleting_a_waiting_message_does_not_cancel_its_sending);
   RUN_TEST(test_a_tap_on_a_row_opens_it_a_tap_on_the_header_changes_the_list_and_a_tap_below_does_nothing);
   RUN_TEST(test_the_soft_keys_work_by_touch_and_name_the_action);

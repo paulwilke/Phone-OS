@@ -825,6 +825,17 @@ void test_a_message_can_be_deleted() {
   TEST_ASSERT_FALSE(r.messaging.remove(seq));
 }
 
+void test_an_unread_message_deleted_counts_no_more_and_the_others_stay_unread() {
+  Rig r;
+  r.receive(kParentOne, "One");
+  r.receive(kParentTwo, "Two");
+  r.messaging.poll();
+  TEST_ASSERT_EQUAL(2, r.store.unread());
+  TEST_ASSERT_TRUE(r.messaging.remove(r.at(1).seq));
+  TEST_ASSERT_EQUAL(1, r.store.unread());
+  TEST_ASSERT_EQUAL_STRING("One", r.at(0).text);
+}
+
 void test_deleting_a_waiting_message_does_not_cancel_it() {
   Rig r;
   r.networkLost();
@@ -986,6 +997,7 @@ int main() {
   RUN_TEST(test_sending_is_logged);
   RUN_TEST(test_empty_recipient_or_text_is_refused);
   RUN_TEST(test_a_message_can_be_deleted);
+  RUN_TEST(test_an_unread_message_deleted_counts_no_more_and_the_others_stay_unread);
   RUN_TEST(test_deleting_a_waiting_message_does_not_cancel_it);
   RUN_TEST(test_a_message_that_left_the_history_while_waiting_is_still_sent);
   RUN_TEST(test_a_long_queued_message_keeps_its_full_text);

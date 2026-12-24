@@ -4,7 +4,14 @@
 //
 //   list      two lines a row: who and when (and the marks), under it the start of the text
 //   message   the whole text, wrapped, scrolled by the arrows, with Reply or Call back
-//   delete    "Delete this message?" with Keep and Delete
+//
+//   delete    "Not read yet. Delete?" with Keep and Delete, only for a message that has not been read
+//
+// **X deletes at once** (D-97), the selected message in the list and the open one, without a question; the list
+// stays with the next older message selected, so that many go by pressing X again. Only a message in the list that
+// has not been read (the one marked "✉") is asked about first; another X does not answer the question, so going
+// through the list with X stops there. The selection is a message and not a row: one that arrives while the child
+// looks at the list or reads is never the one X hits.
 //
 // **Entries of the device are worded from codes** (`wording::systemEntry`), so a missed call
 // yesterday reads in today's language, and a contact renamed since is renamed in it. They are marked
@@ -65,14 +72,17 @@ private:
   int headerHeight(const Rect& area);
   int rowHeight() const;
   size_t rowsOnShow(const Rect& area);
-  void clampSelection();
+  int hintHeight(const Rect& area);
+  void drawHint(Display& display, const Rect& area);
+  bool follow();
+  void choose(size_t row);
   void open();
   void remove();
 
   Mode mode_ = Mode::List;
-  Mode before_ = Mode::List;  // where "Keep" returns to
   bool sent_ = false;
-  size_t selection_ = 0;
+  uint32_t chosen_ = 0;   // the number of the selected message (Message::seq), 0 before the first picture
+  size_t selection_ = 0;  // its row
   size_t first_ = 0;
   TextBlock text_;
   // The words `text_` holds: asked again at every frame, because the language may have changed since

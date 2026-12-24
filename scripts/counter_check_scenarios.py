@@ -31,6 +31,7 @@ MUTATIONS = [
     ('contacts-only-calls', [('src/app/Calls.cpp', 'if (!profile_.mayReach(ev.phone)) {\n    if (!rejectedUnknown_) {', 'if (false) {\n    if (!rejectedUnknown_) {')], 'a stranger\'s call rings like any other'),
     ('language-during-emergency', [('src/app/Emergency.cpp', 'const std::string& language = profile_.smsLanguageInEffect();', 'const std::string language = translator_.language();')], "the SOS text follows the child's screen language"),
     ('missed-call', [('src/ui/screens/MessageListScreen.cpp', 'if (words != worded_) {', 'if (false) {')], 'an open entry keeps the words of the language it was opened in'),
+    ('delete-messages', [('src/ui/screens/MessageListScreen.cpp', 'if (list[i]->seq == chosen_) {', 'if (i == selection_) {')], 'X deletes the message that arrived instead of the selected one'),
     ('user-catalog', [('src/boot/Runtime.cpp', '  config::ConfigLoader::loadUserCatalogs(capabilities.store, translator, diagnostics);', '')], 'the catalogs on the card are not read'),
     ('bad-catalog', [('src/config/ConfigLoader.cpp', 'if (!add(text, &errors)) {', 'if (!add(text, &errors) && false) {')], 'a user catalog that fails is no longer reported'),
     ('radio-emergency', [('src/app/EmergencyRadio.cpp', 'if (!profile_.radioAllowed || registered || active_) return;', 'if (!profile_.radioAllowed || (false && registered) || active_) return;')], 'an SOS with a mobile network begins the radio\'s emergency and switches cellular off'),

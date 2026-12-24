@@ -253,6 +253,7 @@ Tests in `test/test_messaging/`.
 | MSG-72 | With message vibration off a radio message is stored and does not vibrate | `test_a_radio_message_does_not_vibrate_with_message_vibration_off` | — | done |
 | MSG-73 | In school time a radio message does not vibrate, whatever name it carries, until an emergency lifts the lock | `test_in_school_time_a_radio_message_does_not_vibrate_until_an_emergency_lifts_it` | — | done |
 | MSG-74 | A text to what is no phone number is refused and never waits, that of an emergency included | `test_a_text_to_what_is_no_number_is_refused_and_never_waits` | — | done |
+| MSG-75 | An unread message that is deleted counts as unread no more, and the others stay unread (D-97; the page asks before it deletes one, `test_screen_messages`) | `test_an_unread_message_deleted_counts_no_more_and_the_others_stay_unread` | — | done |
 
 ## Dropped lines
 
