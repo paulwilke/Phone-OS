@@ -15,6 +15,7 @@
 #include "ContactBook.h"
 #include "LogLevel.h"
 #include "MapLink.h"
+#include "PhoneNumber.h"
 #include "QuietHours.h"
 #include "SmsCommand.h"
 #include "TimeZone.h"
@@ -115,7 +116,8 @@ struct Profile {
   bool mayCall(const std::string& number) const;
   // May the child write an SMS to this number? Anybody with free text; otherwise the same numbers as for a call, in the
   // emergency mode too. What the child may write (free text or the ready-made messages) stays `freeText`.
-  bool mayWriteTo(const std::string& number) const { return freeText || mayCall(number); }
+  // A name is nobody's number (an operator's or an alert's SMS comes from one) and cannot be written to.
+  bool mayWriteTo(const std::string& number) const { return phone::isNumber(number, contacts.countryCode()) && (freeText || mayCall(number)); }
   // Is this a phone number that the emergency mode opens for calls and SMS?
   bool openedByEmergencyMode(const std::string& number) const;
 

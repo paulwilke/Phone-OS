@@ -104,7 +104,8 @@ public:
 
   // Powers up and starts registering. Safe to call when already on.
   virtual void begin() = 0;
-  // Powers the modem down completely.
+  // Powers the modem down completely. This may take a while (state() is Off when it is done); begin() does nothing
+  // until then.
   virtual void shutdown() = 0;
   // Sleeping keeps the modem registered; it is woken by an incoming call or SMS, or by wake().
   virtual void sleep() = 0;
@@ -117,6 +118,9 @@ public:
   // than kMaxSmsBytes. A message that is accepted and then refused by the network is
   // reported once through pollSendFailure().
   virtual bool sendSms(const std::string& phone, const std::string& body) = 0;
+  // Is there an accepted message that has neither left nor failed yet? Switching the modem off now would lose it
+  // (it is then reported as failed).
+  virtual bool sending() const = 0;
   // The next received message, oldest first; false when none is waiting.
   virtual bool pollSms(SmsMessage& out) = 0;
   // The next failed sending, in the order they failed, each exactly once.

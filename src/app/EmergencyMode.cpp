@@ -41,6 +41,11 @@ void EmergencyMode::restore(const std::string& words) {
   const Choices stored = decode(words);
   if (!stored.on || choices_.on) return;
   choices_ = stored;
+  if (sosRunning_) {   // the card gave the file late: what an SOS switches on when it begins is on
+    unsaved_ = choices_.modemOff || !choices_.search;
+    choices_.modemOff = false;
+    choices_.search = true;
+  }
   hold(true);
   log_.log("Emergency mode on: it was on before the start");
   connectivity_.enterEmergencyMode(choices_.search, choices_.modemOff);

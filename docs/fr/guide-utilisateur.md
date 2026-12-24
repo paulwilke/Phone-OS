@@ -67,7 +67,7 @@ Tant que le mode est activé (la tuile porte un "!") :
 - la **radio** peut servir, même si les parents ne l'ont pas autorisée. La tuile **Radio** est sur la première page. La radio n'atteint que d'autres radios MeshCore à portée, pas des téléphones ;
 - l'appareil **économise la batterie** : sans réseau, il en cherche un toutes les 30 minutes pendant 90 secondes, ou à l'intervalle réglé sur la page des parents (**Avancé**), et y reste s'il en trouve un. Le Wi-Fi s'éteint au début.
 
-La page du mode peut être rouverte à tout moment. Elle active et désactive la **radio**, le **réseau mobile** (activé, il est cherché aussitôt), la **recherche automatique** et le **GPS**. Un **SOS** marche comme toujours ; son texto part dès qu'il y a un réseau.
+La page du mode peut être rouverte à tout moment. Elle active et désactive la **radio**, le **réseau mobile** (activé, il est cherché aussitôt), la **recherche automatique** et le **GPS**. Un **SOS** marche comme toujours ; son texto part dès qu'il y a un réseau ; d'ici là, l'appareil peut en chercher un sans pause, ce qui use la batterie.
 
 **Le mode reste activé jusqu'à ce que quelqu'un l'arrête**, même après un arrêt de l'appareil ou une batterie vide. Pour l'arrêter, appuyer deux fois sur la dernière ligne, **Arrêter le mode urgence**. Tout est alors comme les parents l'ont réglé. Un enfant peut contourner les heures de classe avec ce mode ; le journal du système dit quand il a été activé et arrêté. Le mode n'a pas encore été essayé sur l'appareil.
 

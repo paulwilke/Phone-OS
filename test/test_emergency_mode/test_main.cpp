@@ -27,6 +27,8 @@ uint32_t fixedRandom() { return 12345678u; }
 // Nothing the parents could switch on is on, and a school time runs: the mode must not need any of it.
 Profile strict() { return ProfileBuilder().childName("Alex").schoolTime("tue", "14:00", "15:00").build(); }
 
+Profile noSchool() { return ProfileBuilder().childName("Alex").build(); }
+
 struct Device {
   FakeClock clock;
   FakePower power{&clock};
@@ -101,6 +103,14 @@ struct Device {
       ++seconds;
     }
     return seconds;
+  }
+
+  // The modem as it is on the device: the power domain is the modem itself, which takes its time to switch off and to
+  // send a text.
+  void slowModem(uint32_t shutdownSeconds, uint32_t sendSeconds) {
+    power.drive(modem);
+    modem.takeTimeToShutDown(shutdownSeconds);
+    modem.takeTimeToSend(sendSeconds);
   }
 
   bool radioWorks = true;
@@ -442,8 +452,9 @@ void test_the_sos_works_in_the_mode_and_its_text_leaves_with_the_next_network() 
   TEST_ASSERT_FALSE(d.core.state().radioAttached);         // as without the mode: the parents did not allow it to the SOS
   d.run(400);
   TEST_ASSERT_EQUAL(0, d.modem.sent().size());
+  TEST_ASSERT_TRUE(d.cellular());                          // as long as the text waits
   d.network();
-  d.run(45 * 60);
+  d.run(5);
   TEST_ASSERT_TRUE(d.modem.sent().size() >= 1);
   TEST_ASSERT_EQUAL_STRING(kParentOne, d.modem.sent()[0].phone.c_str());
 }
@@ -473,6 +484,13 @@ void test_an_sos_without_a_network_begins_and_ends_its_radio_emergency_in_the_mo
   d.run(1);
   TEST_ASSERT_FALSE(d.core.state().radioAttached);
   TEST_ASSERT_TRUE(d.mode().on);
+  d.run(200);
+  TEST_ASSERT_TRUE(d.cellular());                          // the text of the SOS still waits, and leaves at once
+  TEST_ASSERT_EQUAL(0, d.modem.sent().size());
+  d.network();
+  d.run(5);
+  TEST_ASSERT_TRUE(d.modem.sent().size() >= 1);
+  d.noNetwork();
   d.run(100);
   TEST_ASSERT_FALSE(d.cellular());
   TEST_ASSERT_TRUE(d.secondsUntilCellular(true, 31 * 60) < 31 * 60);   // the mode's search goes on
@@ -515,6 +533,154 @@ void test_the_radio_emergency_of_an_sos_outlasts_the_mode() {
   d.run(2);
   TEST_ASSERT_FALSE(d.core.state().radioAttached);
   TEST_ASSERT_TRUE(d.cellular());
+}
+
+// ---- a modem that takes its time -----------------------------------------------------------------------------------
+
+struct SosCase {
+  const char* what;
+  uint32_t withoutNetwork;   // seconds in the mode before the SOS, without a network; 0: with one
+  bool byHandOff;            // the modem and the automatic search are switched off by hand
+  uint32_t lostAfter;        // the network goes this long after the SOS (0: it is not touched)
+  uint32_t backAfter;        // and is there this long after the SOS
+  uint32_t slack;            // what a modem still switching off may cost
+};
+constexpr uint32_t kShutdownSeconds = 20;
+
+uint32_t secondsUntilTheSosTextLeaves(const SosCase& c, bool inTheMode) {
+  Device d(noSchool());                                    // the five taps are only asked for without the mode
+  d.slowModem(kShutdownSeconds, 6);
+  d.run(600);                                              // the fix of the start is over
+  if (inTheMode) d.core.startEmergencyMode();
+  if (inTheMode && c.byHandOff) {
+    d.core.setEmergencySearch(false);
+    d.core.setCellularEnabled(false);
+  }
+  if (c.withoutNetwork) d.noNetwork();
+  d.run(c.withoutNetwork ? c.withoutNetwork : 1);
+  d.sos();
+  for (uint32_t t = 1; t < 3 * 3600; ++t) {
+    if (t == c.lostAfter) d.noNetwork();
+    if (t == c.backAfter) d.network();
+    d.run(1);
+    if (!d.modem.sent().empty()) return t;
+  }
+  return 3 * 3600;
+}
+
+void test_the_text_of_an_sos_leaves_as_early_in_the_mode_as_without_it() {
+  const SosCase cases[] = {
+      {"with a network", 0, false, 0, 0, 0},
+      {"off between two searches, back soon", 600, false, 0, 95, 0},
+      {"off between two searches, back later", 600, false, 0, 240, 0},
+      {"off between two searches, back after an hour", 600, false, 0, 3600, 0},
+      {"at the end of a search", 85, false, 0, 30, 0},
+      {"lost right after the SOS", 0, false, 1, 200, 0},
+      {"while the modem switches off", 95, false, 0, 1, kShutdownSeconds},
+      {"while the modem switches off, back later", 95, false, 0, 300, 0},
+      {"switched off by hand", 600, true, 0, 95, 0},
+  };
+  for (const SosCase& c : cases) {
+    const uint32_t without = secondsUntilTheSosTextLeaves(c, false);
+    const uint32_t with = secondsUntilTheSosTextLeaves(c, true);
+    TEST_ASSERT_TRUE_MESSAGE(without < c.backAfter + 200, c.what);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32_MESSAGE(without + c.slack, with, c.what);
+  }
+}
+
+void test_an_sos_while_the_modem_switches_off_gets_a_whole_search() {
+  Device d;
+  d.slowModem(60, 6);
+  d.noNetwork();
+  d.run(1);
+  d.core.startEmergencyMode();
+  d.run(Connectivity::kSaveSearchWindowSeconds + 5);
+  TEST_ASSERT_TRUE(d.cellular());                          // still on its way off
+  TEST_ASSERT_FALSE(d.core.state().cellularEnabled);
+  d.sos();
+  d.run(1);
+  TEST_ASSERT_TRUE(d.core.state().cellularEnabled);        // wanted again
+  d.run(300);
+  TEST_ASSERT_TRUE(d.modem.state() == ModemState::Registering);
+}
+
+void test_ending_the_mode_while_the_modem_switches_off_leaves_it_on() {
+  Device d;
+  d.slowModem(60, 6);
+  d.noNetwork();
+  d.run(1);
+  d.core.startEmergencyMode();
+  d.run(Connectivity::kSaveSearchWindowSeconds + 5);
+  TEST_ASSERT_FALSE(d.core.state().cellularEnabled);
+  TEST_ASSERT_TRUE(d.core.endEmergencyMode());
+  d.network();
+  d.run(120);
+  TEST_ASSERT_TRUE(d.core.state().cellularEnabled);
+  TEST_ASSERT_TRUE(d.modem.state() == ModemState::Ready);
+}
+
+void test_the_search_after_a_slow_switching_off_lasts_as_long_as_any() {
+  Device d;
+  d.slowModem(60, 6);
+  d.noNetwork();
+  d.run(1);
+  d.core.startEmergencyMode();
+  TEST_ASSERT_TRUE(d.core.setCellularEnabled(false));
+  d.run(5);
+  TEST_ASSERT_TRUE(d.core.setCellularEnabled(true));       // while it is still switching off
+  d.run(55 + Connectivity::kSaveSearchWindowSeconds - 5);
+  TEST_ASSERT_TRUE(d.core.state().cellularEnabled);
+  d.run(15);
+  TEST_ASSERT_FALSE(d.core.state().cellularEnabled);
+}
+
+void test_a_text_that_is_being_sent_is_not_cut_off_by_the_end_of_a_visit() {
+  Device d;
+  d.slowModem(5, 30);
+  d.core.startEmergencyMode();
+  d.core.setCellularEnabled(false);
+  d.run(10);
+  TEST_ASSERT_TRUE(d.secondsUntilCellular(true, 31 * 60) < 31 * 60);
+  d.run(Connectivity::kVisitSeconds - 3);
+  TEST_ASSERT_TRUE(d.core.send(kParentOne, "we are safe"));
+  d.run(15);
+  TEST_ASSERT_TRUE(d.core.state().cellularEnabled);        // the visit is over, the text is on its way
+  TEST_ASSERT_EQUAL(0, d.modem.sent().size());
+  d.run(30);
+  TEST_ASSERT_EQUAL(1, d.modem.sent().size());
+  TEST_ASSERT_FALSE(d.log.contains("modem switched off"));
+  TEST_ASSERT_FALSE(d.core.state().cellularEnabled);
+
+  // The answer to a parent's query without a fix is ready after 120 seconds only, when the visit is over.
+  d.gnss.never();
+  TEST_ASSERT_TRUE(d.secondsUntilCellular(true, 31 * 60) < 31 * 60);
+  d.run(5);
+  d.modem.injectSms(kParentOne, d.translator.getIn("en", "sms.command.where"), 1);
+  d.run(200);
+  TEST_ASSERT_EQUAL(2, d.modem.sent().size());
+  TEST_ASSERT_FALSE(d.log.contains("modem switched off"));
+  TEST_ASSERT_FALSE(d.core.state().cellularEnabled);
+}
+
+void test_the_modem_searches_on_after_an_sos_as_long_as_its_text_waits_and_then_spares_the_battery() {
+  Device d;
+  d.slowModem(5, 6);
+  d.noNetwork();
+  d.run(1);
+  d.core.startEmergencyMode();
+  d.sos();
+  d.run(3600);
+  TEST_ASSERT_TRUE(d.cellular());
+  TEST_ASSERT_TRUE(d.core.setCellularEnabled(false));      // somebody at the device may still decide otherwise
+  d.run(60);
+  TEST_ASSERT_FALSE(d.cellular());
+  TEST_ASSERT_TRUE(d.core.setCellularEnabled(true));
+  d.network();
+  d.run(60);
+  TEST_ASSERT_TRUE(d.modem.sent().size() >= 1);
+  d.noNetwork();
+  d.run(Connectivity::kSaveSearchWindowSeconds + 60);
+  TEST_ASSERT_FALSE(d.cellular());
 }
 
 // ---- kept over a restart -------------------------------------------------------------------------------------------
@@ -627,6 +793,34 @@ void test_what_is_done_at_the_device_counts_more_than_a_file_not_read_yet() {
   TEST_ASSERT_EQUAL_STRING("off\n", kept(store).c_str());
 }
 
+void test_a_modem_that_is_slow_to_switch_off_is_kept_as_switched_off() {
+  FakeConfigStore store = card();
+  Kept k(store);
+  k.d.slowModem(60, 6);
+  k.run(1);
+  k.d.core.startEmergencyMode();
+  TEST_ASSERT_TRUE(k.d.core.setCellularEnabled(false));
+  k.run(2);
+  TEST_ASSERT_TRUE(k.d.cellular());                        // on its way off
+  TEST_ASSERT_FALSE(k.d.core.state().cellularEnabled);
+  TEST_ASSERT_EQUAL_STRING("on modem-off\n", kept(store).c_str());
+}
+
+void test_a_file_read_during_an_sos_does_not_switch_the_modem_off_for_it() {
+  Device d(noSchool());
+  d.noNetwork();
+  d.run(1);
+  d.sos();
+  d.run(1);
+  d.core.restoreEmergencyMode("on modem-off no-search\n");
+  TEST_ASSERT_TRUE(d.mode().on);
+  TEST_ASSERT_TRUE(d.mode().search);
+  TEST_ASSERT_TRUE(d.core.takeUnsavedEmergencyMode());     // and the card is told
+  TEST_ASSERT_EQUAL_STRING("on\n", d.core.emergencyModeWords().c_str());
+  d.run(600);
+  TEST_ASSERT_TRUE(d.cellular());
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_everybody_may_be_called_in_the_mode_and_in_school_time);
@@ -654,6 +848,12 @@ int main(int, char**) {
   RUN_TEST(test_an_sos_without_a_network_begins_and_ends_its_radio_emergency_in_the_mode);
   RUN_TEST(test_a_radio_switched_on_in_the_mode_runs_on_when_an_sos_is_ended);
   RUN_TEST(test_the_radio_emergency_of_an_sos_outlasts_the_mode);
+  RUN_TEST(test_the_text_of_an_sos_leaves_as_early_in_the_mode_as_without_it);
+  RUN_TEST(test_an_sos_while_the_modem_switches_off_gets_a_whole_search);
+  RUN_TEST(test_ending_the_mode_while_the_modem_switches_off_leaves_it_on);
+  RUN_TEST(test_the_search_after_a_slow_switching_off_lasts_as_long_as_any);
+  RUN_TEST(test_a_text_that_is_being_sent_is_not_cut_off_by_the_end_of_a_visit);
+  RUN_TEST(test_the_modem_searches_on_after_an_sos_as_long_as_its_text_waits_and_then_spares_the_battery);
   RUN_TEST(test_the_choices_are_words_and_come_back_from_them);
   RUN_TEST(test_it_lasts_over_a_restart_with_what_was_chosen);
   RUN_TEST(test_a_modem_switched_off_by_hand_stays_off_after_a_restart_but_for_the_visits);
@@ -661,5 +861,7 @@ int main(int, char**) {
   RUN_TEST(test_a_listing_that_leaves_the_file_out_once_does_not_lose_the_mode);
   RUN_TEST(test_a_write_the_card_refuses_is_tried_again);
   RUN_TEST(test_what_is_done_at_the_device_counts_more_than_a_file_not_read_yet);
+  RUN_TEST(test_a_modem_that_is_slow_to_switch_off_is_kept_as_switched_off);
+  RUN_TEST(test_a_file_read_during_an_sos_does_not_switch_the_modem_off_for_it);
   return UNITY_END();
 }

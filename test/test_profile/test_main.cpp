@@ -187,6 +187,10 @@ void test_in_the_emergency_mode_every_number_may_call_and_be_called() {
   TEST_ASSERT_TRUE(p.mayReach(""));                        // hidden, or a name: it may come, but there is no way to answer
   TEST_ASSERT_TRUE(p.mayWriteTo(kStranger));
   TEST_ASSERT_FALSE(p.mayWriteTo("Provider"));
+  p.freeText = true;
+  TEST_ASSERT_FALSE(p.mayWriteTo("Provider"));            // free text makes no number of a name
+  TEST_ASSERT_TRUE(p.mayWriteTo(kStranger));
+  p.freeText = false;
   TEST_ASSERT_FALSE(p.freeText);
   TEST_ASSERT_FALSE(p.mayReceiveFrom(kStranger));          // the rule itself, which holds again afterwards
   p.emergencyMode = false;

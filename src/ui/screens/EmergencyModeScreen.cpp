@@ -38,8 +38,17 @@ Rect EmergencyModeScreen::below(const Rect& area) {
   return {area.x, area.y + header, area.w, area.h - header};
 }
 
-bool EmergencyModeScreen::matches() {
+// The catalog's word, if it can be typed into the field. A catalog on the card may have one that cannot (an accent, two
+// words): then the English one, or nobody could switch the mode on in that language.
+std::string EmergencyModeScreen::word() {
   const std::string word = t().get("emergency-mode.word");
+  bool letters = !word.empty() && word.size() <= kMaxLetters;
+  for (char c : word) letters = letters && lower(c) >= 'a' && lower(c) <= 'z';
+  return letters ? word : "emergency";
+}
+
+bool EmergencyModeScreen::matches() {
+  const std::string word = this->word();
   if (word.size() != typed_.size()) return false;
   for (size_t i = 0; i < word.size(); ++i)
     if (lower(word[i]) != lower(typed_[i])) return false;
@@ -50,8 +59,9 @@ void EmergencyModeScreen::rebuild() {
   const AppCore::State::EmergencyModeState& mode = state().emergencyMode;
   const auto onOff = [&](bool value) { return t().get(value ? "option.on" : "option.off"); };
   const char* modem = !state().cellularEnabled ? "option.off" : state().registered ? "net.connected" : "emergency-mode.searching";
+  const bool radioFailed = mode.radioFailed && !state().radioAttached;   // an SOS may have started it since
   rows_.setRows({
-      {t().get("emergency-mode.radio"), mode.radioFailed ? t().get("emergency-mode.radio-failed") : onOff(mode.radio || state().emergencyRadio)},
+      {t().get("emergency-mode.radio"), radioFailed ? t().get("emergency-mode.radio-failed") : onOff(mode.radio || state().emergencyRadio)},
       {t().get("emergency-mode.modem"), t().get(modem)},
       {t().get("emergency-mode.search", {{"n", static_cast<int>(mode.searchMinutes)}}), onOff(mode.search)},
       {t().get("emergency-mode.gps"), onOff(mode.gps)},
@@ -77,7 +87,7 @@ void EmergencyModeScreen::drawForm(Display& display, const Rect& area) {
   shapes::outlineRoundRect(display, field, 6);
   text::drawCentered(display, body, field, field.y + 4, typed_ + (matches() ? "" : "_"));
   const int wordY = field.y - 6 - body.lineHeight();
-  const std::string word = t().get("emergency-mode.word");
+  const std::string word = this->word();
   text::drawCentered(display, body, area, wordY, std::string_view(word).substr(0, text::fit(body, word, field.w)));
   const std::string type = t().get("emergency-mode.type");
   const int typeY = wordY - 4 - heightOf(small, area, type);

@@ -59,6 +59,16 @@ void test_the_clock_running_over_does_not_disturb_it() {
   TEST_ASSERT_EQUAL_UINT32(500 + 10, carry.atStart(0xFFFFFFF0u + 210));
 }
 
+void test_a_packet_cut_off_by_the_stop_is_paid_for() {
+  AirtimeCarry carry(kFull, kFactor);
+  carry.atStart(0);
+  carry.seen(5000, 10000);
+  carry.cut(1200);
+  TEST_ASSERT_EQUAL_UINT32(3800, carry.atStart(10000));
+  carry.cut(9000);
+  TEST_ASSERT_EQUAL_UINT32(0, carry.atStart(10000));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_the_first_start_has_the_full_budget);
@@ -67,5 +77,6 @@ int main(int, char**) {
   RUN_TEST(test_the_refill_counts_from_the_last_sending_not_from_the_last_look);
   RUN_TEST(test_the_budget_never_grows_past_the_full_one);
   RUN_TEST(test_the_clock_running_over_does_not_disturb_it);
+  RUN_TEST(test_a_packet_cut_off_by_the_stop_is_paid_for);
   return UNITY_END();
 }

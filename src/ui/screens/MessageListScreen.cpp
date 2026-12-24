@@ -60,7 +60,8 @@ MessageListScreen::Reply MessageListScreen::replyFor(const Message& m) const {
   if (m.source == MsgSource::System) return profile.mayCall(m.peer) ? Reply::Call : Reply::None;
   // Over the radio the peer is a name, and the radio's contacts are not the book's.
   if (m.source == MsgSource::Radio) return profile.freeText || state().radioAttached ? Reply::Write : Reply::None;
-  return (profile.freeText || profile.openedByEmergencyMode(m.peer) || profile.contacts.find(m.peer) != nullptr) ? Reply::Write : Reply::None;
+  const bool open = profile.freeText || profile.openedByEmergencyMode(m.peer) || profile.contacts.find(m.peer) != nullptr;
+  return open && profile.mayWriteTo(m.peer) ? Reply::Write : Reply::None;
 }
 
 // "SMS · " or "Radio · ": the two are never mixed up (D-93). Where the parents did not allow the radio everything is

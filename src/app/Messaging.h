@@ -96,6 +96,8 @@ public:
   bool remove(uint32_t seq) { return store_.remove(seq); }
 
   size_t pending() const { return outbox_.size(); }
+  // Does the text of an emergency or a pickup still wait for a network?
+  bool urgentWaiting() const { return !outbox_.empty() && outbox_.front().urgent; }   // the urgent ones are in front
   // Is there queued work the device should stay awake for? Only while the modem is powered: it will register and
   // the queue goes.
   bool hasWork();

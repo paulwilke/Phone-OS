@@ -29,6 +29,10 @@ public:
     at_ = nowMs;
   }
 
+  // The radio was stopped while a packet was on the air for `onAirMs`: MeshCore counts a packet when it is out, so
+  // this one would be missing.
+  void cut(uint32_t onAirMs) { left_ = left_ > onAirMs ? left_ - onAirMs : 0; }
+
   // The bucket a start may begin with, and from here on the one that is reckoned with.
   uint32_t atStart(uint32_t nowMs) {
     if (known_) {

@@ -147,6 +147,7 @@ void Messaging::awaitReport(uint32_t seq) {
 bool Messaging::sendText(const std::string& peer, const std::string& text, bool urgent) {
   // A text the modem would refuse for ever must not sit in the queue keeping the device awake.
   if (peer.empty() || text.empty() || text.size() > kMaxSmsBytes) return false;
+  if (!urgent && !phone::isNumber(peer, profile_.contacts.countryCode())) return false;
 
   if (sendSms(peer, text)) {
     record(MsgSource::Sms, MsgDir::Out, peer, text);

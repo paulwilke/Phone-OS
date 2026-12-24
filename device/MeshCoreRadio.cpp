@@ -92,6 +92,27 @@ constexpr uint32_t kAirtimeWindowMs = 3600000;
 // Outlives the radio object: the emergency mode switches the radio off and on by hand (D-96).
 board::AirtimeCarry airtime(kAirtimeWindowMs / (1 + kAirtimeFactor), kAirtimeFactor);
 
+// The chip's driver, which also knows how long the packet that is out just now has been on the air: MeshCore keeps that to
+// itself, and a stop in the middle of a packet must not lose it from the budget (AirtimeCarry::cut).
+class MeteredRadio : public CustomSX1262Wrapper {
+public:
+  using CustomSX1262Wrapper::CustomSX1262Wrapper;
+  bool startSendRaw(const uint8_t* bytes, int len) override {
+    onAir_ = CustomSX1262Wrapper::startSendRaw(bytes, len);
+    startedAt_ = millis();
+    return onAir_;
+  }
+  void onSendFinished() override {
+    onAir_ = false;
+    CustomSX1262Wrapper::onSendFinished();
+  }
+  uint32_t onAirMs() const { return onAir_ ? static_cast<uint32_t>(millis()) - startedAt_ : 0; }
+
+private:
+  bool onAir_ = false;
+  uint32_t startedAt_ = 0;
+};
+
 class ChatNode : public BaseChatMesh {
 public:
   ChatNode(CustomSX1262Wrapper& radio, mesh::RNG& rng, mesh::RTCClock& rtc, SimpleMeshTables& tables)
@@ -232,7 +253,7 @@ struct MeshCoreRadio::Impl {
   SPIClass& spi;
   Module module;
   CustomSX1262 chip;
-  CustomSX1262Wrapper driver;
+  MeteredRadio driver;
   StdRNG rng;
   SimpleMeshTables tables;
   ChatNode node;
@@ -323,6 +344,7 @@ void MeshCoreRadio::end() {
   }
   // The handler only sets a flag of MeshCore's, but a handler of an object that is gone has no business on the line.
   m.chip.clearDio1Action();
+  airtime.cut(m.driver.onAirMs());
   m.node.emptyQueues();
   m.up = false;
 }

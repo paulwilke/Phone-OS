@@ -67,7 +67,7 @@ While the mode is on (the tile has a "!"):
 - the **radio** may be used, also when the parents did not allow it. The tile **Radio** is on the first page. Radio reaches only other MeshCore radios in range, not telephones;
 - the phone **saves its battery**: without a network it looks for one every 30 minutes for 90 seconds, or at the interval set on the parents' page (**Advanced**), and stays in it when it finds one. Wi-Fi goes off at the beginning.
 
-The page of the mode can be opened again at any time. It switches the **radio**, the **mobile network** (off, or on: then it looks for one at once), the **automatic search** and **GPS** on and off. An **SOS** works as always; its text leaves as soon as there is a network.
+The page of the mode can be opened again at any time. It switches the **radio**, the **mobile network** (off, or on: then it looks for one at once), the **automatic search** and **GPS** on and off. An **SOS** works as always; its text leaves as soon as there is a network; until then the phone may look for one all the time, which costs battery.
 
 **The mode stays on until somebody ends it**: over a switch-off and an empty battery too. To end it, press **End emergency mode**, the last row, twice. Then everything is as the parents set it. A child can use the mode to get round school time; the system log says when it was switched on and ended. The mode has not been tried on the device yet.
 

@@ -43,6 +43,10 @@ std::string canonical(const char* input, const char* countryCode);
 // also abroad. Input that is not a phone number comes back unchanged (the modem refuses it, as before).
 std::string dialable(const std::string& input, const char* countryCode);
 
+// Can a text or a call go to `input` at all: does dialable() make a dial string of it (digits, '*', '#', a leading
+// '+')? Not the name of a sender such as "Provider".
+bool isNumber(const std::string& input, const char* countryCode);
+
 // True when both are phone numbers and denote the same one. Two unreadable
 // inputs are never "the same".
 bool same(const char* a, const char* b, const char* countryCode);

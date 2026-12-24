@@ -58,7 +58,7 @@ public:
   bool setSearch(bool on);
   bool setGps(bool on);
 
-  // Told at every pass whether an emergency or a pickup is under way.
+  // Told at every pass whether an emergency or a pickup is under way: it runs, or its text has not left yet.
   void watchSos(bool running);
   // The host could not start the radio.
   void radioStartFailed();

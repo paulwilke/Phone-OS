@@ -6,15 +6,33 @@
 void Connectivity::poll() {
   if (wifi_) wifi_->poll(clock_.uptimeSeconds());
   noteModem();
+  settleModem();
   if (saveMode_) pollSaveMode();
 }
 
+// The modem is off at last. Whoever wanted it back meanwhile gets it now, and a search counts from here.
+void Connectivity::settleModem() {
+  if (!goingDown_ || power_.isEnabled(PowerDomain::Cellular)) return;
+  goingDown_ = false;
+  if (!onAgain_) return;
+  onAgain_ = false;
+  switchModem(true);
+  if (savePhase_ == SavePhase::Searching) savePhaseSince_ = clock_.uptimeSeconds();
+}
+
 bool Connectivity::switchModem(bool on) {
-  if (power_.isEnabled(PowerDomain::Cellular) == on) return true;
+  const bool powered = power_.isEnabled(PowerDomain::Cellular);
+  if (goingDown_ && powered) {   // it takes no new order before it is off: settleModem() carries this one out
+    onAgain_ = on;
+    return true;
+  }
+  goingDown_ = onAgain_ = false;
+  if (powered == on) return true;
   if (!power_.setEnabled(PowerDomain::Cellular, on)) {
     log_.log(on ? "Cellular cannot be switched on" : "Cellular cannot be switched off");
     return false;
   }
+  goingDown_ = !on && power_.isEnabled(PowerDomain::Cellular);
   powerCoordination_.noteModemAwake();   // off or just started: not asleep
   return true;
 }
@@ -40,6 +58,16 @@ bool Connectivity::searchNow() {
 // The modem's searches in save mode (D-67).
 void Connectivity::pollSaveMode() {
   const uint32_t now = clock_.uptimeSeconds();
+  // In the emergency mode the modem stays on for an SOS until its text has left, as it does without the mode (D-96).
+  // While the radio's emergency of the SOS holds save mode as well, the modem has its searches as without the mode.
+  const bool hold = emergencyMode_ && sosNeedsModem_ && !sosSaveMode_;
+  const bool begins = hold && !held_;
+  if (held_ && !hold && savePhase_ == SavePhase::Searching) savePhaseSince_ = now;   // a whole window from here
+  held_ = hold;
+  if (begins && savePhase_ == SavePhase::Off) startSearch("an SOS");
+  if (goingDown_) return;   // a search begins when the modem is on again (settleModem)
+  // A text the modem has taken and not sent yet would be lost with it.
+  const bool keepOn = hold || (emergencyMode_ && modem_.sending());
   const uint32_t since = now > savePhaseSince_ ? now - savePhaseSince_ : 0;
   switch (savePhase_) {
     case SavePhase::Off:
@@ -51,7 +79,7 @@ void Connectivity::pollSaveMode() {
         savePhase_ = SavePhase::Online;
         savePhaseSince_ = now;
         log_.log("Save mode: network found, the modem stays on");
-      } else if (since >= kSaveSearchWindowSeconds) {
+      } else if (since >= kSaveSearchWindowSeconds && !keepOn) {
         switchModem(false);
         savePhase_ = SavePhase::Off;
         savePhaseSince_ = now;
@@ -59,7 +87,7 @@ void Connectivity::pollSaveMode() {
       }
       return;
     case SavePhase::Online:
-      if (byHandOff_ && since >= kVisitSeconds && !modemNeeded_) {
+      if (byHandOff_ && since >= kVisitSeconds && !modemNeeded_ && !keepOn) {
         switchModem(false);
         savePhase_ = SavePhase::Off;
         savePhaseSince_ = now;
@@ -92,26 +120,21 @@ bool Connectivity::setCellularEnabled(bool on) {
       savePhaseSince_ = clock_.uptimeSeconds();
       log_.log("Cellular switched off by hand");
     }
-    return cellularEnabled() == on;
+    return true;
   }
   if (saveMode_) {
     log_.log(on ? "Cellular on refused: the emergency radio decides when the modem searches"
                 : "Cellular off refused: the emergency radio decides when the modem searches");
     return false;
   }
-  if (power_.isEnabled(PowerDomain::Cellular) == on) return true;
-  if (!power_.setEnabled(PowerDomain::Cellular, on)) {
-    log_.log(on ? "Cellular cannot be switched on" : "Cellular cannot be switched off");
-    return false;
-  }
-  // Off or just started: both are the opposite of asleep.
-  powerCoordination_.noteModemAwake();
+  if (cellularEnabled() == on) return true;
+  if (!switchModem(on)) return false;
   log_.log(on ? "Cellular switched on" : "Cellular switched off");
   notices_.set(on ? NoticeKind::CellularSwitchedOn : NoticeKind::CellularSwitchedOff);
   return true;
 }
 
-bool Connectivity::registered() { return cellular::registered(power_, modem_); }
+bool Connectivity::registered() { return !goingDown_ && cellular::registered(power_, modem_); }
 
 Connectivity::NetworkLabel Connectivity::networkLabel() {
   NetworkLabel label;
@@ -135,7 +158,12 @@ Connectivity::NetworkLabel Connectivity::networkLabel() {
 }
 
 bool Connectivity::requestRadioStart() {
-  if (!profile_.radioAvailable() || radio_) return false;
+  if (!profile_.radioAvailable()) return false;
+  if (radio_) {   // it runs, and a stop the host has not carried out yet is taken back
+    const bool stopping = radioStopRequested_;
+    radioStopRequested_ = false;
+    return stopping;
+  }
   radioStartRequested_ = true;
   return true;
 }
@@ -209,7 +237,7 @@ void Connectivity::enterEmergencyMode(bool automaticSearch, bool byHandOff) {
 
 void Connectivity::leaveEmergencyMode() {
   if (!emergencyMode_) return;
-  emergencyMode_ = byHandOff_ = false;
+  emergencyMode_ = byHandOff_ = held_ = false;
   if (sosSaveMode_) {   // the radio's emergency of an SOS lasts longer: save mode is its own again
     cellularWasOn_ = true;
     setWifiMode(WifiMode::Off);

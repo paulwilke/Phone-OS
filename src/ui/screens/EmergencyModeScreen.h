@@ -4,7 +4,8 @@
 //
 //   off   says what the mode does and shows a word (`emergency-mode.word`, one of plain letters in every language);
 //         whoever types it on the keyboard and presses "Switch on" has understood what they do. Upper and lower case
-//         are the same. Back deletes, and goes back from an empty field.
+//         are the same. A word that cannot be typed (in a catalog on the card) is replaced by "emergency". Back
+//         deletes, and goes back from an empty field.
 //   on    the switches of the mode, one row each: the radio, the mobile network, the automatic search for it, GPS;
 //         and the row that ends the mode, which asks for a second press.
 //
@@ -43,6 +44,7 @@ private:
 
   bool on() const { return state().emergencyMode.on; }
   std::string title();
+  std::string word();
   bool matches();
   void drawForm(Display& display, const Rect& area);
   bool formInput(const Input& input, const Rect& area);

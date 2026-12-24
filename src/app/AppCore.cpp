@@ -105,7 +105,9 @@ PowerDecision AppCore::poll(bool displayOn, uint32_t nextRenderInMs) {
 
   positioning_.poll();
   emergency_.poll();
-  emergencyMode_.watchSos(emergency_.ping().active() && !emergency_.ping().isQuery());
+  const bool sos = emergency_.emergencyRunning() || messaging_.urgentWaiting();
+  emergencyMode_.watchSos(sos);
+  connectivity_.setSosNeedsModem(sos || emergency_.phase() != SosFlow::Phase::Idle);
 
   PowerCoordination::Needs needs;
   needs.callActive = calls_.modemBusy();

@@ -4,7 +4,7 @@ Code: `src/ui/screens/EmergencyModeScreen.{h,cpp}`; tests in `test/test_screen_e
 
 ## While the mode is off
 
-The page says what the mode does and shows a word: "emergency", "notfallmodus", "urgence", "nouze", "katastrofa" (`emergency-mode.word`; letters from a to z only, so that every keyboard layer has them). Whoever types it into the field sees the key "Switch on". Upper and lower case are the same; other characters are not taken. Back deletes the last letter and goes back from an empty field. What was typed is gone when the page is opened again.
+The page says what the mode does and shows a word: "emergency", "notfallmodus", "urgence", "nouze", "katastrofa" (`emergency-mode.word`; letters from a to z only, so that every keyboard layer has them; a catalog on the card whose word is anything else, or longer than 16 letters, gets "emergency"). Whoever types it into the field sees the key "Switch on". Upper and lower case are the same; other characters are not taken. Back deletes the last letter and goes back from an empty field. What was typed is gone when the page is opened again.
 
 The word, the field and the line above them stand at the foot of the page and are whole in every language; the explanation has the room above.
 

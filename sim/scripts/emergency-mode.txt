@@ -116,7 +116,7 @@ advance 2m
 check cellular off
 
 # The SOS works as without the mode: the parents did not allow the radio, so it starts none. The mode sees to it that
-# the modem looks at once, and the text leaves with the first network that is found.
+# the modem looks at once and goes on looking, and the text leaves within seconds of the network's return.
 sos begin
 sos choose emergency
 advance 2s
@@ -124,9 +124,10 @@ check cellular on
 check radio no
 check emergency-radio no
 check sms-sent 2
-advance 2m
+advance 10m
+check cellular on
 network Example Mobile
-advance 31m
+advance 5s
 check sms-sent 3
 check last-sms-to +491701111111
 radio start

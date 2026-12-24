@@ -107,6 +107,23 @@ void test_the_word_can_be_typed_on_the_keyboard_in_every_language() {
   });
 }
 
+// A catalog on the card may bring a word the field does not take: nobody could switch the mode on in that language.
+void test_a_word_that_cannot_be_typed_is_replaced_by_the_english_one() {
+  for (const char* word : {"\xC3\xBA" "raz", "two words", "abcdefghijklmnopq", ""}) {
+    const std::string catalog = std::string("[meta]\ncode = \"xx\"\nname = \"Test\"\nnative = \"Test\"\nplural = \"one-other\"\n\n[strings]\nemergency-mode.word = \"") + word + "\"\n";
+    Page page;
+    std::vector<std::string> errors;
+    const bool added = page.rig.translator.addUser(catalog.data(), catalog.size(), &errors);
+    TEST_ASSERT_TRUE_MESSAGE(added, errors.empty() ? word : errors[0].c_str());
+    page.rig.language("xx");
+    page.draw();
+    TEST_ASSERT_TRUE_MESSAGE(page.says("emergency"), word);
+    page.type("emergency");
+    page.key(Key::Select);
+    TEST_ASSERT_TRUE_MESSAGE(page.mode().on, word);
+  }
+}
+
 void test_back_deletes_and_with_an_empty_field_goes_back() {
   Page page;
   page.type("emx");
@@ -194,6 +211,10 @@ void test_a_radio_that_did_not_start_is_said_in_its_row() {
   page.rig.core.radioStartFailed();
   page.draw();
   TEST_ASSERT_TRUE(page.says("does not start"));
+  page.rig.radio.setUp(true);                              // an SOS started it since
+  page.rig.core.setRadio(&page.rig.radio);
+  page.draw();
+  TEST_ASSERT_FALSE(page.says("does not start"));
 }
 
 void test_ending_takes_two_presses_on_its_row() {
@@ -301,6 +322,7 @@ int main(int, char**) {
   RUN_TEST(test_only_the_whole_word_switches_it_on);
   RUN_TEST(test_capitals_count_like_small_letters_and_other_keys_are_not_taken);
   RUN_TEST(test_the_word_can_be_typed_on_the_keyboard_in_every_language);
+  RUN_TEST(test_a_word_that_cannot_be_typed_is_replaced_by_the_english_one);
   RUN_TEST(test_back_deletes_and_with_an_empty_field_goes_back);
   RUN_TEST(test_what_was_typed_is_gone_when_the_page_is_opened_again);
   RUN_TEST(test_the_rows_show_the_state_and_switch);

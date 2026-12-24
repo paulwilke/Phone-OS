@@ -414,6 +414,8 @@ Tests in `test/test_connectivity/`.
 | CON-25 | The timer searches at the set interval, counted from the switching off | `test_the_timer_searches_at_the_set_interval` | — | done |
 | CON-26 | A network found during a search keeps the modem on; a network lost starts a new window | `test_a_network_found_keeps_the_modem_on_and_a_lost_one_starts_the_search_again` | — | done |
 | CON-27 | Leaving save mode leaves no timer, and a search outside save mode is nothing | `test_leaving_save_mode_stops_the_timer` | — | done |
+| CON-28 | A modem switched on again while it is still switching off comes back when it is off; the last wish counts | `test_a_modem_switched_on_while_it_switches_off_comes_back` | — | done |
+| CON-29 | Asking for the radio takes back a stop the host has not carried out yet | `test_a_start_takes_back_a_stop_the_host_has_not_carried_out` | — | done |
 
 ## The radio's emergency
 
@@ -469,7 +471,7 @@ Tests in `test/test_emergency_mode/`.
 | EMO-17 | It never ends by itself | `test_it_never_ends_by_itself` | — | done |
 | EMO-18 | An SOS in the mode switches the modem and the automatic search on, and its text leaves with the next network; where the parents did not allow the radio it starts none, as without the mode | `test_the_sos_works_in_the_mode_and_its_text_leaves_with_the_next_network` | — | done |
 | EMO-19 | An SOS with a network leaves the radio as it is | `test_an_sos_with_a_network_leaves_the_radio_as_it_is` | — | done |
-| EMO-20 | Without a network an SOS begins its radio emergency in the mode too, "End SOS" ends it, and the mode's searches go on | `test_an_sos_without_a_network_begins_and_ends_its_radio_emergency_in_the_mode` | — | done |
+| EMO-20 | Without a network an SOS begins its radio emergency in the mode too, "End SOS" ends it, the modem stays on until the text has left, and then the mode's searches go on | `test_an_sos_without_a_network_begins_and_ends_its_radio_emergency_in_the_mode` | — | done |
 | EMO-21 | The choices are written as words and read back; an unknown word is ignored | `test_the_choices_are_words_and_come_back_from_them` | — | done |
 | EMO-22 | The mode lasts over a restart with what was chosen, an ended one stays ended, and a device that never used it has no file | `test_it_lasts_over_a_restart_with_what_was_chosen` | — | done |
 | EMO-23 | A modem switched off by hand stays off after a restart but for the visits | `test_a_modem_switched_off_by_hand_stays_off_after_a_restart_but_for_the_visits` | — | done |
@@ -479,6 +481,14 @@ Tests in `test/test_emergency_mode/`.
 | EMO-27 | What somebody does at the device counts more than a file not read yet | `test_what_is_done_at_the_device_counts_more_than_a_file_not_read_yet` | — | done |
 | EMO-28 | A radio switched on in the mode runs on when an SOS is ended | `test_a_radio_switched_on_in_the_mode_runs_on_when_an_sos_is_ended` | — | done |
 | EMO-29 | The radio emergency of an SOS runs on when the mode is switched on or ended during it | `test_the_radio_emergency_of_an_sos_outlasts_the_mode` | — | done |
+| EMO-33 | The text of an SOS leaves as early in the mode as without it: with a network, between two searches, at the end of one, with a network lost right after, while the modem switches off, after switching it off by hand | `test_the_text_of_an_sos_leaves_as_early_in_the_mode_as_without_it` | — | done |
+| EMO-34 | An SOS while the modem is still switching off gets a search that lasts | `test_an_sos_while_the_modem_switches_off_gets_a_whole_search` | — | done |
+| EMO-35 | Ending the mode while the modem is still switching off leaves it on | `test_ending_the_mode_while_the_modem_switches_off_leaves_it_on` | — | done |
+| EMO-36 | A search asked for while the modem is still switching off lasts 90 seconds from when it is on again | `test_the_search_after_a_slow_switching_off_lasts_as_long_as_any` | — | done |
+| EMO-37 | The end of a visit waits for a text that is being sent, also for the answer to a parent's query that is ready only then | `test_a_text_that_is_being_sent_is_not_cut_off_by_the_end_of_a_visit` | — | done |
+| EMO-38 | The modem stays on as long as the text of an SOS waits; it can be switched off by hand, and the text gone it is off between the searches again | `test_the_modem_searches_on_after_an_sos_as_long_as_its_text_waits_and_then_spares_the_battery` | — | done |
+| EMO-39 | "Modem off" is kept on the card although the modem is slow to switch off | `test_a_modem_that_is_slow_to_switch_off_is_kept_as_switched_off` | — | done |
+| EMO-40 | The file of the mode read during an SOS does not switch the modem or the search off for it | `test_a_file_read_during_an_sos_does_not_switch_the_modem_off_for_it` | — | done |
 
 ## One Wi-Fi controller and the parents' page
 

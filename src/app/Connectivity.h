@@ -27,8 +27,14 @@
 // modem by hand; and Wi-Fi, switched off at the beginning, may be switched on again. A modem switched off by hand
 // comes back for a visit at each search: it stays kVisitSeconds with the network it found, so that waiting texts
 // arrive and leave, longer while the device is busy with it, and is switched off again.
+// **An SOS is never slower for the mode**: from the opening of the SOS page until its text has left, the modem is not
+// switched off (setSosNeedsModem), unless the SOS's own save mode decides, as it does without the emergency mode.
 // The radio's emergency of an SOS may begin and end while the mode is on and the other way round: each asks for the
 // searches on its own, and they end with the last of the two.
+//
+// **Switching the modem off takes time** (the driver finishes what it is doing first, a search for operators up to two
+// minutes), and it takes no order meanwhile. What is wanted counts: a modem that is wanted again before it is off is
+// switched on as soon as it is off (settleModem).
 //
 // **Wi-Fi** is switched through the WifiController, with one rule in front of it: not on a nearly
 // empty battery unless a cable feeds the device (the biggest consumer after the modem must not
@@ -85,10 +91,11 @@ public:
   void poll();
 
   // --- cellular ---
-  // True when it is as asked afterwards (also when it was already). A switch the hardware refuses
-  // is logged and returns false.
+  // True when it is as asked afterwards (also when it was already) or will be, once the modem has finished switching
+  // off. A switch the hardware refuses is logged and returns false.
   bool setCellularEnabled(bool on);
-  bool cellularEnabled() { return power_.isEnabled(PowerDomain::Cellular); }
+  // On, or wanted on again; a modem that is on its way off counts as off.
+  bool cellularEnabled() { return onAgain_ || (power_.isEnabled(PowerDomain::Cellular) && !goingDown_); }
   bool registered();
   NetworkLabel networkLabel();
 
@@ -97,7 +104,7 @@ public:
   // The host was asked to start the radio and has not taken the request yet.
   bool radioStartPending() const { return radioStartRequested_; }
   // Asks the host to start the radio. False when the profile does not allow it or it runs
-  // already.
+  // already. A stop that the host has not carried out yet is taken back.
   bool requestRadioStart();
   // True once per request: the host starts the radio.
   bool takeRadioStartRequest();
@@ -133,6 +140,8 @@ public:
   }
   // The device needs the modem now (a call, a text that waits, a position that is to be sent): a visit is not ended.
   void setModemNeeded(bool needed) { modemNeeded_ = needed; }
+  // Somebody has the SOS page open, an emergency or pickup runs, or its text has not left yet.
+  void setSosNeedsModem(bool needed) { sosNeedsModem_ = needed; }
 
   // --- restart ---
   void requestRestart() { restartRequested_ = true; }
@@ -174,6 +183,11 @@ private:
   bool automaticSearch_ = true;
   bool byHandOff_ = false;
   bool modemNeeded_ = false;
+  bool sosNeedsModem_ = false;
+  bool held_ = false;               // the last pass kept the modem on for an SOS
+  bool goingDown_ = false;          // it was told to switch off and is not off yet
+  bool onAgain_ = false;            // and is wanted again
+  void settleModem();
   bool restartRequested_ = false;
   // The modem has named a network since it was last switched on: a network lost after that is "no
   // network", not "connecting" (a child must see that nobody can reach the device).

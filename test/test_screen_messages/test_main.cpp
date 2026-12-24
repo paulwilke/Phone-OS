@@ -352,6 +352,15 @@ void test_a_stranger_may_be_answered_only_where_free_recipients_are_allowed() {
   TEST_ASSERT_EQUAL_STRING(kStranger, open.rig.session.recipient.c_str());
 }
 
+void test_a_text_from_a_name_cannot_be_answered() {
+  Page page(ProfileBuilder().freeText(true).build());
+  page.rig.core.startEmergencyMode();
+  page.receive("Provider", "Your balance");
+  page.key(Key::Select);
+  TEST_ASSERT_TRUE(page.screen.mode() == MessageListScreen::Mode::Message);
+  TEST_ASSERT_TRUE(page.screen.softKeys().action.empty());
+}
+
 void test_a_radio_message_is_answered_over_the_radio() {
   Page page(ProfileBuilder().radio(true).radioPeer("Node One").freeText(true).build());
   page.rig.radio.setUp(true);
@@ -635,6 +644,7 @@ int main(int, char**) {
   RUN_TEST(test_a_long_name_is_shortened_in_the_row_and_in_the_head_and_a_number_never);
   RUN_TEST(test_reply_goes_to_the_sender_who_is_a_contact_even_without_free_text);
   RUN_TEST(test_a_stranger_may_be_answered_only_where_free_recipients_are_allowed);
+  RUN_TEST(test_a_text_from_a_name_cannot_be_answered);
   RUN_TEST(test_a_stranger_may_be_answered_in_the_emergency_mode);
   RUN_TEST(test_a_radio_message_is_answered_over_the_radio);
   RUN_TEST(test_a_missed_call_can_be_called_back_when_the_number_may_be_called);

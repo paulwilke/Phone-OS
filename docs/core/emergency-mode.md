@@ -12,7 +12,7 @@ One flag, `Profile::emergencyMode`, that the rules themselves ask. It lives in m
 |---|---|
 | the radio (`Profile::radioAvailable`) | may be used, also with `features.radio` off; it is switched on and off by hand, without a restart |
 | who may be called (`mayCall`) | every number; the phone page has a row to type one |
-| who may be written an SMS (`mayWriteTo`) | every number, by the same rule; the page "To whom?" has a row to type one, and who wrote can be answered |
+| who may be written an SMS (`mayWriteTo`) | every number, by the same rule (a name, as an operator or an alert has it, is no number and cannot be answered); the page "To whom?" has a row to type one, and who wrote can be answered |
 | who may call and write an SMS (`mayReach`) | everybody; a hidden number rings after the three seconds in which its number could still have come |
 | what may be written (`freeText`) | **as the parents set it**: without free text the ready-made messages |
 | school time (`schoolTime`) | none |
@@ -24,7 +24,8 @@ An SMS stays an SMS and a radio message a radio message (D-93). As there is no s
 ## The battery
 
 - **The modem** stays on while it has a network. Without one it looks for 90 seconds at the beginning of the mode, is switched off, and looks again **every 30 minutes** (`kEmergencySearchMinutes`), or at the interval the parents set (`[radio] cellular_retry`). A search that finds a network leaves the modem on, so waiting texts arrive and leave. The automatic search can be switched off on the page; a search by hand still goes.
-- **Switched off by hand** the modem comes back for each automatic search only, for two minutes with the network it found (`kVisitSeconds`), longer during a call, an SOS or while a text waits, and goes off again.
+- **Switched off by hand** the modem comes back for each automatic search only, for two minutes with the network it found (`kVisitSeconds`), longer during a call, an SOS or while a text waits or is being sent, and goes off again.
+- **While the text of an SOS waits** the modem is not switched off (below). That costs the battery what an SOS without the mode costs it; somebody at the device can still switch the modem off by hand.
 - **Wi-Fi** is switched off at the beginning. It may be switched on again.
 - **The receiver** (GPS) is off unless somebody switches it on; the SOS and the position page still use it when they need it.
 - **The radio** does not start by itself with the mode: it is the first row of the page.
@@ -35,7 +36,8 @@ The SOS and the emergency mode are two things: the SOS calls for help, the mode 
 
 What the two share, the modem and the radio, is settled on the mode's side:
 
-- **The modem.** When an SOS begins, the mode switches the modem and the automatic search on, should somebody have switched them off (`EmergencyMode::watchSos`), so that the text can leave. Both ask `Connectivity` for the searches; they end with the last of the two.
+- **The modem.** The text of an SOS leaves as early in the mode as without it. When an SOS begins, the mode switches the modem and the automatic search on, should somebody have switched them off (`EmergencyMode::watchSos`), also when the file of the mode is read from the card only during the SOS. From the opening of the SOS page until the text has left, the modem looks for a network without a pause (`Connectivity::setSosNeedsModem`), instead of 90 seconds every half hour. One case is different, as it is without the mode: while the SOS holds its own radio emergency (the parents allowed the radio), the modem has only its searches, here those of the mode; after "End SOS" it stays on until the text has left. Both ask `Connectivity` for the searches; they end with the last of the two.
+- **A modem on its way off.** The real modem finishes what it is doing before it is off, a search for operators up to two minutes, and takes no order meanwhile. An SOS, a switching on by hand or the end of the mode in that time is carried out as soon as it is off ([connectivity.md](connectivity.md)).
 - **The radio.** One that was switched on in the mode runs on when the SOS is ended (`Connectivity::keepRadio`). One that the SOS started ends with it; until then the row "Radio" of the page leads to the SOS page, where "End SOS" is. Ending the mode does not end it either.
 
 ## How long it lasts
@@ -52,4 +54,4 @@ A radio message vibrates (D-95) and makes no sound. The device dials 112 like an
 
 ## Tests
 
-`test_emergency_mode` (EMO-01 to EMO-32), `test_airtime_carry`, `test_profile`, `test_calls`, `test_school_time`, `test_config_loader`, `test_runtime` (typed, kept, started again), the pages in `test_screen_emergency_mode`, `test_screen_home`, `test_screen_phone`, `test_screen_recipient`, `test_screen_number`, `test_screen_compose`, `test_screen_messages`, `test_screen_radio`, and the scenario `emergency-mode` on the card `sim/data-strict`, where the parents closed everything. Not tried on the device.
+`test_emergency_mode` (EMO-01 to EMO-40; EMO-33 compares the time until the text of an SOS leaves with and without the mode, on a modem that takes its time to switch off and to send), `test_airtime_carry`, `test_profile`, `test_calls`, `test_school_time`, `test_config_loader`, `test_runtime` (typed, kept, started again), the pages in `test_screen_emergency_mode`, `test_screen_home`, `test_screen_phone`, `test_screen_recipient`, `test_screen_number`, `test_screen_compose`, `test_screen_messages`, `test_screen_radio`, and the scenario `emergency-mode` on the card `sim/data-strict`, where the parents closed everything. Not tried on the device.

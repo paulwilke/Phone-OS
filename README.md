@@ -5,7 +5,7 @@ and every document are in this repository under the MIT licence. It runs on an E
 display, a 4G modem and GPS. What a device does is its configuration; the first device built with it is
 a distraction-free emergency phone for a child: call the family, read and write SMS, send the position
 at the press of a button, and nothing else. Only the people in the contact book can call or write to
-the child. The interface is multilingual: English, German and French ship with it, and anyone can add
+the child, except while the emergency mode, for a long failure of the mobile network, is switched on. The interface is multilingual: English, German and French ship with it, and anyone can add
 a language by writing one text file.
 
 **Try it in the browser:** [paulwilke.github.io/Phone-OS](https://paulwilke.github.io/Phone-OS/) shows every
