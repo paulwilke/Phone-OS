@@ -41,7 +41,8 @@ public:
   // Takes the interrupt handler off DIO1 and sends nothing more; the chip itself is put to sleep by the caller.
   void end();
 
-  // Receives, sends from the queue, counts the ACK windows. Cheap when nothing is happening.
+  // Receives, sends from the queue, counts the ACK windows, and announces this node to one heard for the first
+  // time (D-91). Cheap when nothing is happening.
   void loop();
 
   // A packet waits to be sent at a later time (an ACK goes 200 ms after the message it answers). Nothing on the
