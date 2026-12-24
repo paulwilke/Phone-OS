@@ -1,0 +1,50 @@
+# No network and no satellites: nobody tells the time. After three minutes, not before, the radio page offers to
+# set date and time by hand; the time of a source takes over, and then nobody may set it any more (D-92).
+network none
+gps none
+date unknown
+check time unknown
+radio start
+advance 1s
+radio peer NodeOne
+key down down down down select
+check screen radio
+see-not set-clock.open
+advance 1m
+see-not set-clock.open
+advance 30s
+see set-clock.open
+
+key down select
+check screen set-clock
+see set-clock.day
+type 3002260145
+see set-clock.wrong
+key select
+check screen set-clock
+check time unknown
+key back back back back back back back back back back
+type 2412260145
+see set-clock.check
+say Thursday
+key select
+check screen radio
+check time 01:45
+see-not set-clock.open
+key home
+
+# The clock page says so and lets a slip be corrected, until a source tells the time.
+key down down down down down select
+check screen clock
+see clock.by-hand
+key select
+check screen set-clock
+type 2412260146
+key select
+check screen clock
+check time 01:46
+date 2026-12-24 09:30
+check time 09:30
+see clock.source
+key select
+check screen clock

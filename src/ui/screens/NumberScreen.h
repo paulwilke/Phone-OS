@@ -26,6 +26,7 @@
 #include <vector>
 
 #include "ui/AppScreen.h"
+#include "ui/Keypad.h"
 
 namespace ui {
 
@@ -34,8 +35,8 @@ public:
   using AppScreen::AppScreen;
 
   static constexpr size_t kMinDigits = 3;
-  static constexpr size_t kColumns = 3;
-  static constexpr size_t kRows = 4;
+  static constexpr size_t kColumns = keypad::kColumns;
+  static constexpr size_t kRows = keypad::kRows;
 
   // The twelve keys in reading order; the last one deletes.
   static const char* keyLabel(size_t index);

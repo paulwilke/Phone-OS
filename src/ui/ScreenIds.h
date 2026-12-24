@@ -33,6 +33,7 @@ enum : ScreenId {
   kPower,
   kRecorder,
   kReader,
+  kSetClock,
   kCount  // not a screen: the number of names
 };
 

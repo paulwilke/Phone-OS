@@ -9,11 +9,10 @@
 //
 //   not allowed          nothing to press; the profile does not allow the radio
 //   off                  "Switch radio on" (the application starts it and attaches it)
-//   running              "Radio off (restart)"
+//   running              "Radio off (restart)"; "Set date and time" when nobody has told the time for some minutes (D-92)
 //
-// Enter on a contact writes to it over the radio, but only where the profile lets the child choose any
-// recipient (`freeText`): the contact is left in the session and the compose page opens. Without that
-// switch the contacts are shown and nothing writes to them.
+// Enter on a contact writes to it over the radio, whatever the free-text switch says (D-90): the contact is left in
+// the session and the compose page opens.
 //
 // Names of contacts are shortened with "..."; everything else is a fixed word and wraps inside its row, so
 // a row is as high as its words need.
@@ -38,7 +37,7 @@ protected:
   std::vector<Rect> targets(const Rect& area) override;
 
 private:
-  enum class Control { Start, Stop, Search };
+  enum class Control { Start, Stop, Search, SetClock };
   struct Row {
     bool isControl;
     Control control;
@@ -59,6 +58,7 @@ private:
   bool writable() const;
   bool activate(const Row& row);
 
+  bool clockRow_ = false;   // the row that sets the clock was there at the last look
   std::vector<Row> rows_;
   size_t selected_ = 0;
   size_t first_ = 0;

@@ -134,9 +134,46 @@ AppCore::State::WallClock AppCore::wallClockOf(uint32_t epochUtc) {
   return wall;
 }
 
+bool AppCore::clockMaySet() {
+  return clock_.epochUtc() == 0 ? clock_.uptimeSeconds() >= kAskForTimeAfterSeconds : clockByHand_;
+}
+
+AppCore::State::WallClock AppCore::wallClockOn(int year, int month, int day, int minuteOfDay) {
+  State::WallClock wall;
+  if (month < 1 || month > 12 || day < 1 || day > 31 || minuteOfDay < 0 || minuteOfDay >= 24 * 60) return wall;
+  const int64_t days = calendar::daysFromCivil(year, static_cast<unsigned>(month), static_cast<unsigned>(day));
+  if (calendar::civilFromDays(days).day != day) return wall;   // February 30 is a day in March
+  const int64_t seconds = days * 86400;
+  if (seconds < Clock::kEarliestEpoch || seconds >= Clock::kLatestEpoch) return wall;
+  wall.known = true;
+  wall.year = year;
+  wall.month = month;
+  wall.day = day;
+  wall.weekday = (calendar::weekday(days) + 1) % 7;
+  wall.minuteOfDay = minuteOfDay;
+  return wall;
+}
+
+bool AppCore::setClockByHand(const State::WallClock& wall) {
+  if (!wall.known || !clockMaySet()) return false;
+  const int64_t local = calendar::daysFromCivil(wall.year, static_cast<unsigned>(wall.month), static_cast<unsigned>(wall.day)) * 86400 +
+                        wall.minuteOfDay * 60;
+  // The offset depends on the instant (summer time), and the instant on the offset: two rounds settle it, except in
+  // the hour that does not exist at the change of the clocks.
+  int offset = clock_.tzOffsetMinutes();
+  for (int round = 0; round < 2; ++round) offset = zoneOffsetMinutes(static_cast<uint32_t>(local - offset * 60), offset);
+  if (!clock_.setEpochUtc(static_cast<uint32_t>(local - offset * 60))) return false;
+  clockByHand_ = true;
+  applyTimeZone();   // before the line: it is stamped with the local time
+  log("Clock: set by hand");
+  return true;
+}
+
 AppCore::State AppCore::state() {
   State s;
   s.wall = wallClockOf(clock_.epochUtc());
+  s.clockByHand = clockByHand_;
+  s.clockMaySet = clockMaySet();
   s.epochUtc = clock_.epochUtc();
   s.uptimeSeconds = clock_.uptimeSeconds();
   s.network = connectivity_.networkLabel();

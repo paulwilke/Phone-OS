@@ -189,8 +189,9 @@ void test_every_registered_page_can_be_reached_from_the_home_screen_by_key_press
   seen.insert({replay({}).screen, replay({}).picture});
   const std::vector<ui::Key> moves = {ui::Key::Down, ui::Key::Select, ui::Key::Up, ui::Key::Back};
   // Not by keys alone: the lock (two minutes of silence) and the call page (a call, which the test of the
-  // call page and the scenarios place).
-  auto needed = [&](ui::ScreenId id) { return id != ui::screen::kLock && id != ui::screen::kCall; };
+  // call page and the scenarios place), nor the page that sets the clock (three minutes without a time; the scenario
+  // clock-by-hand goes there with keys).
+  auto needed = [&](ui::ScreenId id) { return id != ui::screen::kLock && id != ui::screen::kCall && id != ui::screen::kSetClock; };
   auto complete = [&] {
     for (ui::ScreenId id = 0; id < ui::screen::kCount; ++id)
       if (needed(id) && !reached.count(id)) return false;

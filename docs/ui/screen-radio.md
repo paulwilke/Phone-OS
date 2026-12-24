@@ -9,6 +9,7 @@ A head line says in one sentence how it is: not allowed, off, nobody in range, r
 | not allowed by the profile | none; the page says so |
 | off | "Switch radio on": asks the application to start it and attach it (`requestRadioStart`) |
 | running | "Radio off (restart)" (`requestRestart`) |
+| running, and nobody has told the time for three minutes since the start | also "Set date and time" above the contacts, which opens [the page that sets the clock](screen-setclock.md) (D-92). The row comes and goes by itself and leaves a selected contact selected |
 
 There is no save mode on this page: it is the battery saving of the radio's emergency and nobody switches it ([emergency-radio.md](../core/emergency-radio.md)).
 
@@ -24,4 +25,4 @@ Buttons and sub-lines wrap inside their rows, so a row is as high as its words n
 
 ## Tests
 
-`test_screen_radio`: not allowed; off and the start request; running with nobody; ready with strength, way and age; no strength and detours without a time; German words; no save-mode button; the note on Europe and the one on the antenna in the five languages; the control that checks the mobile network, offered during the emergency only, in English, German, Czech and Slovak; writing to a contact with and without free text; the restart; a long name; twelve contacts scrolling to the last; the first row; touch; back and the arrows; layout in every language in five states; pictures in English and German.
+`test_screen_radio`: not allowed; off and the start request; running with nobody; ready with strength, way and age; no strength and detours without a time; German words; no save-mode button; the note on Europe and the one on the antenna in the five languages; the control that checks the mobile network, offered during the emergency only, in English, German, Czech and Slovak; writing to a contact with and without free text; the row that sets the clock; the restart; a long name; twelve contacts scrolling to the last; the first row; touch; back and the arrows; layout in every language in five states; pictures in English and German.

@@ -46,6 +46,7 @@
 #include "../ui/screens/MotionScreen.h"
 #include "../ui/screens/NetScreen.h"
 #include "../ui/screens/NumberScreen.h"
+#include "../ui/screens/SetClockScreen.h"
 #include "../ui/screens/PhoneScreen.h"
 #include "../ui/screens/RadioScreen.h"
 #include "../ui/screens/RecipientScreen.h"
@@ -165,6 +166,7 @@ private:
   ui::HomeScreen home_;
   ui::LockScreen lock_;
   ui::ClockScreen clock_;
+  ui::SetClockScreen setClock_;
   ui::PhoneScreen phone_;
   ui::NumberScreen number_;
   ui::CallScreen call_;

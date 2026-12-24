@@ -746,6 +746,66 @@ void test_the_state_has_the_time_to_measure_ages_against_and_what_the_radio_says
   TEST_ASSERT_EQUAL(0, none.core.state().epochUtc);                  // unknown stays 0
 }
 
+// --- the clock by hand (D-92) ---------------------------------------------------------------------------------
+
+void test_the_clock_may_be_set_only_after_minutes_without_a_time() {
+  Device d;
+  TEST_ASSERT_FALSE(d.core.clockMaySet());                     // a source has told the time
+  const auto wall = AppCore::wallClockOn(2026, 12, 24, 105);
+  TEST_ASSERT_FALSE(d.core.setClockByHand(wall));
+  TEST_ASSERT_EQUAL_UINT32(coretest::kTuesdayAfternoon, d.clock.epochUtc());
+
+  Device early;
+  early.clock.setEpochUtc(0);
+  TEST_ASSERT_LESS_THAN(AppCore::kAskForTimeAfterSeconds, early.clock.uptimeSeconds());
+  TEST_ASSERT_FALSE(early.core.state().clockMaySet);           // it usually comes by itself
+  TEST_ASSERT_FALSE(early.core.setClockByHand(wall));
+  early.clock.advanceSeconds(AppCore::kAskForTimeAfterSeconds);
+  TEST_ASSERT_TRUE(early.core.state().clockMaySet);
+}
+
+void test_a_time_set_by_hand_is_the_wall_clock_in_summer_and_in_winter() {
+  for (const int month : {7, 12}) {
+    Profile profile = ProfileBuilder().childName("Alex").build();
+    profile.timeZone = tz::find("Europe/Berlin");
+    TEST_ASSERT_NOT_NULL(profile.timeZone);
+    Device d(std::move(profile));
+    d.clock.setEpochUtc(0);
+    d.clock.setTzOffsetMinutes(0);
+    d.clock.advanceSeconds(AppCore::kAskForTimeAfterSeconds);
+    TEST_ASSERT_TRUE(d.core.setClockByHand(AppCore::wallClockOn(2026, month, 24, 30)));   // half past midnight
+    const AppCore::State s = d.core.state();
+    TEST_ASSERT_EQUAL(24, s.wall.day);
+    TEST_ASSERT_EQUAL(month, s.wall.month);
+    TEST_ASSERT_EQUAL(30, s.wall.minuteOfDay);
+    TEST_ASSERT_TRUE(s.clockByHand);
+    TEST_ASSERT_EQUAL(month == 7 ? 120 : 60, d.clock.tzOffsetMinutes());
+  }
+}
+
+void test_a_time_set_by_hand_may_be_corrected_until_a_source_tells_it() {
+  Device d;
+  d.clock.setEpochUtc(0);
+  d.clock.advanceSeconds(AppCore::kAskForTimeAfterSeconds);
+  TEST_ASSERT_TRUE(d.core.setClockByHand(AppCore::wallClockOn(2026, 12, 24, 105)));
+  TEST_ASSERT_TRUE(d.core.setClockByHand(AppCore::wallClockOn(2026, 12, 25, 105)));
+  TEST_ASSERT_EQUAL(25, d.core.state().wall.day);
+  d.core.noteTimeDelivered();
+  TEST_ASSERT_FALSE(d.core.state().clockByHand);
+  TEST_ASSERT_FALSE(d.core.setClockByHand(AppCore::wallClockOn(2026, 12, 26, 105)));
+  TEST_ASSERT_EQUAL(25, d.core.state().wall.day);
+}
+
+void test_school_time_follows_a_clock_set_by_hand() {
+  Device d(ProfileBuilder().childName("Alex").schoolTime("thu", "08:00", "13:00").build());
+  d.clock.setEpochUtc(0);
+  d.clock.advanceSeconds(AppCore::kAskForTimeAfterSeconds);
+  TEST_ASSERT_FALSE(d.core.state().schoolTime);                // unknown never locks
+  TEST_ASSERT_TRUE(d.core.setClockByHand(AppCore::wallClockOn(2026, 12, 24, 9 * 60)));
+  TEST_ASSERT_TRUE(d.core.state().schoolTime);
+}
+
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_poll_drains_everything);
@@ -779,5 +839,9 @@ int main() {
   RUN_TEST(test_radio_contacts_are_listed);
   RUN_TEST(test_the_state_has_the_time_to_measure_ages_against_and_what_the_radio_says);
   RUN_TEST(test_the_start_logs_what_the_history_came_back_as);
+  RUN_TEST(test_the_clock_may_be_set_only_after_minutes_without_a_time);
+  RUN_TEST(test_a_time_set_by_hand_is_the_wall_clock_in_summer_and_in_winter);
+  RUN_TEST(test_a_time_set_by_hand_may_be_corrected_until_a_source_tells_it);
+  RUN_TEST(test_school_time_follows_a_clock_set_by_hand);
   return UNITY_END();
 }

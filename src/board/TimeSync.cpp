@@ -65,7 +65,8 @@ void TimeSync::offerNetwork(uint32_t epoch, int tz) {
   const uint64_t uptime = clock_.uptimeMillis();
   const uint32_t now = clock_.epochUtc();
 
-  if (now == 0) {
+  // A clock that runs without a source was set by hand (D-92), and any source knows better than that.
+  if (now == 0 || source_ == Source::None) {
     adopt(epoch, Source::Network, "first time", &tz);
     return;
   }
@@ -85,7 +86,6 @@ void TimeSync::offerNetwork(uint32_t epoch, int tz) {
   if (take) {
     held_ = false;
     if (absolute(off) > (int64_t)kSatelliteStepSeconds) adopt(epoch, Source::Network, why, &tz);
-    else if (source_ == Source::None) source_ = Source::Network;
     applyZone(&tz);
     return;
   }

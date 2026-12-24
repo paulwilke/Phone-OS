@@ -47,6 +47,8 @@ MUTATIONS = [
     ('stranger-flood', [('src/app/DropLog.h', 'kWindowSeconds = 600', 'kWindowSeconds = 0')], 'every dropped text is a line of its own again'),
     ('stranger-flood', [('src/app/DropLog.cpp', 'if (!shown.empty()) line += ": " + shown;\n  drop("num:"', 'drop("num:"')], 'the text of a dropped message is not in the log'),
     ('radio-anybody', [('src/app/Messaging.cpp', 'while (radio_->poll(msg)) record(', 'while (radio_->poll(msg)) if (msg.peer == profile_.radioPeer) record(')], 'only the configured radio peer may write again'),
+    ('clock-by-hand', [('src/app/AppCore.cpp', 'clock_.uptimeSeconds() >= kAskForTimeAfterSeconds', 'true')], 'the clock may be set at once, before the network had its minutes'),
+    ('clock-by-hand', [('src/app/AppCore.h', 'void noteTimeDelivered() { clockByHand_ = false; }', 'void noteTimeDelivered() {}')], 'a time typed in stays open for changes after a source told the time'),
     ("wifi-admin-page",
      [("src/app/AppCore.h", "WifiController* wifiController() { return wifi_.get(); }",
        "WifiController* wifiController() { return second_.get(); }\n  std::unique_ptr<WifiController> second_;"),

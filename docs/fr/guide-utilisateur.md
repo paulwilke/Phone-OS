@@ -43,7 +43,7 @@ Les heures de classe sont un ensemble de plages (`[[quiet_hours]]` dans `setting
 - les textos arrivent toujours et sont gardés ; seul un texto d'un parent fait vibrer l'appareil ;
 - **SOS** fonctionne toujours, mais demande cinq frappes (ci-dessous).
 
-Sans heure connue, il n'y a pas d'heures de classe : l'appareil n'a pas d'horloge propre et prend l'heure du réseau. Un appareil qui vient de démarrer sans réseau ne verrouille pas.
+Sans heure connue, il n'y a pas d'heures de classe : l'appareil n'a pas d'horloge propre et prend l'heure du réseau. Un appareil qui vient de démarrer sans réseau ne verrouille pas. Si aucune heure n'est arrivée trois minutes après le démarrage, la date et l'heure se règlent à la main : sur la page **Heure** avec **Régler** et, quand la radio marche, sur la page **Radio**. L'heure du réseau la remplace dès qu'il y en a un.
 
 ## SOS
 

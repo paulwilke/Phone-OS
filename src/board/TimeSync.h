@@ -9,7 +9,7 @@
 //      week-number rollover) and is ignored.
 //   2. The same reading offered again is ignored: the modem hands out its last reading until it reads
 //      again, and the receiver sends one position a second.
-//   3. While the clock is unknown, any time is taken.
+//   3. While the clock is unknown, or was only set by hand (D-92), any time is taken.
 //   4. A time from the satellites corrects the clock whenever it differs by more than 2 seconds, and a
 //      clock that was set from them is not overruled by the network for a day.
 //   5. A time from the network that is within 30 seconds of the clock is taken (it corrects a drift, a

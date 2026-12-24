@@ -279,6 +279,25 @@ void test_the_zone_rule_is_asked_with_the_new_time() {
   TEST_ASSERT_EQUAL_UINT32(kNoon, asked);
 }
 
+// --- a clock set by hand (D-92) ------------------------------------------------------------------
+
+void test_the_first_time_of_the_network_replaces_one_set_by_hand_at_once() {
+  Rig r;
+  r.clock.setEpochUtc(kNoon - 7200);
+  r.sync.offerNetwork(kNoon, 60);
+  TEST_ASSERT_EQUAL_UINT32(kNoon, r.clock.epochUtc());
+  TEST_ASSERT_EQUAL(60, r.clock.tzOffsetMinutes());
+  TEST_ASSERT_TRUE(r.sync.source() == TimeSync::Source::Network);
+}
+
+void test_the_satellites_replace_a_time_set_by_hand() {
+  Rig r;
+  r.clock.setEpochUtc(kNoon + 7200);
+  r.sync.offerSatellite(kNoon);
+  TEST_ASSERT_EQUAL_UINT32(kNoon, r.clock.epochUtc());
+  TEST_ASSERT_TRUE(r.sync.source() == TimeSync::Source::Satellite);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_the_first_time_from_the_network_is_taken_with_its_zone);
@@ -304,5 +323,7 @@ int main(int, char**) {
   RUN_TEST(test_the_satellites_staying_in_agreement_keep_their_precedence);
   RUN_TEST(test_a_satellite_time_that_agrees_makes_the_clock_rest_on_it);
   RUN_TEST(test_every_change_of_the_clock_is_one_line_in_the_log);
+  RUN_TEST(test_the_first_time_of_the_network_replaces_one_set_by_hand_at_once);
+  RUN_TEST(test_the_satellites_replace_a_time_set_by_hand);
   return UNITY_END();
 }

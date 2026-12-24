@@ -179,6 +179,7 @@ const char* const kProjectName = "Phone OS";   // on the splash picture; never s
 // ---- the radio ---------------------------------------------------------------------------------------------
 std::unique_ptr<MeshCoreRadio> meshRadio;
 uint32_t lastAdvertiseMs = 0;
+bool advertisedWithoutTime = false;   // the clock was unknown at the last advertisement
 // A node is heard as a contact only after its advertisement, and strangers write to it only then. Once at the
 // start and then every ten minutes while the emergency lasts: a few bytes of the name, within the airtime limit.
 constexpr uint32_t kAdvertiseEveryMs = 10UL * 60UL * 1000UL;
@@ -222,6 +223,7 @@ void startRadio() {
   runtime->core().setRadio(meshRadio.get());
   meshRadio->advertise();
   lastAdvertiseMs = millis();
+  advertisedWithoutTime = deviceClock.epochUtc() == 0;
   eventLog.log("Radio: started");
 }
 
@@ -275,6 +277,7 @@ void offerTimes() {
   if (modem && modem->networkTime(networkTime)) timeSync.offerNetwork(networkTime.epochUtc, networkTime.tzOffsetMinutes);
   GnssFix fix;
   if (gnss && gnss->readFix(fix) && fix.valid && fix.utc) timeSync.offerSatellite(fix.utc);
+  if (runtime && timeSync.source() != board::TimeSync::Source::None) runtime->core().noteTimeDelivered();
 }
 
 // One line when the retries slow down and one when the chip is found; nothing at the tries in between, so a
@@ -567,9 +570,13 @@ void loop() {
       meshRadio->loop();
       // Signed: startRadio() above sets the time after `now` was taken, and the unsigned difference would be huge, so
       // that the first advertisement went out twice (seen on the device on 2026-12-24).
-      if (static_cast<int32_t>(now - lastAdvertiseMs) >= static_cast<int32_t>(kAdvertiseEveryMs)) {
+      // An advertisement without the time counts from 2020, and a node that knows this one ignores it: the first
+      // one with the time follows as soon as there is one (D-92).
+      const bool timeCame = advertisedWithoutTime && deviceClock.epochUtc() != 0;
+      if (timeCame || static_cast<int32_t>(now - lastAdvertiseMs) >= static_cast<int32_t>(kAdvertiseEveryMs)) {
         meshRadio->advertise();
         lastAdvertiseMs = now;
+        advertisedWithoutTime = deviceClock.epochUtc() == 0;
       }
     }
     if (runtime->core().powerOffRequested()) powerOff();

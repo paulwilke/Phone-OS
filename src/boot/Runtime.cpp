@@ -66,6 +66,7 @@ Runtime::Runtime(const Capabilities& capabilities, i18n::Translator& translator,
                               PHONE_OS_APP_RECORDER && capabilities.sound != nullptr, PHONE_OS_APP_READER != 0}),
       lock_(ui::ScreenContext{core_, translator, stack_, session_}),
       clock_(ui::ScreenContext{core_, translator, stack_, session_}),
+      setClock_(ui::ScreenContext{core_, translator, stack_, session_}),
       phone_(ui::ScreenContext{core_, translator, stack_, session_}),
       number_(ui::ScreenContext{core_, translator, stack_, session_}),
       call_(ui::ScreenContext{core_, translator, stack_, session_}),
@@ -117,6 +118,7 @@ Runtime::Runtime(const Capabilities& capabilities, i18n::Translator& translator,
   stack_.add(ui::screen::kHome, home_);
   stack_.add(ui::screen::kLock, lock_);
   stack_.add(ui::screen::kClock, clock_);
+  stack_.add(ui::screen::kSetClock, setClock_);
   stack_.add(ui::screen::kPhone, phone_);
   stack_.add(ui::screen::kNumber, number_);
   stack_.add(ui::screen::kCall, call_);

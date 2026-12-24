@@ -56,6 +56,7 @@
 #include <fakes/FakeWifi.h>
 #include <Shows.h>
 #include <i18n/Pseudo.h>
+#include <ui/Wording.h>
 
 namespace sim {
 
@@ -528,6 +529,7 @@ inline bool Simulator::setDate(const std::string& date, const std::string& time)
     utc = local - static_cast<int64_t>(offset) * 60;
   }
   if (utc < 0 || !rig_->clock.setEpochUtc(static_cast<uint32_t>(utc))) return false;
+  rig_->runtime->core().noteTimeDelivered();
   return true;
 }
 
@@ -563,7 +565,7 @@ inline void Simulator::printState() {
   const AppCore::State s = rig_->runtime->core().state();
   static const char* const screens[] = {"home", "lock", "clock", "phone", "number", "call", "messages", "compose",
                                         "recipient", "sos", "settings", "wifi", "net", "status", "language",
-                                        "gnss", "radio", "motion", "selftest", "power", "recorder", "reader"};
+                                        "gnss", "radio", "motion", "selftest", "power", "recorder", "reader", "set-clock"};
   static_assert(sizeof(screens) / sizeof(screens[0]) == ui::screen::kCount, "a screen name is missing");
   out_ << "screen:    " << screens[rig_->runtime->stack().visibleId()] << (rig_->runtime->stack().locked() ? " (locked)" : "") << "\n";
   out_ << "language:  " << translator_.language() << "\n";
@@ -604,7 +606,8 @@ inline void Simulator::printHelp() {
           "    wifi ap|station|off          switch Wi-Fi: the access point is there at once, the station waits for\n"
           "    wifi connected|failed        the answer of the home network to the station's attempt\n"
           "  Time\n"
-          "    date <YYYY-MM-DD> <HH:MM>    set the clock (local time of the device's zone)\n"
+          "    date <YYYY-MM-DD> <HH:MM>    a source tells the time (local time of the device's zone)\n"
+          "    date unknown                 nobody has told the time\n"
           "    advance <n>[ms|s|m|h]        let time pass (default seconds), the device running\n"
           "    lapse <factor>               real-time speed-up of the window and the stdin loop (1 = real time)\n"
           "  The device\n"
@@ -627,7 +630,7 @@ inline void Simulator::printHelp() {
           "    see <catalog key> [name=value...]   (a value may have spaces) the screen says that text, in the language of the moment\n"
           "    see-not <catalog key> [name=value...]\n"
           "    say <text> | say-not <text>         the screen says this literal text (a name, an operator)\n"
-          "    check <what> <value>         screen, locked, unread, school, call, sos, registered, cellular, radio (attached),\n"
+          "    check <what> <value>         screen, locked, time, unread, school, call, sos, registered, cellular, radio (attached),\n"
           "                                 emergency-radio (yes while the radio's emergency lasts),\n"
           "                                 battery, sms-sent, last-sms-to, last-sms-has, language, boots, log-has, wifi,\n"
           "                                 wifi-seconds-left, web-status, web-has, settings-has (a line of the card's settings.toml),\n"
@@ -802,7 +805,8 @@ inline bool Simulator::command(const std::vector<std::string>& w, const std::str
 
   // Time.
   if (name == "date") {
-    if (!need(3) || !setDate(w[1], w[2])) return fail("date needs YYYY-MM-DD HH:MM, after 2020");
+    if (w.size() == 2 && w[1] == "unknown") r.clock.setEpochUtc(0);
+    else if (!need(3) || !setDate(w[1], w[2])) return fail("date needs YYYY-MM-DD HH:MM, after 2020, or unknown");
     settle();
     return true;
   }
@@ -1142,10 +1146,11 @@ inline bool Simulator::check(const std::vector<std::string>& w, const std::strin
   std::string actual;
   static const char* const screens[] = {"home", "lock", "clock", "phone", "number", "call", "messages", "compose",
                                         "recipient", "sos", "settings", "wifi", "net", "status", "language",
-                                        "gnss", "radio", "motion", "selftest", "power", "recorder", "reader"};
+                                        "gnss", "radio", "motion", "selftest", "power", "recorder", "reader", "set-clock"};
   auto yesNo = [](bool b) { return std::string(b ? "yes" : "no"); };
   const std::vector<FakeModem::SentSms>& sent = rig_->modem.sent();
   if (what == "screen") actual = screens[rig_->runtime->stack().visibleId()];
+  else if (what == "time") actual = s.wall.known ? ui::wording::clockTime(s.wall.minuteOfDay) : std::string("unknown");
   else if (what == "locked") actual = yesNo(rig_->runtime->stack().locked());
   else if (what == "unread") actual = std::to_string(s.unread);
   else if (what == "school") actual = yesNo(s.schoolTime);
