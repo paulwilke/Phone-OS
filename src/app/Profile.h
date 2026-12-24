@@ -63,7 +63,7 @@ struct Profile {
   bool freeText = false;       // may write free text and choose any recipient
   bool radioAllowed = false;   // the long-range radio may be used (it still starts only on request)
   bool parentTools = false;    // settings and Wi-Fi are shown on the device
-  // The emergency mode is on (D-94). **Not a setting**: EmergencyMode sets it while the device runs, no configuration
+  // The emergency mode is on (D-96). **Not a setting**: EmergencyMode sets it while the device runs, no configuration
   // file has it and none is written with it. The rules below ask it.
   bool emergencyMode = false;
   HomeTiles home;

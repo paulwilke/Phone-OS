@@ -1,6 +1,6 @@
 # The emergency mode
 
-Code: `src/app/EmergencyMode.{h,cpp}`, with `Profile::emergencyMode` (what it opens), `Connectivity` (the modem and its searches, the radio's start and stop) and `src/boot/EmergencyModeFile.{h,cpp}` (kept on the card); its page is [ui/screen-emergencymode.md](../ui/screen-emergencymode.md). Tests in `test/test_emergency_mode/`. Decision: D-94.
+Code: `src/app/EmergencyMode.{h,cpp}`, with `Profile::emergencyMode` (what it opens), `Connectivity` (the modem and its searches, the radio's start and stop) and `src/boot/EmergencyModeFile.{h,cpp}` (kept on the card); its page is [ui/screen-emergencymode.md](../ui/screen-emergencymode.md). Tests in `test/test_emergency_mode/`. Decision: D-96.
 
 For a disaster in which the mobile network may be gone for days. It is on every device, whatever the parents set, and anybody at the device can switch it on by typing a word. That a child can use it to get round the rules is known and accepted by the owner; nothing is built against it.
 
@@ -16,7 +16,7 @@ One flag, `Profile::emergencyMode`, that the rules themselves ask. It lives in m
 | who may write an SMS (`mayReceiveFrom`), free text | **as the parents set it** |
 | school time (`schoolTime`) | none |
 
-An SMS stays an SMS and a radio message a radio message (D-93). The airtime limit of the radio holds (D-61), over every switching off and on ([hardware/device.md](../hardware/device.md)).
+An SMS stays an SMS and a radio message a radio message (D-93). As there is no school time, a radio message vibrates at every hour (D-95). The airtime limit of the radio holds (D-61), over every switching off and on ([hardware/device.md](../hardware/device.md)).
 
 ## The battery
 
@@ -38,7 +38,7 @@ Ending it stops the radio and the receiver, switches the modem on, and every rul
 
 ## Not done
 
-A radio message still makes no sound and no vibration. The device dials 112 like any number, so only while it is registered in its own operator's network ([../security.md](../security.md)).
+A radio message vibrates (D-95) and makes no sound. The device dials 112 like any number, so only while it is registered in its own operator's network ([../security.md](../security.md)).
 
 ## Tests
 

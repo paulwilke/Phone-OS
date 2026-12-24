@@ -9,7 +9,7 @@
 //
 //   not allowed          nothing to press; the profile does not allow the radio
 //   off                  "Switch radio on" (the application starts it and attaches it)
-//   running              "Radio off (restart)", in the emergency mode "Switch radio off" without one (D-94); "Set date and time" when nobody has told the time for some minutes (D-92)
+//   running              "Radio off" (not during the SOS's emergency, which "End SOS" ends); "Set date and time" when nobody has told the time for some minutes (D-92)
 //
 // Enter on a contact writes to it over the radio, whatever the free-text switch says (D-90): the contact is left in
 // the session and the compose page opens.
@@ -28,7 +28,9 @@ class RadioScreen : public AppScreen {
 public:
   using AppScreen::AppScreen;
 
-  void onEnter() override { selected_ = 0; first_ = 0; }
+  // Back from writing to a contact, that contact is selected and not the first row, which switches the radio off: a
+  // second Enter writes again (D-94).
+  void onEnter() override { selected_ = 0; first_ = 0; returned_ = true; }
 
 protected:
   void draw(Display& display, const Rect& area) override;
@@ -60,6 +62,8 @@ private:
 
   bool clockRow_ = false;   // the row that sets the clock was there at the last look
   std::vector<Row> rows_;
+  std::string writtenTo_;   // the contact the page was left for
+  bool returned_ = false;
   size_t selected_ = 0;
   size_t first_ = 0;
   int wordsWidth_ = 0;

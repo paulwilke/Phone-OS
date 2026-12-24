@@ -1,6 +1,6 @@
 #pragma once
 
-// The emergency mode on the card (D-94): one line of words (EmergencyMode::encode) in /emergency-mode.txt, so that the
+// The emergency mode on the card (D-96): one line of words (EmergencyMode::encode) in /emergency-mode.txt, so that the
 // mode lasts over a restart and an empty battery until somebody ends it. The file is written when something changes
 // in the mode and never otherwise; a device on which the mode was never used has none.
 //

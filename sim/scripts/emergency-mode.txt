@@ -1,5 +1,5 @@
 # data: sim/data-strict
-# The emergency mode (D-94) on a device on which the parents closed everything they can close: no radio, no tile on
+# The emergency mode (D-96) on a device on which the parents closed everything they can close: no radio, no tile on
 # the second page, school time always on. The last tile leads to it, a typed word switches it on; the radio, calls to
 # and from anybody and the end of school time come with it; it looks for a network every half hour, works with the SOS,
 # and lasts over a restart until it is ended.

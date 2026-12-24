@@ -159,7 +159,7 @@ Runtime::Runtime(const Capabilities& capabilities, i18n::Translator& translator,
 
 PowerDecision Runtime::step(uint32_t nowMs) {
   const bool due = frameDue_ || nowMs - lastFrameMs_ >= kFrameIntervalMs;
-  emergencyModeFile_.poll(nowMs);   // before the core: a mode that was on holds from the first pass (D-94)
+  emergencyModeFile_.poll(nowMs);   // before the core: a mode that was on holds from the first pass (D-96)
   const uint32_t untilFrame = due ? 0 : kFrameIntervalMs - (nowMs - lastFrameMs_);
   // The panel keeps its picture without current, so "the display is on" means somebody may be looking:
   // not while the device is locked, which is how it goes into the pocket.

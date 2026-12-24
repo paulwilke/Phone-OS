@@ -1,6 +1,6 @@
 #pragma once
 
-// The airtime budget of the radio across its stops and starts (D-61, D-94). MeshCore keeps a bucket of sending time
+// The airtime budget of the radio across its stops and starts (D-61, D-96). MeshCore keeps a bucket of sending time
 // that refills at 1 / (1 + factor) of the time that passes, and fills it to the brim whenever the mesh starts. That
 // was harmless while the radio started once per emergency. In the emergency mode a person switches it off and on by
 // hand, and every start would give a full bucket again, past the limit of D-61.

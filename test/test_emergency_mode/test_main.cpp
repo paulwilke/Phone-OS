@@ -1,4 +1,4 @@
-// Host tests for the emergency mode (D-94): it needs no permission of the parents, opens the calls, the radio and the
+// Host tests for the emergency mode (D-96): it needs no permission of the parents, opens the calls, the radio and the
 // school time, spares the battery with a search every half hour, works together with the SOS, and lasts over a
 // restart and a card that refuses now and then, until somebody ends it.
 
@@ -189,7 +189,7 @@ void test_the_radio_can_be_switched_off_and_on_again_without_a_restart() {
     TEST_ASSERT_TRUE(d.core.requestRadioStart());
     d.run(1);
     TEST_ASSERT_TRUE(d.core.state().radioAttached);
-    TEST_ASSERT_TRUE(d.core.stopRadio());
+    TEST_ASSERT_TRUE(d.core.switchRadioOff());
     d.run(1);
     TEST_ASSERT_FALSE(d.core.state().radioAttached);
     TEST_ASSERT_EQUAL(round, d.radioStarts);

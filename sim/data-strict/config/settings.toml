@@ -1,5 +1,5 @@
 # The child's device with everything the parents can close closed: no radio, no free text, no tile on the second page,
-# school time always on. Every value invented. The emergency mode (D-94) must not depend on any of it.
+# school time always on. Every value invented. The emergency mode (D-96) must not depend on any of it.
 [child]
 name = "Alex"
 [interface]

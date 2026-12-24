@@ -27,7 +27,8 @@ public:
   // no school time is running (there is nothing to lift). Logged: it must be provable afterwards.
   bool lift();
 
-  // Epoch until which the lock is lifted; 0 = not lifted.
+  // Epoch until which the lock is lifted, as the clock stood at the lift; 0 = not lifted. The lift itself is counted on
+  // the uptime: a clock corrected afterwards (a year mistyped by hand, D-92) neither stretches it nor takes it away.
   uint32_t liftedUntil() const { return liftedUntil_; }
 
 private:
@@ -35,4 +36,5 @@ private:
   const Profile& profile_;
   Logger& log_;
   uint32_t liftedUntil_ = 0;
+  uint32_t liftEndsUptime_ = 0;   // what counts: the uptime at which the lift is over; 0 = never lifted
 };

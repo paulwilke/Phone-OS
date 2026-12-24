@@ -21,7 +21,7 @@ A dial the modem then refuses leaves no call behind. The modem refuses when its 
 - A call that never shows a number is rejected after `kQuietRejectSeconds` (3) at every time of day. A family member who withholds the number is rejected too.
 - The modem's later reports about a rejected call (missed, ended) are ignored; a call the child dialled is unaffected.
 
-**While the emergency mode is on everybody may call** (`Profile::mayBeCalledBy`, D-94): a stranger rings like a contact, and a call without a number rings after the three seconds in which the number could still have come.
+**While the emergency mode is on everybody may call** (`Profile::mayBeCalledBy`, D-96): a stranger rings like a contact, and a call without a number rings after the three seconds in which the number could still have come.
 
 ## Incoming calls in school time
 

@@ -88,6 +88,31 @@ void test_a_window_across_midnight_is_lifted_until_its_end() {
   TEST_ASSERT_EQUAL(now + (9 * 60 + 28) * 60, f.school.liftedUntil());   // 15:32 -> 01:00
 }
 
+// The year mistyped by hand (D-92), an emergency in that school time, and then the real time: the lift is over when
+// that school time would have been, and the windows lock again.
+void test_a_lift_is_not_stretched_when_the_clock_is_corrected_backwards() {
+  CoreFakes f(tuesday());
+  const uint32_t real = f.clock.epochUtc();
+  f.clock.setEpochUtc(real + 364UL * 86400);              // a Tuesday 14:32, a year too late
+  TEST_ASSERT_TRUE(f.school.active());
+  TEST_ASSERT_TRUE(f.school.lift());
+  f.clock.setEpochUtc(real);                              // the network tells the time
+  TEST_ASSERT_FALSE(f.school.active());                   // the emergency still holds
+  f.advance(28 * 60 - 1);
+  TEST_ASSERT_FALSE(f.school.active());
+  f.advance(1 + 7 * 86400 - 28 * 60);                     // the next Tuesday, 14:32
+  TEST_ASSERT_TRUE(f.school.active());
+}
+
+void test_a_lift_is_not_taken_away_when_the_clock_is_corrected_forwards() {
+  CoreFakes f(tuesday());
+  const uint32_t real = f.clock.epochUtc();
+  f.clock.setEpochUtc(real - 7 * 86400);                  // typed: a week too early
+  TEST_ASSERT_TRUE(f.school.lift());
+  f.clock.setEpochUtc(real);
+  TEST_ASSERT_FALSE(f.school.active());                   // the parents can still call back
+}
+
 void test_lifting_when_no_school_time_runs_changes_nothing() {
   CoreFakes f(tuesday());
   f.advance(3600);                                       // 15:32
@@ -109,7 +134,7 @@ void test_the_profile_may_change_while_the_device_runs() {
   TEST_ASSERT_FALSE(f.school.active());
 }
 
-// D-94: the emergency mode has no school time, and the window holds again when it ends.
+// D-96: the emergency mode has no school time, and the window holds again when it ends.
 void test_the_emergency_mode_has_no_school_time() {
   CoreFakes f(tuesday());
   TEST_ASSERT_TRUE(f.school.active());
@@ -129,6 +154,8 @@ int main() {
   RUN_TEST(test_a_lift_does_not_reach_the_next_window);
   RUN_TEST(test_a_lift_does_not_reach_a_window_that_begins_where_it_ends);
   RUN_TEST(test_a_window_across_midnight_is_lifted_until_its_end);
+  RUN_TEST(test_a_lift_is_not_stretched_when_the_clock_is_corrected_backwards);
+  RUN_TEST(test_a_lift_is_not_taken_away_when_the_clock_is_corrected_forwards);
   RUN_TEST(test_lifting_when_no_school_time_runs_changes_nothing);
   RUN_TEST(test_lifting_is_logged_and_never_dropped_from_the_log);
   RUN_TEST(test_the_profile_may_change_while_the_device_runs);

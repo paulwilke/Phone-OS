@@ -1,6 +1,6 @@
 # The page of the emergency mode
 
-Code: `src/ui/screens/EmergencyModeScreen.{h,cpp}`; tests in `test/test_screen_emergency_mode/`. What the mode does is [core/emergency-mode.md](../core/emergency-mode.md) (D-94). The page is reached by the last tile of the second page of the home screen, on every device ([screen-home.md](screen-home.md)).
+Code: `src/ui/screens/EmergencyModeScreen.{h,cpp}`; tests in `test/test_screen_emergency_mode/`. What the mode does is [core/emergency-mode.md](../core/emergency-mode.md) (D-96). The page is reached by the last tile of the second page of the home screen, on every device ([screen-home.md](screen-home.md)).
 
 ## While the mode is off
 

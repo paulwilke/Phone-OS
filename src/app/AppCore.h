@@ -83,7 +83,7 @@ public:
     bool radioAttached = false;
     bool radioReady = false;  // the radio runs and knows at least one contact
     bool emergencyRadio = false;  // the radio's emergency is on: the SOS was used without a network and is not ended
-    // The emergency mode (D-94) and what is chosen in it.
+    // The emergency mode (D-96) and what is chosen in it.
     struct EmergencyModeState {
       bool on = false;
       bool radio = false;        // the radio is wanted: it runs, or the host is starting it
@@ -220,8 +220,12 @@ public:
   const WifiController* wifi() const { return wifi_.get(); }
   WifiController* wifiController() { return wifi_.get(); }
   bool requestRadioStart() { return emergencyMode_.active() ? emergencyMode_.setRadio(true) : connectivity_.requestRadioStart(); }
-  // Switches the radio off without a restart. In the emergency mode only; false outside it.
-  bool stopRadio() { return emergencyMode_.setRadio(false); }
+  // The radio off again, without a restart: what waits in the queue stays there (D-94). False during the radio's
+  // emergency, which ends with the SOS (D-62).
+  bool switchRadioOff() {
+    if (emergencyMode_.active()) return emergencyMode_.setRadio(false);
+    return !emergencyRadio_.active() && connectivity_.requestRadioStop();
+  }
   // During the radio's emergency and in the emergency mode: look for the mobile network now (D-67). False when not in the emergency or the
   // modem is on already.
   bool searchMobileNetwork() { return connectivity_.searchNow(); }
@@ -234,7 +238,7 @@ public:
     emergencyMode_.radioStartFailed();
   }
 
-  // --- the emergency mode (D-94) ---
+  // --- the emergency mode (D-96) ---
   void startEmergencyMode() { emergencyMode_.start(); }
   bool endEmergencyMode() { return emergencyMode_.end(); }
   bool setEmergencySearch(bool on) { return emergencyMode_.setSearch(on); }

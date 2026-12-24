@@ -148,7 +148,7 @@ void EmergencyModeScreen::choose(size_t row) {
   const AppCore::State::EmergencyModeState& mode = state().emergencyMode;
   switch (row) {
     case kRadio:
-      if (mode.radio) app().stopRadio();
+      if (mode.radio) app().switchRadioOff();
       else app().requestRadioStart();
       return;
     case kModem: app().setCellularEnabled(!state().cellularEnabled); return;

@@ -100,6 +100,8 @@ std::string MessageListScreen::head(const Message& m, bool forRow, int width) {
     // A number is never shortened: where it leaves no room for the time, the open message has the time.
     return lead + name + (text::width(small, name) <= room ? rest : marks);
   }
+  // "You" says nothing the list of sent messages does not say: where the marks need the room, it goes.
+  if (m.dir == MsgDir::Out && text::width(small, name) > room) return text::ellipsize(small, lead + time + marks, width - 8);
   return text::ellipsize(small, lead + text::ellipsize(small, name, room) + rest, width - 8);
 }
 

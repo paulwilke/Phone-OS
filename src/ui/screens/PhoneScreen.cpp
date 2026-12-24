@@ -58,7 +58,7 @@ void PhoneScreen::rebuild() {
   for (const Entry& e : shown) rows_.push_back({Row::Kind::Contact, e.label, e.phone, e.isNumber});
   if (!other_) {
     if (!targets.empty() && !others.empty()) rows_.push_back({Row::Kind::Other, t().get("phone.other"), "", false});
-    if (profile.emergencyMode) rows_.push_back({Row::Kind::Number, t().get("recipient.new-number"), "", false});   // D-94
+    if (profile.emergencyMode) rows_.push_back({Row::Kind::Number, t().get("recipient.new-number"), "", false});   // D-96
     if (!rows_.empty()) rows_.push_back({Row::Kind::Cancel, t().get("phone.cancel"), "", false});
   }
 

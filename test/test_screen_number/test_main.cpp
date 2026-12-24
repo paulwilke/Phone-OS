@@ -274,7 +274,7 @@ void test_the_pictures_in_english_and_german() {
   }
 }
 
-// D-94: opened from the phone page in the emergency mode, the page calls the number.
+// D-96: opened from the phone page in the emergency mode, the page calls the number.
 void test_a_number_typed_to_be_called_is_dialled_in_the_emergency_mode() {
   Page page(ProfileBuilder().childName("Alex").freeText(false).build());
   page.rig.core.startEmergencyMode();

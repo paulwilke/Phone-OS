@@ -1,6 +1,6 @@
 #pragma once
 
-// The emergency mode's page (D-94), reached by the last tile of the home screen, on every device.
+// The emergency mode's page (D-96), reached by the last tile of the home screen, on every device.
 //
 //   off   says what the mode does and shows a word (`emergency-mode.word`, one of plain letters in every language);
 //         whoever types it on the keyboard and presses "Switch on" has understood what they do. Upper and lower case

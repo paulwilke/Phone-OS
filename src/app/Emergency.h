@@ -75,7 +75,7 @@ public:
 
   // Optional: told when an emergency or pickup starts, so that the radio's emergency can begin (D-62).
   void setRadioEmergency(EmergencyRadio* radio) { radioEmergency_ = radio; }
-  // Optional: while the emergency mode is on it is told instead (D-94).
+  // Optional: while the emergency mode is on it is told instead (D-96).
   void setEmergencyMode(EmergencyMode* mode) { emergencyMode_ = mode; }
 
   // --- the reply to a parent's query ---

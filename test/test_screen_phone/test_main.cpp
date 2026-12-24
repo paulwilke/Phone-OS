@@ -320,7 +320,7 @@ void test_the_pictures_in_english_and_german() {
   }
 }
 
-// D-94: in the emergency mode every number may be called, so the page leads to the one where a number is typed.
+// D-96: in the emergency mode every number may be called, so the page leads to the one where a number is typed.
 void test_in_the_emergency_mode_a_number_can_be_typed_to_call_it() {
   for (const bool contacts : {true, false}) {
     Page page(contacts ? ProfileBuilder().build() : ProfileBuilder().noContacts().build());

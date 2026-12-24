@@ -1,6 +1,6 @@
 #pragma once
 
-// The emergency mode (D-94): for a disaster in which the mobile network may be gone for days. Anybody can switch it
+// The emergency mode (D-96): for a disaster in which the mobile network may be gone for days. Anybody can switch it
 // on at the device, by typing a word on its page; no switch of the parents' page is asked. It is separate from the
 // SOS, which works in it as always.
 //

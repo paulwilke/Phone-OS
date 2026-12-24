@@ -75,7 +75,7 @@ bool Emergency::sendText(const char* peer, const std::string& text) {
     if (!all.empty() && all.front() == peer) to = all;
   }
   for (const std::string& recipient : to) {
-    if (messaging_.sendText(recipient, text)) sentTo_.push_back(recipient);
+    if (messaging_.sendText(recipient, text, !sos_.isQuery())) sentTo_.push_back(recipient);
     else log_.log(std::string("SOS text not taken for ") + profile_.contacts.displayName(recipient.c_str()));
   }
   if (to.size() > 1)

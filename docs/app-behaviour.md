@@ -2,7 +2,7 @@
 
 This is the inventory of what the application does, taken from the previous code base: the one class that did everything (`EmergencyApp`), its test suite, the application behaviour exercised by the screen tests, and the Wi-Fi controller with its tests. Every row is one observable behaviour, the component that owns it, and the test that pins it. **Every previous test case appears** in the column *Previous* (`EA:` is the application test, `SC:` the screen tests, `WF:` the Wi-Fi tests), or in the list of what is not ported at the end, with the reason.
 
-**One rule stands above the tables:** only the contact book may write to the device and call it (`Profile::mayReceiveFrom`, [contacts.md](core/contacts.md)); the rows PRO-09, PRO-10, MSG-46 to 57 and CAL-39 to 49 pin it, and every other row about incoming texts and calls is about an allowed number. **One exception, for calls only:** while the emergency mode is on everybody may call and be called (D-94, PRO-11, CAL-58 to 60, EMO-01 to 03).
+**One rule stands above the tables:** only the contact book may write to the device and call it (`Profile::mayReceiveFrom`, [contacts.md](core/contacts.md)); the rows PRO-09, PRO-10, MSG-46 to 57 and CAL-39 to 49 pin it, and every other row about incoming texts and calls is about an allowed number. **One exception, for calls only:** while the emergency mode is on everybody may call and be called (D-96, PRO-11, CAL-58 to 60, EMO-01 to 03).
 
 The application core is split into small components with one owner each, composed by a thin facade (`AppCore`). The core contains **no sentence**: it produces notices and system entries as codes with arguments (`src/app/Notice.h`, `src/app/SystemEntry.h`), and the interface words them from the catalogs when it draws. The only text the core produces is the body of an SMS that leaves the device, and that wording also comes from the catalogs.
 
@@ -15,7 +15,7 @@ The application core is split into small components with one owner each, compose
 | Calls | dialling and answering rules, school-time rejection, failed-call reasons, volume |
 | Emergency | the SOS flow, the SOS ping and the reply to a remote query, one search at a time |
 | Connectivity | cellular on and off, radio start, stop and restart requests, save mode, Wi-Fi |
-| EmergencyMode | the emergency mode (D-94): what is chosen in it, kept over a restart; takes the modem and the radio over from EmergencyRadio while it is on |
+| EmergencyMode | the emergency mode (D-96): what is chosen in it, kept over a restart; takes the modem and the radio over from EmergencyRadio while it is on |
 | EmergencyRadio | the radio's emergency (D-62): begins with an SOS without a mobile network, lasts until the SOS is ended on the device |
 | WifiController | Wi-Fi modes, the idle switch-off, the access point password |
 | PowerCoordination | the power policy applied to modem, radio chip and processor; the front light |
@@ -42,7 +42,7 @@ Tests in `test/test_profile/`.
 | PRO-08 | A number may be called when it is in the contact book (any spelling) or a call target of the home actions | `test_who_may_be_called` | EA:test_calls_only_to_known_numbers | done |
 | PRO-09 | A number may reach the child (SMS or call) exactly when it is in the contact book in any spelling or is a call target; a name, a short code and nothing are refused | `test_who_may_reach_the_child` | — | done |
 | PRO-10 | Receiving and calling are one notion: for every number `mayReceiveFrom` and `mayCall` agree | `test_receiving_and_calling_are_one_notion` | — | done |
-| PRO-11 | While the emergency mode is on every phone number may be called and may call, and the radio is available; who may write an SMS does not change, nor does what the parents set (D-94) | `test_in_the_emergency_mode_every_number_may_call_and_be_called` | — | done |
+| PRO-11 | While the emergency mode is on every phone number may be called and may call, and the radio is available; who may write an SMS does not change, nor does what the parents set (D-96) | `test_in_the_emergency_mode_every_number_may_call_and_be_called` | — | done |
 
 ## Notices
 
@@ -101,8 +101,10 @@ Tests in `test/test_school_time/`.
 | SCH-07 | A window across midnight is lifted until its end | `test_a_window_across_midnight_is_lifted_until_its_end` | — | done |
 | SCH-08 | Lifting when no school time runs changes nothing | `test_lifting_when_no_school_time_runs_changes_nothing` | — | done |
 | SCH-09 | The lift is logged on every log level | `test_lifting_is_logged_and_never_dropped_from_the_log` | SC:test_sos_in_school_time_needs_five_taps_and_lifts_the_lock | done |
+| SCH-33 | A lift ends when that school time would have ended, also when the clock is corrected backwards (D-94) | `test_a_lift_is_not_stretched_when_the_clock_is_corrected_backwards` | — | done |
+| SCH-34 | A lift holds when the clock is corrected forwards (D-94) | `test_a_lift_is_not_taken_away_when_the_clock_is_corrected_forwards` | — | done |
 | SCH-10 | The windows may change while the device runs | `test_the_profile_may_change_while_the_device_runs` | — | done |
-| SCH-33 | The emergency mode has no school time, and the window holds again when it ends (D-94) | `test_the_emergency_mode_has_no_school_time` | — | done |
+| SCH-35 | The emergency mode has no school time, and the window holds again when it ends (D-96) | `test_the_emergency_mode_has_no_school_time` | — | done |
 
 ### Windows that can be switched off
 
@@ -245,6 +247,11 @@ Tests in `test/test_messaging/`.
 | MSG-66 | A queued text is no work with cellular off, also when the radio runs, and keeps nothing awake | `test_a_text_that_cannot_leave_is_no_work` | — | done |
 | MSG-67 | Detaching the radio takes the reports it has already, marks every message still awaiting one unconfirmed with the notice and a log line, and the next radio's first report goes to its own message | `test_detaching_the_radio_takes_its_reports_and_marks_the_rest_unconfirmed` | — | done |
 | MSG-68 | Attaching the radio that is attached already changes nothing: its messages keep awaiting their reports | `test_attaching_the_same_radio_again_keeps_its_messages_awaiting_their_reports` | — | done |
+| MSG-69 | The text of an emergency has places of its own when the child's texts fill the queue, and leaves before them (D-94) | `test_an_emergency_text_has_places_of_its_own_and_leaves_first` | — | done |
+| MSG-70 | The places for an emergency are bounded too | `test_the_places_for_an_emergency_are_bounded_too` | — | done |
+| MSG-71 | A radio message vibrates the message pattern, once for what came together (D-95) | `test_a_radio_message_vibrates_like_an_sms` | — | done |
+| MSG-72 | With message vibration off a radio message is stored and does not vibrate | `test_a_radio_message_does_not_vibrate_with_message_vibration_off` | — | done |
+| MSG-73 | In school time a radio message does not vibrate, whatever name it carries, until an emergency lifts the lock | `test_in_school_time_a_radio_message_does_not_vibrate_until_an_emergency_lifts_it` | — | done |
 
 ## Dropped lines
 
@@ -378,6 +385,7 @@ Tests in `test/test_emergency/`.
 | EME-37 | One refused text of an SOS to several is no failure, and the child is not told | `test_one_refused_text_of_several_is_no_failure_and_the_child_is_not_told` | — | done |
 | EME-38 | An SOS to several fails only when every text was refused, vibrated once | `test_the_emergency_fails_only_when_every_text_was_refused` | — | done |
 | EME-39 | A query reply goes to its asker alone, whoever is ticked for the SOS | `test_a_query_reply_still_goes_to_its_asker_alone` | — | done |
+| EME-40 | An SOS is queued although the child's texts fill the queue (D-94) | `test_an_emergency_is_queued_although_the_childs_texts_fill_the_queue` | — | done |
 
 ## Connectivity
 

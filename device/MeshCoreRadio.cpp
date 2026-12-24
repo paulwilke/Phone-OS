@@ -37,6 +37,7 @@ constexpr unsigned long kLaterThanAnyDelayMs = 3600000;  // MeshCore holds a pac
 constexpr uint32_t kAnswerAfterMinMs = 1000;
 constexpr uint32_t kAnswerAfterMaxMs = 5000;
 constexpr uint32_t kAnswerEveryMs = 60000;
+constexpr uint32_t kNoRealTimeBefore = 1735689600;   // 2025-01-01, older than this firmware's radio
 
 // The board has no clock of its own: the epoch comes from the modem or the receiver and is 0 until then.
 // MeshCore wants a time that never goes back and is not 0, so until the real one is known it counts the
@@ -75,7 +76,7 @@ struct Pending {
 // MeshCore builds its clock and its packet pool once, at the start of its own firmware, and never frees them: the
 // pool's packets and queues are allocated with new and have no destructor. A pair for every start of the radio would
 // leave about 5 KB of the heap behind each time (16 packets of 260 bytes and their queues), and in the emergency mode
-// the radio is switched off and on by hand, for days (D-94). So both are made at the first start and used again.
+// the radio is switched off and on by hand, for days (D-96). So both are made at the first start and used again.
 ArduinoMillis& meshMillis() {
   static ArduinoMillis* millisClock = new ArduinoMillis();
   return *millisClock;
@@ -88,7 +89,7 @@ StaticPoolPacketManager& packetPool() {
 // The airtime limit (D-61), see getAirtimeBudgetFactor() below.
 constexpr uint32_t kAirtimeFactor = 20;
 constexpr uint32_t kAirtimeWindowMs = 3600000;
-// Outlives the radio object: the emergency mode switches the radio off and on by hand (D-94).
+// Outlives the radio object: the emergency mode switches the radio off and on by hand (D-96).
 board::AirtimeCarry airtime(kAirtimeWindowMs / (1 + kAirtimeFactor), kAirtimeFactor);
 
 class ChatNode : public BaseChatMesh {
@@ -341,7 +342,7 @@ void MeshCoreRadio::loop() {
     if (!m.answerDue) {
       m.answerDue = true;
       m.answerAt = now + m.rng.nextInt(kAnswerAfterMinMs, kAnswerAfterMaxMs);
-      if (m.answered && static_cast<long>(m.answerAt - m.answeredAt) < static_cast<long>(kAnswerEveryMs))
+      if (m.answered && now - m.answeredAt < kAnswerEveryMs)   // elapsed, unsigned: right however long ago it was
         m.answerAt = m.answeredAt + kAnswerEveryMs;
     }
   }
@@ -472,7 +473,8 @@ bool MeshCoreRadio::peerAt(size_t index, RadioPeer& out) {
       if (i++ == index) {
         out.name = c.name;
         out.direct = c.out_path_len != OUT_PATH_UNKNOWN;
-        out.lastSeen = c.lastmod;
+        // Heard before the device had the time: MeshCore was given a date from 2020 on, which is no age to show.
+        out.lastSeen = c.lastmod < kNoRealTimeBefore ? 0 : c.lastmod;
         found = true;
       }
       return !found;

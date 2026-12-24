@@ -1023,7 +1023,7 @@ void test_the_same_path_leads_to_the_same_screen_in_every_language() {
 
 // A restart keeps the language, as on the device: the walk starts a language the way the Language page chooses it, so the
 // card has it. Started with the simulator's own `language` command (the translator only) the device came back in English
-// from "Funk aus (Neustart)", and the demo's graph had 36 edges from German and French states to English ones.
+// from the radio page, whose "Funk aus" restarted it then, and the demo's graph had 36 edges from German and French states to English ones.
 void test_a_restart_from_the_radio_page_in_german_leads_to_a_german_state() {
   sim::Crawler crawler(crawlOptions(), "sim/demo/world.txt");
   const sim::Crawl crawl = crawler.run(1, {"de"});
@@ -1035,9 +1035,9 @@ void test_a_restart_from_the_radio_page_in_german_leads_to_a_german_state() {
   TEST_ASSERT_NOT_NULL_MESSAGE(there.get(), crawler.error().c_str());
   TEST_ASSERT_TRUE(there->execute("key select"));               // "Funk an" ...
   there->advance(1000);
-  TEST_ASSERT_TRUE(there->execute("see radio.stop"));          // ... and the row under the cursor is "Funk aus (Neustart)"
+  TEST_ASSERT_TRUE(there->execute("see radio.stop"));          // ... and the row under the cursor is "Funk aus"
   const int boots = there->boots();
-  TEST_ASSERT_TRUE(there->execute("key select"));
+  there->runtime().core().requestRestart();
   there->advance(2000);
   TEST_ASSERT_EQUAL(boots + 1, there->boots());
   TEST_ASSERT_EQUAL_STRING("de", there->translator().language().c_str());

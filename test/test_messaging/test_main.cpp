@@ -413,6 +413,27 @@ void test_a_waiting_text_is_pending_work_while_the_modem_is_on() {
   TEST_ASSERT_FALSE(r.messaging.hasWork());               // and now it is out
 }
 
+void test_an_emergency_text_has_places_of_its_own_and_leaves_first() {
+  Rig r;
+  r.networkLost();
+  for (size_t i = 0; i < Messaging::kOutboxSize; ++i) TEST_ASSERT_TRUE(r.messaging.sendText(kParentTwo, "x"));
+  TEST_ASSERT_FALSE(r.messaging.sendText(kParentTwo, "one more"));
+  TEST_ASSERT_TRUE(r.messaging.sendText(kParentOne, "Emergency 1", true));
+  TEST_ASSERT_TRUE(r.messaging.sendText(kParentTwo, "Emergency 2", true));
+  r.networkBack();
+  r.messaging.poll();
+  TEST_ASSERT_GREATER_OR_EQUAL(2, r.modem.sent().size());
+  TEST_ASSERT_EQUAL_STRING("Emergency 1", r.modem.sent()[0].body.c_str());
+  TEST_ASSERT_EQUAL_STRING("Emergency 2", r.modem.sent()[1].body.c_str());
+}
+
+void test_the_places_for_an_emergency_are_bounded_too() {
+  Rig r;
+  r.networkLost();
+  for (size_t i = 0; i < Messaging::kOutboxSize + Messaging::kUrgentPlaces; ++i) TEST_ASSERT_TRUE(r.messaging.sendText(kParentOne, "x", true));
+  TEST_ASSERT_FALSE(r.messaging.sendText(kParentOne, "x", true));
+}
+
 void test_a_text_that_cannot_leave_is_no_work() {
   Rig r(withRadio());
   r.radioUp();
@@ -525,7 +546,7 @@ void test_an_incoming_radio_message_is_stored() {
   TEST_ASSERT_EQUAL_STRING("On our way", r.at(0).text);
   TEST_ASSERT_EQUAL_STRING("Node One", r.at(0).peer);
   TEST_ASSERT_EQUAL(1, r.store.unread());
-  TEST_ASSERT_EQUAL(0, r.haptic.played().size());               // a radio message does not vibrate (it never did)
+  TEST_ASSERT_EQUAL(1, r.haptic.played().size());               // like an SMS (D-95)
 }
 
 // ---- anybody in range may write over the radio (D-90) ----------------------------------------------------------
@@ -540,9 +561,50 @@ void test_a_radio_message_from_anybody_is_stored_and_counted_unread() {
     r.messaging.poll();
     TEST_ASSERT_EQUAL(2, r.store.count());
     TEST_ASSERT_EQUAL(2, r.store.unread());
-    TEST_ASSERT_EQUAL(0, r.haptic.played().size());
+    TEST_ASSERT_EQUAL(1, r.haptic.played().size());
     TEST_ASSERT_FALSE(r.log.contains("dropped"));
   }
+}
+
+void test_a_radio_message_vibrates_like_an_sms() {
+  Rig r(withRadio());
+  r.radioUp();
+  r.radio.deliver("Stranger", "Is anybody there?", 1);
+  r.radio.deliver("Node One", "Yes", 1);
+  r.messaging.poll();
+  TEST_ASSERT_EQUAL(2, r.store.count());
+  TEST_ASSERT_EQUAL(1, r.haptic.played().size());             // once for what came together
+  TEST_ASSERT_TRUE(HapticPattern::Message == r.haptic.played()[0]);
+  r.radio.deliver("Stranger", "Still there?", 1);
+  r.messaging.poll();
+  TEST_ASSERT_EQUAL(2, r.haptic.played().size());
+}
+
+void test_a_radio_message_does_not_vibrate_with_message_vibration_off() {
+  Profile profile = withRadio();
+  profile.messageVibration = false;
+  Rig r(profile);
+  r.radioUp();
+  r.radio.deliver("Stranger", "Is anybody there?", 1);
+  r.messaging.poll();
+  TEST_ASSERT_EQUAL(1, r.store.count());
+  TEST_ASSERT_EQUAL(0, r.haptic.played().size());
+}
+
+void test_in_school_time_a_radio_message_does_not_vibrate_until_an_emergency_lifts_it() {
+  Profile profile = inSchool();
+  profile.radioAllowed = true;
+  Rig r(profile);
+  r.radioUp();
+  TEST_ASSERT_TRUE(r.school.active());
+  r.radio.deliver(kParentOne, "Not a parent, only a name", 1);
+  r.messaging.poll();
+  TEST_ASSERT_EQUAL(1, r.store.count());                      // stored, only quiet
+  TEST_ASSERT_EQUAL(0, r.haptic.played().size());
+  TEST_ASSERT_TRUE(r.school.lift());
+  r.radio.deliver("Stranger", "I can help", 1);
+  r.messaging.poll();
+  TEST_ASSERT_EQUAL(1, r.haptic.played().size());
 }
 
 void test_a_profile_without_the_radio_stores_no_radio_message() {
@@ -880,6 +942,8 @@ int main() {
   RUN_TEST(test_with_cellular_off_a_text_waits_beside_a_running_radio);
   RUN_TEST(test_a_queued_text_stays_when_the_radio_comes_up);
   RUN_TEST(test_a_waiting_text_is_pending_work_while_the_modem_is_on);
+  RUN_TEST(test_an_emergency_text_has_places_of_its_own_and_leaves_first);
+  RUN_TEST(test_the_places_for_an_emergency_are_bounded_too);
   RUN_TEST(test_a_text_that_cannot_leave_is_no_work);
   RUN_TEST(test_the_queue_is_bounded);
   RUN_TEST(test_the_queue_goes_out_in_order_and_keeps_what_cannot_leave_yet);
@@ -889,6 +953,9 @@ int main() {
   RUN_TEST(test_a_profile_without_the_radio_ignores_incoming_radio_messages);
   RUN_TEST(test_an_incoming_radio_message_is_stored);
   RUN_TEST(test_a_radio_message_from_anybody_is_stored_and_counted_unread);
+  RUN_TEST(test_a_radio_message_vibrates_like_an_sms);
+  RUN_TEST(test_a_radio_message_does_not_vibrate_with_message_vibration_off);
+  RUN_TEST(test_in_school_time_a_radio_message_does_not_vibrate_until_an_emergency_lifts_it);
   RUN_TEST(test_a_profile_without_the_radio_stores_no_radio_message);
   RUN_TEST(test_an_explicit_radio_send);
   RUN_TEST(test_a_radio_message_is_marked_confirmed);

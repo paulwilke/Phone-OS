@@ -171,7 +171,7 @@ void test_the_log_follows_a_level_that_changes_while_the_core_runs() {
   TEST_ASSERT_FALSE(out.contains("slept"));
 }
 
-// D-94: in the emergency mode every number may be called and may call; who may write does not change.
+// D-96: in the emergency mode every number may be called and may call; who may write does not change.
 void test_in_the_emergency_mode_every_number_may_call_and_be_called() {
   Profile p = ProfileBuilder().build();
   TEST_ASSERT_FALSE(p.radioAvailable());

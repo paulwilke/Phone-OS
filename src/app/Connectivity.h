@@ -21,7 +21,7 @@
 // on are refused (logged), and the end puts cellular back as it was before (off again if it was off) and
 // leaves no timer. While the modem is off the processor may sleep (PowerPolicy).
 //
-// **The emergency mode** (D-94) uses the same searches, with four differences: a modem that has a network stays on and
+// **The emergency mode** (D-96) uses the same searches, with four differences: a modem that has a network stays on and
 // one without starts with a search; it searches by itself every `cellular_retry` minutes, or every
 // kEmergencySearchMinutes where the parents set none, unless somebody switched that off; a person may switch the
 // modem by hand; and Wi-Fi, switched off at the beginning, may be switched on again. A modem switched off by hand
@@ -54,7 +54,7 @@ public:
   // Save mode (D-67; the agent's proposal, open point 9): a search lasts at most this long before the modem
   // is switched off again. The interval of the timer is the setting `[radio] cellular_retry`.
   static constexpr uint32_t kSaveSearchWindowSeconds = 90;
-  // The emergency mode (D-94).
+  // The emergency mode (D-96).
   static constexpr uint32_t kEmergencySearchMinutes = 30;
   static constexpr uint32_t kVisitSeconds = 120;
 
@@ -117,7 +117,7 @@ public:
   // on or the modem is on already (searching or registered).
   bool searchNow();
 
-  // --- the emergency mode (D-94) ---
+  // --- the emergency mode (D-96) ---
   // `byHandOff`: somebody had switched the modem off, so what the first search finds is only visited.
   void enterEmergencyMode(bool automaticSearch, bool byHandOff);
   // Cellular is on afterwards, as after every start of the device.

@@ -16,7 +16,7 @@ struct Session {
   std::string recipient;
   // The recipient is a radio contact and the message goes over the radio.
   bool viaRadio = false;
-  // The number page asks for a number to call and not for one to write to (the emergency mode, D-94).
+  // The number page asks for a number to call and not for one to write to (the emergency mode, D-96).
   bool toCall = false;
 
   void clear() {

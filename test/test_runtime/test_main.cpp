@@ -885,7 +885,7 @@ void test_the_history_is_read_back_from_the_message_log_the_host_hands_over() {
   TEST_ASSERT_EQUAL(0, runtime.core().history().damagedLines());
 }
 
-// ---- the emergency mode (D-94) ---------------------------------------------------------------------------------------
+// ---- the emergency mode (D-96) ---------------------------------------------------------------------------------------
 
 void test_the_emergency_mode_is_reached_typed_and_kept_over_a_restart() {
   World w;

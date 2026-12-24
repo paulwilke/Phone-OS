@@ -1276,7 +1276,7 @@ void test_special_characters_in_password_survive() {
   TEST_ASSERT_EQUAL_STRING("p\\w&test", r.webPassword.c_str());
 }
 
-// D-94: the emergency mode is no setting. Saving the settings while it is on writes neither it nor a permission it gives.
+// D-96: the emergency mode is no setting. Saving the settings while it is on writes neither it nor a permission it gives.
 void test_the_emergency_mode_never_reaches_the_settings() {
   FakeConfigStore plain, during;
   Profile p;

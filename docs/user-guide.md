@@ -29,7 +29,7 @@ The limits of this rule, so that nobody trusts it too much:
 - **Texts from the provider are dropped too** (balance, tariff, PIN notices). They are not lost: the log carries the first 120 characters of the first dropped text of a sender in ten minutes. Read them on the **Log** tab of the parents' page. Dropped text can therefore land in the log, and whoever has the web password can read the log.
 - **A family member who withholds the number is rejected** like any other hidden call.
 - A flood does not fill the log: one line per sender in ten minutes, then one line that counts the rest.
-- The radio is a separate path with its own rule; it is off unless the parents switched it on.
+- **The radio is the exception.** It is off unless the parents allowed it and somebody switched it on. While it runs, anybody in range with such a radio can write to the child, and the child can answer. A name on the radio proves nothing.
 - While the **emergency mode** is on, everybody may call (below).
 
 A contact has a role: **parent** or **family** (`role`). A parent may also ask the device for its position by text (below); family may call and write.
@@ -41,7 +41,7 @@ School time is a set of windows (`[[quiet_hours]]` in `settings.toml`: `days`, `
 - the status bar says "School time" and the lock page says "School time until 13:30";
 - the child cannot call: the **Phone** tile says "School time until 13:30" and stays;
 - **every incoming call from a contact is rejected without ringing, parents included.** The child sees "(name) is trying to call", and the call is in the inbox as "Missed call from (name)", so a parent can call back;
-- texts still arrive and are stored; only a text from a parent makes the device vibrate;
+- texts still arrive and are stored; only a text from a parent makes the device vibrate, a radio message does not;
 - **SOS** still works, but needs five taps (below).
 
 Without a known time of day there is no school time: the device has no clock of its own and takes the time from the network. A device that has just started without network does not lock. When no time has come three minutes after the start, date and time can be set by hand: on the **Clock** page with **Set**, and on the **Radio** page while the radio runs. The network's time replaces it as soon as there is one.
@@ -50,7 +50,7 @@ Without a known time of day there is no school time: the device has no clock of 
 
 Press the **SOS** tile. The device starts looking for the position at once, so that it is ready when the child has decided. The emergency goes to every contact ticked **SOS** on the **Contacts** tab (`sos = true` in `contacts.toml`), all with the same text; without any tick it goes to the number of the first call button (`[[tiles]]` with `action = "call"`). It counts as sent as soon as one text is out; when the network refuses one of several texts the child is not told, the log says so.
 
-Outside school time the page offers three choices: "Emergency! I am here", "Come and get me" and "Cancel". If the child chooses nothing, the page counts "Emergency in 40 s" and then sends the emergency by itself. **Back** or **Cancel** sends nothing. The text carries the child's name, a map link and the coordinates with their accuracy ("Position accurate to 12 m"); with no satellite reception it says so ("No position: no GPS reception") and goes out anyway after the search time. The page shows the steps "Locating", "Position found", "Sent", and to whom ("To (name)", or "waits for network"). If there is no network and no radio it says "Not sent" and offers "Try again".
+Outside school time the page offers three choices: "Emergency! I am here", "Come and get me" and "Cancel". If the child chooses nothing, the page counts "Emergency in 40 s" and then sends the emergency by itself. **Back** or **Cancel** sends nothing. The text carries the child's name, a map link and the coordinates with their accuracy ("Position accurate to 12 m"); with no satellite reception it says so ("No position: no GPS reception") and goes out anyway after the search time. The page shows the steps "Locating", "Position found", "Sent", and to whom ("To (name)", or "waits for network"). Without a network the text waits and leaves by itself when there is one. If it could not leave at all, the page says "Not sent" and offers "Try again".
 
 In school time the page says "School time until 13:30. The device is locked." and "A real emergency? Tap 5 times, each within 10 s of the last." The fifth tap, each within ten seconds of the one before, sends the emergency and lifts the school-time lock until the end of that school time (so that the child can call and be called). Four taps do nothing; a pause of ten seconds starts the count again. The lift is written to the log.
 
@@ -119,7 +119,7 @@ The battery's gauge chip is delivered with a wrong battery size. At every start 
 
 ## No network, no SIM
 
-- **No network** ("No network" on the lock page and on **Network**): a call is refused with the notice "No network"; a text is kept in a queue of eight ("Message waits for network") and goes out when the network is back; an SOS says "Not sent" and can be tried again. A text never goes over the radio: a radio message is written on the **Radio** page or as an answer to one, and where the radio is allowed the pages say "SMS" or "Radio" with every message.
+- **No network** ("No network" on the lock page and on **Network**): a call is refused with the notice "No network"; a text is kept in a queue of eight ("Message waits for network") and goes out when the network is back; an SOS waits in the same way, and leaves first. A text never goes over the radio: a radio message is written on the **Radio** page or as an answer to one, and where the radio is allowed the pages say "SMS" or "Radio" with every message.
 - **No SIM** (**Network** says "SIM: no card" and "There is no SIM card in the device."): the device cannot call or text. A SIM that needs its PIN says "PIN missing": the PIN is `sim_pin` in `secrets.toml`, and the device tries it once per start. If the PIN was wrong ("PIN wrong"), do not restart until it is right: three wrong tries lock the SIM, and only the provider's PUK can then unlock it ("locked").
 - **SMS only** and "calls not ready" mean that the network does not allow calls for this SIM, or has not made them ready yet; texts work.
 

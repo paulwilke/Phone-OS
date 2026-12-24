@@ -212,7 +212,7 @@ void test_the_parents_switch_tiles_of_the_second_page_off() {
   TEST_ASSERT_TRUE(home.pages()[1] == std::vector<Kind>{Kind::EmergencyMode});
 }
 
-// D-94: the tile of the emergency mode is on every device, the last of the second page, and no setting hides it.
+// D-96: the tile of the emergency mode is on every device, the last of the second page, and no setting hides it.
 void test_the_emergency_mode_is_the_last_tile_on_every_device() {
   Profile bare = ProfileBuilder().noContacts().build();
   bare.home = HomeTiles{false, false, false, false, false, false, false, false};

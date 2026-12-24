@@ -759,7 +759,7 @@ void test_two_calls_in_a_row_in_school_time_are_both_rejected() {
   }
 }
 
-// ---- the emergency mode (D-94) ------------------------------------------------------------------------------------
+// ---- the emergency mode (D-96) ------------------------------------------------------------------------------------
 
 void test_a_stranger_rings_and_is_recorded_as_missed_in_the_emergency_mode() {
   Rig r(inSchool());

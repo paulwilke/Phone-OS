@@ -6,7 +6,7 @@
 // **Only numbers the child may call are on it** — the whitelist rule is the profile's
 // (`Profile::mayCall`): a contact, or a number a call action reaches — so the page lists exactly
 // those two kinds and nothing is typed here. A call to a number that is not allowed would be
-// refused by the core anyway; the page does not offer it. In the emergency mode (D-94) every number may be
+// refused by the core anyway; the page does not offer it. In the emergency mode (D-96) every number may be
 // called: there is then one more row, "New number", which opens the page where a number is typed.
 //
 // The short list is who the parents arranged as call targets, in their order, then "Other", which

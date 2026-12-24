@@ -1,4 +1,4 @@
-// The radio's airtime budget across its stops and starts (D-61, D-94): switching the radio off and on by hand in the
+// The radio's airtime budget across its stops and starts (D-61, D-96): switching the radio off and on by hand in the
 // emergency mode gives no new full budget.
 
 #include <unity.h>

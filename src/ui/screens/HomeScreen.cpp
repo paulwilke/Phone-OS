@@ -39,7 +39,7 @@ std::vector<std::vector<HomeScreen::Kind>> HomeScreen::pages() const {
   if (shown.motion && context().motionSensor) device.push_back(Kind::Motion);
   if (shown.tests) device.push_back(Kind::Tests);
   if (shown.status && profile.parentTools) device.push_back(Kind::Status);
-  device.push_back(Kind::EmergencyMode);   // on every device, whatever the settings say (D-94)
+  device.push_back(Kind::EmergencyMode);   // on every device, whatever the settings say (D-96)
   return {child, device};
 }
 
@@ -77,7 +77,7 @@ Tile HomeScreen::tileOf(Kind kind) {
 }
 
 // The tiles are rebuilt at every frame and every input, because the badge follows the core. The
-// grid keeps the selection while the tiles are set again. Tiles come and go with the emergency mode (D-94): the
+// grid keeps the selection while the tiles are set again. Tiles come and go with the emergency mode (D-96): the
 // selection stays on its tile then, not on its place, where another tile may be now.
 void HomeScreen::rebuild() {
   const bool had = grid_.selected() < order_.size();

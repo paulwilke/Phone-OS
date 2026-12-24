@@ -21,7 +21,7 @@ Code: `src/ui/screens/HomeScreen.{h,cpp}`; tests in `test/test_screen_home/`. A 
 | 2 | motion | `home.motion` | the same, and the device has a motion sensor (`ScreenContext::motionSensor`) | opens the motion page |
 | 2 | tests | `home.tests` | `[home]` does not switch it off | opens the self test |
 | 2 | status | `home.status` | the same, and `parentTools` | opens the status page |
-| 2 | emergency mode | `home.emergency-mode` | **always**, the last tile: no switch hides it (D-94) | opens [its page](screen-emergencymode.md); the tile has a "!" while the mode is on |
+| 2 | emergency mode | `home.emergency-mode` | **always**, the last tile: no switch hides it (D-96) | opens [its page](screen-emergencymode.md); the tile has a "!" while the mode is on |
 
 **The light is the child's** (owner, 2026-10-08): it is on the first page, behind the inbox and the radio. **The power tile is the last of the first page** (owner, 2026-10-12, D-12): the device is often switched off in the pocket and on when it is used, and a switch-off hidden on the second page was too hidden. **The parents choose the tiles of the second page**: `[home]` in `settings.toml` has a switch per tile (`network`, `gps`, `clock`, `settings`, `wifi`, `motion`, `tests`, `status`, all `true` by default; on the parents' page under **Advanced**). A switch only hides; Wi-Fi and Status still need the parent tools, Motion the sensor. The tile of the emergency mode has no switch: with every other tile off it is alone on the second page. Without the Wi-Fi tile (or the options, which lead to it) the parents' page is still reached over the USB cable: `scripts/webbridge.py` ([device-console.md](../hardware/device-console.md)).
 

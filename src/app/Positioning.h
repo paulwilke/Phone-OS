@@ -10,7 +10,7 @@
 //   RemoteQuery   a parent's location query is being answered
 //   PositionPage  the position page is open
 //   TestPage      the self-test page is open
-//   EmergencyMode somebody switched it on in the emergency mode (D-94)
+//   EmergencyMode somebody switched it on in the emergency mode (D-96)
 //
 // The receiver is on while **any** reason holds. That is the point of keeping them apart: two
 // sources that wanted it once shared one switch, and whichever finished first took it from

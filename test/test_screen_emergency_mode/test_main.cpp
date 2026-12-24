@@ -1,4 +1,4 @@
-// Host tests for the page of the emergency mode (D-94): the word that switches it on, the switches while it is on,
+// Host tests for the page of the emergency mode (D-96): the word that switches it on, the switches while it is on,
 // the two presses that end it, touch, and the layout in every language.
 // allow-non-english: the catalogs under test contain German, French, Czech and Slovak.
 

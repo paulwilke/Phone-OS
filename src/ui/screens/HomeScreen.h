@@ -10,7 +10,7 @@
 //   * SOS needs somebody to reach (`Profile::sosRecipient`): a device with nobody to send to has
 //     no SOS tile, and it is never left out otherwise;
 //   * the radio tile needs the profile to allow the radio, or the emergency mode to be on;
-//   * the emergency mode's tile is on every device, whatever the settings say (D-94), and in that mode the phone tile
+//   * the emergency mode's tile is on every device, whatever the settings say (D-96), and in that mode the phone tile
 //     is there without contacts, because any number may be called;
 //   * Wi-Fi and status are the parents' tools (`parentTools`), and Wi-Fi also needs a Wi-Fi to
 //     switch; the motion tile needs a motion sensor (`ScreenContext::motionSensor`);

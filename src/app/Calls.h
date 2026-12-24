@@ -15,7 +15,7 @@
 // is taken with the number, and a call that never shows one is rejected after kQuietRejectSeconds,
 // at every time of day. Nothing rings before the caller is known to be allowed.
 //
-// **In the emergency mode** (D-94) any number may be dialled and anybody may call, also with a hidden number: that call
+// **In the emergency mode** (D-96) any number may be dialled and anybody may call, also with a hidden number: that call
 // rings once kQuietRejectSeconds have passed without a number, and is shown as unknown.
 //
 // **Incoming calls from contacts in school time are all rejected, parents included, without

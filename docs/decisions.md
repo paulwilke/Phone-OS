@@ -707,8 +707,8 @@ Consequences: `src/app` (Messaging's acceptance rule, the start and stop of the 
 Verified: host-tested: the acceptance rule, the start and stop requests and save mode (`test_emergency_radio`, `test_connectivity`, `test_messaging`, the scenario `radio-emergency`); compiled: the start and stop in `device/main.cpp`; not verified on the device
 
 ## D-63: How the radio's emergency is built (details of D-59, D-61 and D-62 that the agent chose)
-Date: 2026-11-03   Status: open; item (8) changed by D-79: the chip is awake while a radio is attached and asleep otherwise, and its rail is never cut; in (4) the fallback of other texts to the radio superseded by D-93; the refusal to switch cellular and Wi-Fi by hand superseded by D-94 while the emergency mode is on
-Decided by: agent (waiting for the owner's confirmation)
+Date: 2026-11-03   Status: decided; item (8) changed by D-79: the chip is awake while a radio is attached and asleep otherwise, and its rail is never cut; in (4) the fallback of other texts to the radio superseded by D-93; in (9) "no sound or vibration" superseded by D-95; the refusal to switch cellular and Wi-Fi by hand superseded by D-96 while the emergency mode is on
+Decided by: agent (confirmed by owner on 2026-12-24, as far as later entries have not replaced it)
 
 Context: D-62 says the emergency begins when the SOS is used without a mobile network, lasts until the SOS is ended on the device, and brings save mode back. Building it left choices that those decisions do not make and that have reasonable alternatives.
 Options: Each item names the alternative.
@@ -751,7 +751,7 @@ Consequences: `src/app/Connectivity` and `EmergencyRadio` (a timer for the searc
 Verified: not verified (nothing built yet)
 
 ## D-67: During the radio's emergency the modem searches on demand and by a timer that can be set
-Date: 2026-11-04   Status: open (on demand and a settable timer are decided; the window of 90 seconds waits for the owner); the default of 30 minutes superseded by D-68; while the emergency mode is on D-94 sets the search
+Date: 2026-11-04   Status: open (on demand and a settable timer are decided; the window of 90 seconds waits for the owner); the default of 30 minutes superseded by D-68; while the emergency mode is on D-96 sets the search
 Decided by: owner (2026-11-04: a search on demand and perhaps a timer of about half an hour that can be set); agent (the window, the default, the limits)
 
 Context: D-66 had the modem search by itself every 10 minutes during the radio's emergency. The owner said on 2026-11-04 that a modem trying again and again where nothing works only empties the battery; he wants a switch that tries the mobile network once on demand, and perhaps a timer, about every half hour, that can be set.
@@ -762,7 +762,7 @@ Consequences: `src/app/Connectivity`, `EmergencyRadio`, the radio page, `config/
 Verified: host-tested: the modem off in save mode, the search on demand and by the timer (set interval, 0 = never), a network found kept and a lost one searched for again, the SOS text leaving by SMS with the radio sending nothing, cellular put back with no timer left, sleep while the modem is off, hand switching refused both ways, the radio page control and the antenna note, `[radio] cellular_retry` in the loader and writer (`test_connectivity` CON-20 to CON-27, `test_emergency_radio` RAD-06, RAD-09 to RAD-11, RAD-14 to RAD-18, `test_screen_radio`, `test_config_loader`, the scenarios `radio-emergency` and `sos-page`); compiled: `device` (2026-11-04); not verified on the device
 
 ## D-68: The timer of the mobile network search is off by default
-Date: 2026-11-04   Status: decided; superseded by D-94 while the emergency mode is on
+Date: 2026-11-04   Status: decided; superseded by D-96 while the emergency mode is on
 Decided by: owner
 
 Context: D-67 added the setting `[radio] cellular_retry`, the minutes between two searches for a mobile network during the radio's emergency, with 30 as the agent's proposal for its default and 0 for never.
@@ -925,8 +925,8 @@ Consequences: `LanguageScreen::onInput`; the reasoning in `LanguageScreen.h` rep
 Verified: host-tested and in the simulator; not verified on the device yet
 
 ## D-82: How the MeshCore adapter is built and set (details of D-59 that the agent chose)
-Date: 2026-11-03   Status: open; item (2) superseded by D-61; numbered D-60 in pull request 89 until 2026-12-21, when main had given D-60 to Czech and Slovak
-Decided by: agent (waiting for the owner's confirmation)
+Date: 2026-11-03   Status: decided, except item (5), which was not put to the owner; item (2) superseded by D-61; numbered D-60 in pull request 89 until 2026-12-21, when main had given D-60 to Czech and Slovak
+Decided by: agent (confirmed by owner on 2026-12-24)
 
 Context: D-59 fixed MeshCore as it is, fetched at build time, one adapter, a chat node. Building it left choices that D-59 does not make and that have a reasonable alternative.
 Options: See the decision; each item names the alternative.
@@ -1030,7 +1030,7 @@ Consequences: `src/ui/screens/ComposeScreen.cpp`, [screen-compose.md](ui/screen-
 Verified: host-tested (`test_screen_compose`); not verified on the device
 
 ## D-90: While the radio runs, anybody in range may write and be answered
-Date: 2026-12-24   Status: decided; that only `features.radio` opens the radio superseded by D-94 while the emergency mode is on
+Date: 2026-12-24   Status: decided; that only `features.radio` opens the radio superseded by D-96 while the emergency mode is on
 Decided by: owner (2026-12-24: in an emergency one wants to see everybody and not only the entered radio contacts, because then somebody is needed; the radio is for a larger problem, needs an introduction anyway and may differ from the ordinary phone); agent (that the rule holds whenever the radio runs, and that everybody can be answered without the free-text switch)
 
 Context: D-62 let anybody write only during the radio's emergency, that is after an SOS without a mobile network; outside it only `[radio] peer` was heard. In the first trial on the device the owner switched the radio on from the radio page, wrote to a second device and got its confirmation, and the answers never appeared: the log said "Radio message dropped: sender not the configured radio peer (...), no radio peer is configured". The sender had been told "delivered", because MeshCore confirms a message before the application sees it.
@@ -1073,7 +1073,29 @@ Reason: The owner's. A message must reach the one it is written to, or say that 
 Consequences: Without a network a text no longer leaves by radio on its own: who wants to be heard writes on the radio page. `[radio] peer` has no effect any more; it stays in `settings.toml` so that old cards load, and the parents' page says so. `src/app/Messaging` (the cellular-only switch is gone, every text is), `MessageListScreen`, `ComposeScreen`; [messaging.md](core/messaging.md), [screen-messages.md](ui/screen-messages.md).
 Verified: host-tested (`test_messaging`, `test_app_core`, `test_screen_messages`, `test_screen_compose`); not verified on the device
 
-## D-94: An emergency mode on every device, typed on, lasting until it is ended
+## D-94: What waits is not lost to the radio page, an SOS always finds a place in the queue, and a lift does not depend on the clock
+Date: 2026-12-24   Status: decided in (2), (3) and the words of `sos.failed-detail`; (1) open
+Decided by: agent ((2), (3) and the words confirmed by owner on 2026-12-24; (1) waiting for the owner's confirmation)
+
+Context: A review of D-89 to D-93 together, before they were merged, found three things that each of them alone did not show. (1) After a radio message the radio page came back with its first row selected, "Radio off (restart)"; a second Enter restarted the device at once, and what waits for the network is in memory only: an SOS text would have been lost without a word. (2) Since a text no longer takes the radio (D-93), eight waiting texts of the child fill the queue, and an SOS after them was refused. (3) An SOS in school time lifts the lock until a moment of the clock; with a year mistyped by hand (D-92) and corrected by the network, that moment was a year away and school time never locked again until a restart.
+Options: (1) Ask before the restart; keep the queue on the card (a "Pick me up" could leave days later); stop the radio without a restart, as the end of the SOS does. (2) Push a text of the child out (it was promised to go); places of its own. (3) Drop the lift when the clock changes (the parents could not call back); count it on the uptime.
+Decision: (1) "Radio off" stops the radio without a restart, is not offered during the SOS's radio emergency ("End SOS" is the way, D-62), and after writing the contact is selected. (2) The text of an emergency or a pickup has eight places of its own and leaves first. (3) The lift is counted on the uptime.
+Reason: Each keeps a promise already made with the least change. The owner said on the same day that the SOS stays as it is built apart from these three, and that the emergency mode is a separate thing.
+Consequences: Each start of the radio leaves about 5 KB of memory until the next restart (open point 9), which the restart of the radio page used to give back. The queue is still in memory: a restart from another page, or an empty battery, loses what waits. `RadioScreen`, `Messaging`, `Emergency`, `SchoolTime`, `AppCore::switchRadioOff`; the words `radio.stop` and `sos.failed-detail`; also in `device/MeshCoreRadio.cpp`: a contact heard before the time was known shows no age instead of seven years.
+Verified: host-tested (`test_screen_radio`, `test_messaging`, `test_emergency`, `test_school_time`); compiled (`device/`); not verified on the device
+
+## D-95: A radio message vibrates like an SMS
+Date: 2026-12-24   Status: decided; the rule for school time and the pattern open
+Decided by: owner (2026-12-24, confirming D-63 and D-82: yes, with a vibration); agent (the pattern, the setting, school time)
+
+Context: D-63 (9) left a radio message without a sound or vibration. A child with the phone in the pocket would not notice an answer, in an emergency least of all.
+Options: Silent as before. A vibration of its own. The vibration of an SMS. In school time: always, never, or only for a parent as with an SMS.
+Decision: The pattern of an SMS, under the same setting (`message_vibration`), once for what came together. Never in school time; an SOS in school time lifts that. No sound.
+Reason: The owner's for the vibration. The same pattern, because it says the same thing: read your messages. In school time only a parent's SMS vibrates, and on the radio nobody can prove to be a parent.
+Consequences: `Messaging::handleRadio`; whoever is in range can make the device vibrate while the radio runs, as whoever knows the number of a contact can with an SMS. [messaging.md](core/messaging.md), the help text of the setting, the guides.
+Verified: host-tested (`test_messaging`); not verified on the device
+
+## D-96: An emergency mode on every device, typed on, lasting until it is ended
 Date: 2026-12-24   Status: open (what the mode is, is decided; the agent's choices below wait for the owner). For the time the mode is on it supersedes D-68 (the search off by default), the refusals of D-63 and D-67 to switch cellular and Wi-Fi by hand, and the gate `features.radio` of D-90
 Decided by: owner (2026-12-24: a tile at the back of the second page on every device, independent of the parents' switches; confirmed by typing a shown word; radio usable, calls to and from everybody, no school time; lasts until taken out, for days; a menu with the modem, GPS and an automatic check about every half hour; that children can get round the rules with it does not matter); agent (the choices listed under Decision)
 
@@ -1081,5 +1103,5 @@ Context: The radio's emergency (D-59 to D-68) begins only with an SOS without a 
 Options: Widen the radio's emergency (it hangs on an SOS and its "End SOS", and would have to be allowed by the parents). A mode of its own beside it (two owners of the modem and the radio). A mode of its own that takes the radio's emergency over (one owner at a time).
 Decision: The third, as [emergency-mode.md](core/emergency-mode.md) describes it. The agent's choices, to be confirmed: (1) the mode is kept on the card and lasts over a restart and an empty battery. (2) The automatic search is on in the mode, every 30 minutes or at the parents' `cellular_retry`, and can be switched off in the menu. (3) With a network the modem stays on; without one it looks for 90 seconds at the beginning; switched off by hand it comes back for two-minute visits at each search. (4) The radio does not start by itself, it is the first row. (5) Wi-Fi goes off at the beginning and may be switched on again. (6) Hidden numbers ring. (7) SMS and free text stay as the parents set them: only calls were named. (8) An SOS in the mode switches the search on, and the radio when there is no network; there is no "End SOS" then. (9) Ending takes two presses, stops the radio and switches the modem on. (10) The radio's airtime budget is carried over its stops and starts, so that switching it off and on gives no new one (the limit of D-61).
 Reason: One owner of modem and radio keeps the SOS working in every state. A mode for days must survive an empty battery, and a phone that never looks for the network would not notice that it is back.
-Consequences: `src/app/EmergencyMode`, `src/boot/EmergencyModeFile`, `src/ui/screens/EmergencyModeScreen`, `src/board/AirtimeCarry.h`, `Profile`, `Connectivity`, `Calls`, the home, phone, number and radio pages, `device/MeshCoreRadio` (it also keeps one packet pool instead of a new one at each start). While the mode is on, "only the contact book may call" does not hold ([contacts.md](core/contacts.md), [security.md](security.md)). The second page of the home screen is full with nine tiles. Open point 9.
+Consequences: `src/app/EmergencyMode`, `src/boot/EmergencyModeFile`, `src/ui/screens/EmergencyModeScreen`, `src/board/AirtimeCarry.h`, `Profile`, `Connectivity`, `Calls`, the home, phone, number and radio pages, `device/MeshCoreRadio` (it also keeps one packet pool instead of a new one at each start, so the 5 KB per start that D-94 names are gone). While the mode is on, "only the contact book may call" does not hold ([contacts.md](core/contacts.md), [security.md](security.md)). The second page of the home screen is full with nine tiles. Open point 9.
 Verified: host-tested (`test_emergency_mode`, `test_screen_emergency_mode`, `test_airtime_carry`, `test_runtime`, `test_profile`, `test_calls`, `test_school_time`, `test_config_loader`, the home, phone, number and radio pages, the scenario `emergency-mode`); compiled: `device`; not verified on the device

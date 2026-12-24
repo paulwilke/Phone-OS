@@ -1,5 +1,6 @@
 #include "Messaging.h"
 
+#include <algorithm>
 #include <cstdio>
 
 #include "PhoneNumber.h"
@@ -98,7 +99,14 @@ void Messaging::handleSms(const SmsMessage& sms) {
 void Messaging::handleRadio() {
   if (radio_ == nullptr || !profile_.radioAvailable()) return;
   RadioMessage msg;
-  while (radio_->poll(msg)) record(MsgSource::Radio, MsgDir::In, msg.peer, msg.text);
+  bool came = false;
+  while (radio_->poll(msg)) {
+    record(MsgSource::Radio, MsgDir::In, msg.peer, msg.text);
+    came = true;
+  }
+  // Felt like an SMS (D-95), once for what came together. In school time it stays quiet: a name on the radio proves
+  // nothing, so nobody there counts as a parent.
+  if (came && profile_.messageVibration && !school_.active()) haptic_.play(HapticPattern::Message);
 }
 
 void Messaging::handleSendFailures(bool& activity) {
@@ -135,7 +143,7 @@ void Messaging::awaitReport(uint32_t seq) {
   awaiting_.push_back(seq);
 }
 
-bool Messaging::sendText(const std::string& peer, const std::string& text) {
+bool Messaging::sendText(const std::string& peer, const std::string& text, bool urgent) {
   // A text the modem would refuse for ever must not sit in the queue keeping the device awake.
   if (peer.empty() || text.empty() || text.size() > kMaxSmsBytes) return false;
 
@@ -147,12 +155,15 @@ bool Messaging::sendText(const std::string& peer, const std::string& text) {
 
   // No network: wait until one comes back. Never the radio: it knows no phone numbers, and whoever it reaches is
   // not the one the text is for (D-93).
-  if (outbox_.size() >= kOutboxSize) {
+  if (outbox_.size() >= kOutboxSize + (urgent ? kUrgentPlaces : 0)) {
     notices_.set(NoticeKind::QueueFull);
     return false;
   }
   const uint32_t seq = record(MsgSource::Sms, MsgDir::Out, peer, text, true);
-  outbox_.push_back({peer, text, seq});
+  // An emergency goes before what the child wrote, behind an earlier emergency.
+  auto place = outbox_.end();
+  if (urgent) place = std::find_if(outbox_.begin(), outbox_.end(), [](const Waiting& w) { return !w.urgent; });
+  outbox_.insert(place, {peer, text, seq, urgent});
   log_.log("Message waiting: no network, queued");
   notices_.set(NoticeKind::MessageWaiting);
   return true;
