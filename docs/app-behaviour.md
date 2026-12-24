@@ -246,6 +246,7 @@ Tests in `test/test_messaging/`.
 | MSG-68 | Attaching the radio that is attached already changes nothing: its messages keep awaiting their reports | `test_attaching_the_same_radio_again_keeps_its_messages_awaiting_their_reports` | — | done |
 | MSG-69 | The text of an emergency has places of its own when the child's texts fill the queue, and leaves before them (D-94) | `test_an_emergency_text_has_places_of_its_own_and_leaves_first` | — | done |
 | MSG-70 | The places for an emergency are bounded too | `test_the_places_for_an_emergency_are_bounded_too` | — | done |
+| MSG-74 | An unread message that is deleted counts as unread no more, and the others stay unread (D-97: one press, read or not) | `test_an_unread_message_deleted_counts_no_more_and_the_others_stay_unread` | — | done |
 
 ## Dropped lines
 

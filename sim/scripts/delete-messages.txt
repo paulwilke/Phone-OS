@@ -1,0 +1,37 @@
+# Deleting with one press of X (D-97): in the list and in the open message, without a question, and
+# never the message that arrives in that moment.
+advance 5s
+sms +491701111111 The oldest text
+advance 2s
+sms +491702222222 The text in the middle
+advance 2s
+sms +491701111111 The newest text
+advance 2s
+check unread 3
+key inbox
+see messages.delete-hint
+
+# One press in the list: gone, and the next older one is selected, so a second press takes that one.
+type x
+say-not The newest text
+say The text in the middle
+check unread 2
+
+# A text arrives while the child looks at the list: X means the one that was selected.
+sms +491701111111 Just came in
+advance 2s
+type x
+say Just came in
+say-not The text in the middle
+say The oldest text
+
+# In the open message: gone, and the list is there again.
+key select
+say The oldest text
+type x
+say-not The oldest text
+say Just came in
+type x
+see messages.none
+check unread 0
+check screen messages

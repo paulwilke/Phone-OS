@@ -29,6 +29,7 @@ std::string deliveryMarks(const Message& m, i18n::Translator& t) {
 void MessageListScreen::onEnter() {
   mode_ = Mode::List;
   sent_ = false;
+  chosen_ = 0;
   selection_ = 0;
   first_ = 0;
 }
@@ -48,10 +49,25 @@ const Message* MessageListScreen::selected() const {
   return list[selection_ < list.size() ? selection_ : list.size() - 1];
 }
 
-void MessageListScreen::clampSelection() {
-  const size_t n = visible().size();
-  if (selection_ >= n) selection_ = n ? n - 1 : 0;
-  if (first_ > selection_) first_ = selection_;
+// The selection is a message, not a row: one that arrives pushes the rows down, and X or Reply must still mean the
+// message that was on show. False when that message is gone (pushed out of the history by newer ones); the row
+// it was in is selected then.
+bool MessageListScreen::follow() {
+  const std::vector<const Message*> list = visible();
+  for (size_t i = 0; i < list.size(); ++i)
+    if (list[i]->seq == chosen_) {
+      selection_ = i;
+      return true;
+    }
+  mode_ = Mode::List;
+  choose(selection_);
+  return false;
+}
+
+void MessageListScreen::choose(size_t row) {
+  const std::vector<const Message*> list = visible();
+  selection_ = list.empty() ? 0 : std::min(row, list.size() - 1);
+  chosen_ = list.empty() ? 0 : list[selection_]->seq;
 }
 
 MessageListScreen::Reply MessageListScreen::replyFor(const Message& m) const {
@@ -119,8 +135,23 @@ int MessageListScreen::headerHeight(const Rect& area) {
   return static_cast<int>(text::wrap(font(FontSize::Small), title, area.w - 8).size()) * font(FontSize::Small).lineHeight() + 4;
 }
 
+int MessageListScreen::hintHeight(const Rect& area) {
+  const Font& small = font(FontSize::Small);
+  return static_cast<int>(text::wrap(small, t().get("messages.delete-hint"), area.w - 8).size()) * small.lineHeight();
+}
+
+void MessageListScreen::drawHint(Display& display, const Rect& area) {
+  const Font& small = font(FontSize::Small);
+  const std::string hint = t().get("messages.delete-hint");
+  int y = area.bottom() - hintHeight(area);
+  for (std::string_view l : text::wrap(small, hint, area.w - 8)) {
+    text::draw(display, small, area.x + 4, y, l);
+    y += small.lineHeight();
+  }
+}
+
 size_t MessageListScreen::rowsOnShow(const Rect& area) {
-  const int rows = (area.h - headerHeight(area)) / rowHeight();
+  const int rows = (area.h - headerHeight(area) - hintHeight(area)) / rowHeight();
   return rows > 0 ? static_cast<size_t>(rows) : 1;
 }
 
@@ -149,34 +180,14 @@ std::string MessageListScreen::detailHead(const Message& m, int width) {
 Rect MessageListScreen::textArea(const Rect& area, const Message& m) {
   const Font& small = font(FontSize::Small);
   const int headHeight = static_cast<int>(text::wrap(small, detailHead(m, area.w), area.w - 8).size()) * small.lineHeight() + 4;
-  const std::string hint = t().get("messages.delete-hint");
-  const int hintHeight = static_cast<int>(text::wrap(small, hint, area.w - 8).size()) * small.lineHeight();
-  return {area.x, area.y + headHeight, area.w, area.h - headHeight - hintHeight - 2};
+  return {area.x, area.y + headHeight, area.w, area.h - headHeight - hintHeight(area) - 2};
 }
 
 void MessageListScreen::draw(Display& display, const Rect& area) {
   const Font& small = font(FontSize::Small);
   const Font& body_ = font(FontSize::Text);
+  follow();
   const std::vector<const Message*> list = visible();
-  clampSelection();
-  if (mode_ != Mode::List && selected() == nullptr) mode_ = Mode::List;
-
-  if (mode_ == Mode::Delete) {
-    const std::string title = t().get("messages.delete-title");
-    int y = area.y + 8;
-    for (std::string_view line : text::wrap(body_, title, area.w - 8)) {
-      text::draw(display, body_, area.x + 4, y, line);
-      y += body_.lineHeight();
-    }
-    y += 6;
-    const Message& m = *selected();
-    const std::string who = m.source == MsgSource::System ? body(m) : head(m, false, area.w);
-    for (std::string_view line : text::wrap(small, who, area.w - 8)) {
-      text::draw(display, small, area.x + 4, y, line);
-      y += small.lineHeight();
-    }
-    return;
-  }
 
   if (mode_ == Mode::Message) {
     const Message& m = *selected();
@@ -193,12 +204,7 @@ void MessageListScreen::draw(Display& display, const Rect& area) {
       worded_ = words;
     }
     text_.draw(display, textRect);
-    const std::string hint = t().get("messages.delete-hint");
-    int hy = textRect.bottom() + 2;
-    for (std::string_view l : text::wrap(small, hint, area.w - 8)) {
-      text::draw(display, small, area.x + 4, hy, l);
-      hy += small.lineHeight();
-    }
+    drawHint(display, area);
     return;
   }
 
@@ -219,6 +225,8 @@ void MessageListScreen::draw(Display& display, const Rect& area) {
   const size_t rows = rowsOnShow(area);
   if (selection_ < first_) first_ = selection_;
   if (selection_ >= first_ + rows) first_ = selection_ + 1 - rows;
+  // Deleting at the end of a long list leaves no empty rows while there are messages above the window.
+  if (first_ + rows > list.size()) first_ = list.size() > rows ? list.size() - rows : 0;
   for (size_t i = first_; i < list.size() && i < first_ + rows; ++i) {
     const Message& m = *list[i];
     const Rect row{area.x, y, area.w, rowHeight()};
@@ -231,11 +239,12 @@ void MessageListScreen::draw(Display& display, const Rect& area) {
     if (!isSelected) display.fillRect({row.x, row.bottom() - 1, row.w, 1}, true);
     y += rowHeight();
   }
+  drawHint(display, area);
 }
 
 SoftKeys MessageListScreen::keys() {
   SoftKeys keys;
-  keys.back = t().get(mode_ == Mode::Delete ? "messages.keep" : "key.back");
+  keys.back = t().get("key.back");
   const std::vector<const Message*> list = visible();
   switch (mode_) {
     case Mode::List:
@@ -250,7 +259,6 @@ SoftKeys MessageListScreen::keys() {
         if (r == Reply::Call) keys.action = t().get("messages.call-back");
       }
       break;
-    case Mode::Delete: keys.action = t().get("key.delete"); break;
   }
   return keys;
 }
@@ -265,9 +273,9 @@ void MessageListScreen::open() {
 }
 
 void MessageListScreen::remove() {
-  if (const Message* m = selected()) app().deleteMessage(m->seq);
+  app().deleteMessage(chosen_);
   mode_ = Mode::List;
-  clampSelection();
+  choose(selection_);   // the next older one has moved up into the row; after the last one, the one above
 }
 
 std::vector<Rect> MessageListScreen::targets(const Rect& area) {
@@ -281,25 +289,15 @@ std::vector<Rect> MessageListScreen::targets(const Rect& area) {
 }
 
 bool MessageListScreen::onInput(const Input& input, const Rect& area) {
+  const bool stillThere = follow();
   const std::vector<const Message*> list = visible();
   const bool hasX = input.kind == Input::Kind::Text && (input.character == 'x' || input.character == 'X');
   const bool hasO = input.kind == Input::Kind::Text && (input.character == 'o' || input.character == 'O');
 
-  if (mode_ == Mode::Delete) {
-    if (input.isKey(Key::Select)) {
-      remove();
-      return true;
-    }
-    if (input.isKey(Key::Back)) {
-      mode_ = before_;
-      return true;
-    }
-    return false;
-  }
-
+  // The key meant a message that is gone since the last picture: it does nothing to another one.
+  if (!stillThere && !list.empty() && (hasX || input.isKey(Key::Select))) return true;
   if (hasX && !list.empty()) {
-    before_ = mode_;
-    mode_ = Mode::Delete;
+    remove();   // one press, no question (D-97)
     return true;
   }
 
@@ -330,7 +328,7 @@ bool MessageListScreen::onInput(const Input& input, const Rect& area) {
   // The list.
   if (hasO || (input.kind == Input::Kind::Touch && input.y < area.y + headerHeight(area))) {
     sent_ = !sent_;
-    selection_ = 0;
+    choose(0);
     first_ = 0;
     return true;
   }
@@ -340,11 +338,11 @@ bool MessageListScreen::onInput(const Input& input, const Rect& area) {
   }
   if (list.empty()) return false;
   if (input.isKey(Key::Up)) {
-    if (selection_ > 0) --selection_;
+    if (selection_ > 0) choose(selection_ - 1);
     return true;
   }
   if (input.isKey(Key::Down)) {
-    if (selection_ + 1 < list.size()) ++selection_;
+    choose(selection_ + 1);
     return true;
   }
   if (input.isKey(Key::Select)) {
@@ -356,7 +354,7 @@ bool MessageListScreen::onInput(const Input& input, const Rect& area) {
     if (input.y < top) return false;
     const size_t index = first_ + static_cast<size_t>((input.y - top) / rowHeight());
     if (index >= list.size() || (input.y - top) / rowHeight() >= static_cast<int>(rowsOnShow(area))) return false;
-    selection_ = index;
+    choose(index);
     open();
     return true;
   }
