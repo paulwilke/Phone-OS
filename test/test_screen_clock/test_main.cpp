@@ -161,6 +161,31 @@ void test_the_clock_pictures_in_english_and_german() {
   }
 }
 
+void test_after_minutes_without_a_time_the_page_leads_to_setting_it() {
+  DeviceRig rig;
+  ClockScreen clock(rig.context());
+  rig.poll();
+  clock.render(rig.frame);
+  TEST_ASSERT_TRUE(clock.softKeys().action.empty());            // the network has told it
+  rig.clock.setEpochUtc(0);
+  rig.poll();
+  clock.render(rig.frame);
+  TEST_ASSERT_TRUE(clock.softKeys().action.empty());            // too early
+  clock.handle(Input::pressed(Key::Select));
+  TEST_ASSERT_TRUE(rig.nav.calls.empty());
+  rig.run(AppCore::kAskForTimeAfterSeconds);
+  clock.render(rig.frame);
+  TEST_ASSERT_EQUAL_STRING("Set", clock.softKeys().action.c_str());
+  clock.handle(Input::pressed(Key::Select));
+  TEST_ASSERT_TRUE(rig.nav.opened(screen::kSetClock));
+
+  TEST_ASSERT_TRUE(rig.core.setClockByHand(AppCore::wallClockOn(2026, 12, 24, 105)));
+  clock.render(rig.frame);
+  TEST_ASSERT_TRUE(says(rig.frame, "01:45", FontSize::Large));
+  TEST_ASSERT_TRUE(says(rig.frame, "Time set by hand", FontSize::Small));
+  TEST_ASSERT_EQUAL_STRING("Set", clock.softKeys().action.c_str());   // a slip can be corrected
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_it_shows_the_time_the_weekday_the_date_and_where_the_time_comes_from);
@@ -172,5 +197,6 @@ int main(int, char**) {
   RUN_TEST(test_every_weekday_and_month_fits_the_screen_in_the_shipped_languages);
   RUN_TEST(test_the_clock_is_drawn_inside_the_screen_in_every_language);
   RUN_TEST(test_the_clock_pictures_in_english_and_german);
+  RUN_TEST(test_after_minutes_without_a_time_the_page_leads_to_setting_it);
   return UNITY_END();
 }

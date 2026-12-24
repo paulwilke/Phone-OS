@@ -121,6 +121,7 @@ A document marked "top" lives at the top of `docs/`, not in the folder, because 
 | [ui/ui-layout-testing.md](ui/ui-layout-testing.md) | testing layouts in every language: `languages::forEach` and the pseudo-language |
 | [ui/screen-call.md](ui/screen-call.md) | the call page: dialling, ringing, connected, volume, why a call failed |
 | [ui/screen-clock.md](ui/screen-clock.md) | the clock page: time, weekday and date from the wall clock, no time |
+| [ui/screen-setclock.md](ui/screen-setclock.md) | setting date and time by hand when no source tells it: when it is offered, the digits, the warning |
 | [ui/screen-compose.md](ui/screen-compose.md) | writing a message: the character set and limits, ready-made messages, sending |
 | [ui/screen-gnss.md](ui/screen-gnss.md) | the position page: the receiver held while it is open, four values, the last known position with its age |
 | [ui/screen-home.md](ui/screen-home.md) | the home screen: which tiles exist for which profile, their order, what each does, the badge, school time |

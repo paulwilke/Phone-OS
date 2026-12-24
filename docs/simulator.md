@@ -50,7 +50,7 @@ The console's own words (`help`, prompts, errors) are **English and are not tran
 | `motion tilt left\|right\|forward\|back\|flat`, `motion tilt <x> <y> <z>`, `shake`, `off`, `on` | the motion sensor: the named tilts put the side that is low (`forward` is the top edge) in the sensor's own axes, so the ball of the motion page rolls there; the numbers are the sensor's raw values in g |
 | `wifi ap`, `wifi station`, `wifi off`, `wifi connected`, `wifi failed` | Wi-Fi as the device's Wi-Fi page switches it (the core's one controller, with the battery rule in front): the access point, or the station and the home network's answer |
 | `web [as <password>\|anonymous] get\|post\|put\|delete <path> [body]` | one request to the parents' page through the real socket, as a browser would send it (the card's password by default; the changing methods carry the `X-Phone-OS` header); the simulated time runs until it is answered |
-| `date <YYYY-MM-DD> <HH:MM>` | sets the clock to the local time of the device's zone, summer time included |
+| `date <YYYY-MM-DD> <HH:MM>`, `date unknown` | a source tells the time: the local time of the device's zone, summer time included; nobody has told it |
 | `advance <n>[ms\|s\|m\|h]` | lets time pass, one second at a time, the device running |
 | `lapse <factor>` | the speed-up of the real-time loop (window and terminal) |
 | `key <name>...` | keys in order: `up`, `down`, `select` (or `enter`), `back`, `home`, `inbox`, `compose`, `shift` (a Shift tapped alone), `space` (the space bar, a typed blank) |

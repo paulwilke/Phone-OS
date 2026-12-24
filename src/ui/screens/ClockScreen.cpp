@@ -41,7 +41,7 @@ void ClockScreen::draw(Display& display, const Rect& area) {
     parts.push_back(part(font(FontSize::Text), wording::weekdayName(wall, t()), width, 6));
     parts.push_back(part(font(FontSize::Text), wording::dateLine(wall, t()), width, 2));
   }
-  parts.push_back(part(font(FontSize::Small), t().get(wall.known ? "clock.source" : "clock.no-time"), width, 8));
+  parts.push_back(part(font(FontSize::Small), t().get(!wall.known ? "clock.no-time" : state().clockByHand ? "clock.by-hand" : "clock.source"), width, 8));
 
   int height = 0;
   for (const Part& p : parts) height += p.gapBefore + static_cast<int>(p.lines.size()) * p.font->lineHeight();
@@ -58,10 +58,15 @@ void ClockScreen::draw(Display& display, const Rect& area) {
 SoftKeys ClockScreen::keys() {
   SoftKeys keys;
   keys.back = t().get("key.back");
+  if (state().clockMaySet) keys.action = t().get("key.set");
   return keys;
 }
 
 bool ClockScreen::onInput(const Input& input, const Rect&) {
+  if (input.isKey(Key::Select) && state().clockMaySet) {
+    nav().open(screen::kSetClock);
+    return true;
+  }
   if (!input.isKey(Key::Back)) return false;
   nav().back();
   return true;

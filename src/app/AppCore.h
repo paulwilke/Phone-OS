@@ -66,6 +66,8 @@ public:
       int minuteOfDay = 0;     // 0 .. 1439
     };
     WallClock wall;
+    bool clockByHand = false;   // somebody typed the time in (D-92)
+    bool clockMaySet = false;   // see AppCore::clockMaySet()
     // Unix time (0 = unknown) and the seconds since the device started, for what the interface must
     // measure against "now": the age of a radio contact, how long a test has been waiting for a key.
     uint32_t epochUtc = 0;
@@ -142,6 +144,19 @@ public:
   // A time as the wall clock shows it in the clock's zone, for the time of a stored message; not
   // known for epoch 0 (a message that arrived before the time was known).
   State::WallClock wallClockOf(uint32_t epochUtc);
+
+  // --- the clock by hand (D-92) ---
+  // How long the device waits for the network or the satellites to tell the time before it offers to set it.
+  static constexpr uint32_t kAskForTimeAfterSeconds = 180;
+  // May somebody type the time in? When nobody has told it after those minutes, or to correct a time typed in
+  // before. Never once a source has told it: school time rests on the clock.
+  bool clockMaySet();
+  // A date and a time of day as the wall clock has them; not known when there is no such date or time.
+  static State::WallClock wallClockOn(int year, int month, int day, int minuteOfDay);
+  // Sets the clock to this wall clock time in the device's zone. False, and nothing changes, when it may not.
+  bool setClockByHand(const State::WallClock& wall);
+  // The host says that a source has told the time: a time typed in is over.
+  void noteTimeDelivered() { clockByHand_ = false; }
 
   // --- input ---
   void noteInput() { powerCoordination_.noteInput(); }
@@ -273,6 +288,7 @@ private:
   i18n::Translator& translator_;
   Profile profile_;
   bool settingsNeedWrite_ = false;
+  bool clockByHand_ = false;
   bool settingsReplaced_ = false;
   std::string firmware_;
   Logger logger_;

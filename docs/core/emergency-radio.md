@@ -30,3 +30,12 @@ No vibration or sound for a radio message, also during the emergency; no notice 
 ## Tests
 
 `test_emergency_radio` (RAD-01 to RAD-19: with and without a network, a pickup, the switch off, the query reply, save mode switching the modem off, a stranger heard and answered, the SOS text kept off the radio, the SOS text leaving by SMS when a search finds the network, the timer and a lost network, timer 0, the control outside the emergency, sleep while the modem is off, ending it, cellular that was off staying off, a radio that does not start, the chip's power, a message awaiting its report when the SOS ends), `test_connectivity` (CON-20 to CON-27: the modem off, the search on demand, the timer, timer 0, a network found kept, a network lost searched again, leaving), `test_messaging` (MSG-65 to MSG-68), `test_screen_sos` and `test_screen_radio` (the key, the control "Check mobile network now", the Europe and antenna notes, writing), `test_config_loader` (`cellular_retry`), the scenario `radio-emergency` and the changed `sos-page`.
+
+## What the clock does to the radio
+
+Read in the MeshCore version the firmware pins (`BaseChatMesh::onAdvertRecv`, the example repeater), not measured, except where it says so:
+
+- **An advertisement** carries the sender's time. A node that knows the sender ignores one that is not later than the last it heard from it. A device without the time counts from 2020, so nodes that know it from before ignore it; a time set too far ahead makes its later, correct advertisements ignored until that time has come. A node that never heard the device takes any time.
+- **A message** is not refused for its time, neither by the one it goes to nor by a repeater on the way. With a wrong time it still arrives; the receiver may show the wrong time with it.
+
+So when nobody tells the time it can be set by hand ([screen-setclock.md](../ui/screen-setclock.md), D-92), and the device advertises itself again as soon as it has one.

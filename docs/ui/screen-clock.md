@@ -20,8 +20,8 @@ Every part wraps to the width of the page instead of running over the edge, so a
 
 ## Keys
 
-The soft key is Back, and Back goes back. Nothing else is used.
+The soft key is Back, and Back goes back. **Set** opens the page that sets the clock by hand ([screen-setclock.md](screen-setclock.md)), and is there only when nobody has told the time for three minutes, or to correct a time set by hand; the note then says "Time set by hand" (D-92).
 
 ## Tests
 
-`test/test_screen_clock` — time, weekday, date and note in English, German and French (found on the picture with `testing/Shows.h`); the zone and the day change; the year change; without a time; Back and the soft key; every weekday and month fits the width in the three languages; drawn inside the display in all four languages, with and without a time; pictures in English and German (`clock_*`, `clock_no_time_*`). The words of every weekday and month, and that none repeats, are tested with the wording (`test/test_ui_wording`).
+`test/test_screen_clock` — time, weekday, date and note in English, German and French (found on the picture with `testing/Shows.h`); the zone and the day change; the year change; without a time; the way to setting it and a time set by hand; Back and the soft key; every weekday and month fits the width in the three languages; drawn inside the display in all four languages, with and without a time; pictures in English and German (`clock_*`, `clock_no_time_*`). The words of every weekday and month, and that none repeats, are tested with the wording (`test/test_ui_wording`).

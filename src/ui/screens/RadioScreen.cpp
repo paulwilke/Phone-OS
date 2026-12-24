@@ -39,6 +39,12 @@ void RadioScreen::rebuild() {
       control(Control::Stop, t().get("radio.stop"));
     }
     if (s.emergencyRadio) control(Control::Search, t().get("radio.search"));   // D-67
+    // The row comes and goes by itself, above the contacts: a contact that is selected stays selected.
+    const bool clockRow = s.radioAttached && !s.wall.known && s.clockMaySet;
+    if (clockRow && !clockRow_ && selected_ >= rows_.size()) ++selected_;
+    if (!clockRow && clockRow_ && selected_ > rows_.size()) --selected_;
+    clockRow_ = clockRow;
+    if (clockRow) control(Control::SetClock, t().get("set-clock.open"));
     if (s.radioAttached) {
       for (size_t i = 0; i < context().app.radioPeerCount(); ++i) {
         RadioPeer peer;
@@ -178,6 +184,7 @@ bool RadioScreen::activate(const Row& row) {
       case Control::Start: app().requestRadioStart(); break;
       case Control::Stop: app().requestRestart(); break;
       case Control::Search: app().searchMobileNetwork(); break;
+      case Control::SetClock: nav().open(screen::kSetClock); break;
     }
     return true;
   }

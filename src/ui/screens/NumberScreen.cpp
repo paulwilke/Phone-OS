@@ -1,6 +1,7 @@
 #include "ui/screens/NumberScreen.h"
 
 #include "ui/Fonts.h"
+#include "ui/Keypad.h"
 #include "ui/Shapes.h"
 #include "ui/Symbols.h"
 #include "ui/Text.h"
@@ -9,7 +10,6 @@ namespace ui {
 
 namespace {
 
-constexpr int kGap = 4;
 constexpr int kFieldPadding = 4;
 
 const char* const kKeys[NumberScreen::kColumns * NumberScreen::kRows] = {
@@ -71,14 +71,7 @@ Rect NumberScreen::fieldRect(const Rect& area) const {
 std::vector<Rect> NumberScreen::keyRects(const Rect& area) const {
   const Rect field = fieldRect(area);
   const int top = field.bottom() + 2 + font(FontSize::Small).lineHeight() + 2;  // the note under the field has its line
-  const int cellWidth = (area.w - kGap * (static_cast<int>(kColumns) + 1)) / static_cast<int>(kColumns);
-  const int cellHeight = (area.bottom() - top - kGap * (static_cast<int>(kRows) + 1)) / static_cast<int>(kRows);
-  std::vector<Rect> rects;
-  for (size_t i = 0; i < kColumns * kRows; ++i) {
-    const int col = static_cast<int>(i % kColumns), row = static_cast<int>(i / kColumns);
-    rects.push_back({area.x + kGap + col * (cellWidth + kGap), top + kGap + row * (cellHeight + kGap), cellWidth, cellHeight});
-  }
-  return rects;
+  return keypad::rects(area, top);
 }
 
 void NumberScreen::draw(Display& display, const Rect& area) {
@@ -103,15 +96,7 @@ void NumberScreen::draw(Display& display, const Rect& area) {
   // The note stands where the mistake happened, not in the notice line, which goes by itself.
   if (tooShort_) text::draw(display, small, area.x + 8, field.bottom() + 2, t().get("number.too-short"));
 
-  const std::vector<Rect> rects = keyRects(area);
-  for (size_t i = 0; i < rects.size(); ++i) {
-    const Rect& key = rects[i];
-    if (key.h < 8) break;
-    shapes::outlineRoundRect(display, key, 8);
-    display.fillRect({key.x + 9, key.bottom(), key.w - 17, 1}, true);   // the shadow that makes a button a button
-    display.fillRect({key.right(), key.y + 9, 1, key.h - 17}, true);
-    text::drawCentered(display, big, key, key.y + (key.h - big.lineHeight()) / 2, kKeys[i]);
-  }
+  keypad::draw(display, keyRects(area), kKeys);
 }
 
 SoftKeys NumberScreen::keys() {

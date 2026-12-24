@@ -5,7 +5,7 @@
 // wants the time. The time and the date come from the core's wall clock, which has them from the
 // network; without one the page says so instead of showing an invented time.
 //
-// Soft keys: Back. The page has nothing else to do.
+// Soft keys: Back, and Set when nobody has told the time for some minutes or it was set by hand (D-92).
 
 #include "ui/AppScreen.h"
 

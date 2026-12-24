@@ -349,6 +349,36 @@ void test_the_pictures_in_english_and_german() {
   }
 }
 
+void test_a_running_radio_offers_to_set_the_clock_after_minutes_without_a_time() {
+  Page page(allowed());
+  page.rig.clock.setEpochUtc(0);
+  page.radioRuns();
+  TEST_ASSERT_FALSE(page.says("Set date and time", FontSize::Text));      // too early: it usually comes by itself
+  page.down(1);
+  TEST_ASSERT_TRUE(page.says("Node One", FontSize::Text, true));
+  page.rig.run(AppCore::kAskForTimeAfterSeconds);
+  page.draw();
+  TEST_ASSERT_TRUE(page.says("Set date and time", FontSize::Text));
+  TEST_ASSERT_TRUE(page.says("Node One", FontSize::Text, true));          // the row moved nobody's choice
+  page.key(Key::Up);
+  page.key(Key::Select);
+  TEST_ASSERT_TRUE(page.rig.nav.opened(screen::kSetClock));
+  page.key(Key::Down);
+  page.rig.clock.setEpochUtc(rig::kTuesdayAfternoon);
+  page.draw();
+  TEST_ASSERT_FALSE(page.says("Set date and time", FontSize::Text));
+  TEST_ASSERT_TRUE(page.says("Node One", FontSize::Text, true));
+}
+
+void test_a_radio_that_is_off_does_not_offer_to_set_the_clock() {
+  Page page(allowed());
+  page.rig.clock.setEpochUtc(0);
+  page.rig.run(AppCore::kAskForTimeAfterSeconds);
+  page.draw();
+  TEST_ASSERT_FALSE(page.says("Set date and time", FontSize::Text));
+}
+
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_where_the_profile_does_not_allow_the_radio_nothing_can_be_pressed);
@@ -370,5 +400,7 @@ int main(int, char**) {
   RUN_TEST(test_back_goes_back_and_the_arrows_are_offered_with_more_than_one_row);
   RUN_TEST(test_every_state_is_drawn_inside_the_screen_in_every_language);
   RUN_TEST(test_the_pictures_in_english_and_german);
+  RUN_TEST(test_a_running_radio_offers_to_set_the_clock_after_minutes_without_a_time);
+  RUN_TEST(test_a_radio_that_is_off_does_not_offer_to_set_the_clock);
   return UNITY_END();
 }

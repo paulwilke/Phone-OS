@@ -543,6 +543,10 @@ Tests in `test/test_app_core/`.
 | APP-24 | A language in the profile is applied at start | `test_a_language_in_the_profile_is_applied_at_start` | — | done |
 | APP-25 | The state has the Unix time (0 while unknown) and the uptime, to measure ages and idle times against | `test_the_state_has_the_time_to_measure_ages_against_and_what_the_radio_says` | — | done |
 | APP-26 | The state tells whether calls are possible: ready, SMS only, or IMS missing | `test_the_state_tells_whether_calls_are_possible` | — | done |
+| APP-27 | The clock may be set by hand only after three minutes without a time, never once a source has told it (D-92) | `test_the_clock_may_be_set_only_after_minutes_without_a_time` | — | done |
+| APP-28 | A time set by hand is the wall clock time of the device's zone, in summer and in winter | `test_a_time_set_by_hand_is_the_wall_clock_in_summer_and_in_winter` | — | done |
+| APP-29 | A time set by hand may be corrected until a source tells the time | `test_a_time_set_by_hand_may_be_corrected_until_a_source_tells_it` | — | done |
+| APP-30 | School time follows a clock set by hand | `test_school_time_follows_a_clock_set_by_hand` | — | done |
 
 ## The voice recorder (an app, D-77)
 
