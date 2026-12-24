@@ -759,6 +759,51 @@ void test_two_calls_in_a_row_in_school_time_are_both_rejected() {
   }
 }
 
+// ---- the emergency mode (D-94) ------------------------------------------------------------------------------------
+
+void test_a_stranger_rings_and_is_recorded_as_missed_in_the_emergency_mode() {
+  Rig r(inSchool());
+  r.profile.emergencyMode = true;
+  r.modem.injectIncomingCall(kStranger);
+  r.poll();
+  TEST_ASSERT_TRUE(r.calls.state() == ModemState::RingingIn);
+  TEST_ASSERT_EQUAL(1, r.played(HapticPattern::Ring));
+  r.modem.remoteHangup();
+  r.poll();
+  TEST_ASSERT_EQUAL(1, r.store.count());
+}
+
+void test_a_hidden_number_rings_after_three_seconds_in_the_emergency_mode() {
+  Rig r;
+  r.profile.emergencyMode = true;
+  r.modem.injectIncomingCall("");
+  r.poll();
+  TEST_ASSERT_EQUAL(0, r.played(HapticPattern::Ring));     // the number may still come
+  r.advance(Calls::kQuietRejectSeconds);
+  r.poll();
+  TEST_ASSERT_TRUE(r.calls.state() == ModemState::RingingIn);
+  TEST_ASSERT_EQUAL(1, r.played(HapticPattern::Ring));
+  TEST_ASSERT_TRUE(r.calls.answer());
+  TEST_ASSERT_TRUE(r.modem.state() == ModemState::InCall);
+}
+
+void test_after_the_emergency_mode_a_hidden_number_is_rejected_again() {
+  Rig r;
+  r.profile.emergencyMode = true;
+  r.modem.injectIncomingCall("");
+  r.poll();
+  r.advance(Calls::kQuietRejectSeconds);
+  r.poll();
+  r.modem.remoteHangup();
+  r.poll();
+  r.profile.emergencyMode = false;
+  r.modem.injectIncomingCall("");
+  r.poll();
+  r.advance(Calls::kQuietRejectSeconds);
+  r.poll();
+  TEST_ASSERT_TRUE(r.modem.state() == ModemState::Ready);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_only_allowed_numbers_are_dialled);
@@ -819,5 +864,8 @@ int main() {
   RUN_TEST(test_a_modem_without_volume_support);
   RUN_TEST(test_the_default_volume_is_set);
   RUN_TEST(test_a_call_is_active_while_dialling_ringing_or_connected);
+  RUN_TEST(test_a_stranger_rings_and_is_recorded_as_missed_in_the_emergency_mode);
+  RUN_TEST(test_a_hidden_number_rings_after_three_seconds_in_the_emergency_mode);
+  RUN_TEST(test_after_the_emergency_mode_a_hidden_number_is_rejected_again);
   return UNITY_END();
 }

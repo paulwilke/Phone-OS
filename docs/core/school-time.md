@@ -6,6 +6,8 @@ Code: `src/app/SchoolTime.{h,cpp}`; tests in `test/test_school_time/`. The windo
 
 ## The emergency exception
 
+(The emergency mode is another thing: while it is on, `Profile::schoolTime` knows no school time at all, [emergency-mode.md](emergency-mode.md).)
+
 A child who sends an emergency from a locked phone could neither be called back nor call. So the last tap of the SOS override ([sos-flow.md](sos-flow.md)) calls `lift()`, and the lock is **lifted until the end of the school time that is running** — and only that: the next window locks again.
 
 - The end is counted on the wall clock **from the second**, so the lift ends exactly at the end minute and not up to a minute later. A window across midnight is lifted until its end after midnight.

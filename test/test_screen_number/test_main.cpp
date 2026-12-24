@@ -274,6 +274,30 @@ void test_the_pictures_in_english_and_german() {
   }
 }
 
+// D-94: opened from the phone page in the emergency mode, the page calls the number.
+void test_a_number_typed_to_be_called_is_dialled_in_the_emergency_mode() {
+  Page page(ProfileBuilder().childName("Alex").freeText(false).build());
+  page.rig.core.startEmergencyMode();
+  page.rig.session.toCall = true;
+  page.type("01709999999");
+  TEST_ASSERT_EQUAL_STRING("Call", page.screen.softKeys().action.c_str());
+  page.key(Key::Select);
+  TEST_ASSERT_TRUE(page.rig.nav.opened(screen::kCall));
+  TEST_ASSERT_TRUE(page.rig.core.state().callState == ModemState::Dialing);
+  TEST_ASSERT_TRUE(page.rig.modem.sent().empty());
+}
+
+void test_a_number_to_be_called_is_refused_when_the_mode_has_ended_meanwhile() {
+  Page page;
+  page.rig.core.startEmergencyMode();
+  page.rig.session.toCall = true;
+  page.type("01709999999");
+  page.rig.core.endEmergencyMode();
+  page.key(Key::Select);
+  TEST_ASSERT_EQUAL(0, page.rig.nav.calls.size());
+  TEST_ASSERT_TRUE(page.rig.core.state().callState == ModemState::Ready);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_the_keyboard_types_digits_and_a_plus_in_front);
@@ -294,5 +318,7 @@ int main(int, char**) {
   RUN_TEST(test_the_soft_keys_work_by_touch);
   RUN_TEST(test_the_page_is_drawn_inside_the_screen_in_every_language);
   RUN_TEST(test_the_pictures_in_english_and_german);
+  RUN_TEST(test_a_number_typed_to_be_called_is_dialled_in_the_emergency_mode);
+  RUN_TEST(test_a_number_to_be_called_is_refused_when_the_mode_has_ended_meanwhile);
   return UNITY_END();
 }

@@ -135,7 +135,10 @@ void RecipientScreen::activate(const Row& row) {
       other_ = true;
       list_.resetSelection();
       return;
-    case Row::Kind::NewNumber: nav().open(screen::kNumber); return;
+    case Row::Kind::NewNumber:
+      session().toCall = false;
+      nav().open(screen::kNumber);
+      return;
     case Row::Kind::Cancel: nav().back(); return;
   }
 }

@@ -1,0 +1,45 @@
+# The emergency mode
+
+Code: `src/app/EmergencyMode.{h,cpp}`, with `Profile::emergencyMode` (what it opens), `Connectivity` (the modem and its searches, the radio's start and stop) and `src/boot/EmergencyModeFile.{h,cpp}` (kept on the card); its page is [ui/screen-emergencymode.md](../ui/screen-emergencymode.md). Tests in `test/test_emergency_mode/`. Decision: D-94.
+
+For a disaster in which the mobile network may be gone for days. It is on every device, whatever the parents set, and anybody at the device can switch it on by typing a word. That a child can use it to get round the rules is known and accepted by the owner; nothing is built against it.
+
+## What it opens
+
+One flag, `Profile::emergencyMode`, that the rules themselves ask. It lives in memory only: the settings on the card never carry it, nor a permission it gives.
+
+| Rule | In the mode |
+|---|---|
+| the radio (`Profile::radioAvailable`) | may be used, also with `features.radio` off; it is switched on and off by hand, without a restart |
+| who may be called (`mayCall`) | every number; the phone page has a row to type one |
+| who may call (`mayBeCalledBy`) | everybody; a hidden number rings after the three seconds in which its number could still have come |
+| who may write an SMS (`mayReceiveFrom`), free text | **as the parents set it** |
+| school time (`schoolTime`) | none |
+
+An SMS stays an SMS and a radio message a radio message (D-93). The airtime limit of the radio holds (D-61), over every switching off and on ([hardware/device.md](../hardware/device.md)).
+
+## The battery
+
+- **The modem** stays on while it has a network. Without one it looks for 90 seconds at the beginning of the mode, is switched off, and looks again **every 30 minutes** (`kEmergencySearchMinutes`), or at the interval the parents set (`[radio] cellular_retry`). A search that finds a network leaves the modem on, so waiting texts arrive and leave. The automatic search can be switched off on the page; a search by hand still goes.
+- **Switched off by hand** the modem comes back for each automatic search only, for two minutes with the network it found (`kVisitSeconds`), longer during a call, an SOS or while a text waits, and goes off again.
+- **Wi-Fi** is switched off at the beginning. It may be switched on again.
+- **The receiver** (GPS) is off unless somebody switches it on; the SOS and the position page still use it when they need it.
+- **The radio** does not start by itself with the mode: it is the first row of the page.
+
+## With the SOS
+
+The modem and the radio have one owner at any time. While the mode is on, the radio's own emergency ([emergency-radio.md](emergency-radio.md)) does not begin; one that is running when the mode is switched on is handed over, its radio and its search go on. **An SOS works as always.** It switches the modem on to look at once, the automatic search on if it was off, and, without a network at that moment, the radio on. Its text goes by SMS only (D-61) and leaves with the first network. There is no "End SOS" then: what the SOS switched on is switched off on the page of the mode.
+
+## How long it lasts
+
+Until somebody ends it on its page, never by itself: over a restart and an empty battery too. The choices are one line of words in `/emergency-mode.txt` in the root of the card (`on radio modem-off no-search gps`, or `off`), written when something changes and read at the start. A device on which the mode was never used has no such file. The card refuses a read or a write now and then (issue 113): a write is tried again every ten seconds until the card takes it, a read likewise; a missing file is believed only after the listing has left it out three times. What somebody does at the device counts more than a file not read yet.
+
+Ending it stops the radio and the receiver, switches the modem on, and every rule of the parents holds again.
+
+## Not done
+
+A radio message still makes no sound and no vibration. The device dials 112 like any number, so only while it is registered in its own operator's network ([../security.md](../security.md)).
+
+## Tests
+
+`test_emergency_mode` (EMO-01 to EMO-27), `test_airtime_carry`, `test_profile`, `test_calls`, `test_school_time`, `test_config_loader`, `test_runtime` (typed, kept, started again), the pages in `test_screen_emergency_mode`, `test_screen_home`, `test_screen_phone`, `test_screen_number`, `test_screen_radio`, and the scenario `emergency-mode` on the card `sim/data-strict`, where the parents closed everything. Not tried on the device.

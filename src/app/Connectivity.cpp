@@ -9,13 +9,19 @@ void Connectivity::poll() {
   if (saveMode_) pollSaveMode();
 }
 
-void Connectivity::switchModem(bool on) {
-  if (power_.isEnabled(PowerDomain::Cellular) == on) return;
+bool Connectivity::switchModem(bool on) {
+  if (power_.isEnabled(PowerDomain::Cellular) == on) return true;
   if (!power_.setEnabled(PowerDomain::Cellular, on)) {
     log_.log(on ? "Cellular cannot be switched on" : "Cellular cannot be switched off");
-    return;
+    return false;
   }
   powerCoordination_.noteModemAwake();   // off or just started: not asleep
+  return true;
+}
+
+uint32_t Connectivity::searchMinutes() const {
+  if (!emergencyMode_) return profile_.radioCellularRetryMinutes;
+  return automaticSearch_ ? emergencySearchMinutes() : 0;
 }
 
 void Connectivity::startSearch(const char* why) {
@@ -37,7 +43,7 @@ void Connectivity::pollSaveMode() {
   const uint32_t since = now > savePhaseSince_ ? now - savePhaseSince_ : 0;
   switch (savePhase_) {
     case SavePhase::Off:
-      if (profile_.radioCellularRetryMinutes == 0 || since < profile_.radioCellularRetryMinutes * 60u) return;
+      if (searchMinutes() == 0 || since < searchMinutes() * 60u) return;
       startSearch("timer");
       return;
     case SavePhase::Searching:
@@ -53,6 +59,13 @@ void Connectivity::pollSaveMode() {
       }
       return;
     case SavePhase::Online:
+      if (byHandOff_ && since >= kVisitSeconds && !modemNeeded_) {
+        switchModem(false);
+        savePhase_ = SavePhase::Off;
+        savePhaseSince_ = now;
+        log_.log("Save mode: the visit to the network is over, the modem is off");
+        return;
+      }
       if (registered()) return;
       savePhase_ = SavePhase::Searching;   // a new window; the modem is on already
       savePhaseSince_ = now;
@@ -70,6 +83,17 @@ void Connectivity::noteModem() {
 }
 
 bool Connectivity::setCellularEnabled(bool on) {
+  if (emergencyMode_) {
+    if (!on && !switchModem(false)) return false;
+    byHandOff_ = !on;
+    if (on && savePhase_ == SavePhase::Off) startSearch("by hand");
+    if (!on) {
+      savePhase_ = SavePhase::Off;
+      savePhaseSince_ = clock_.uptimeSeconds();
+      log_.log("Cellular switched off by hand");
+    }
+    return cellularEnabled() == on;
+  }
   if (saveMode_) {
     log_.log(on ? "Cellular on refused: the emergency radio decides when the modem searches"
                 : "Cellular off refused: the emergency radio decides when the modem searches");
@@ -111,7 +135,7 @@ Connectivity::NetworkLabel Connectivity::networkLabel() {
 }
 
 bool Connectivity::requestRadioStart() {
-  if (!profile_.radioAllowed || radio_) return false;
+  if (!profile_.radioAvailable() || radio_) return false;
   radioStartRequested_ = true;
   return true;
 }
@@ -123,7 +147,10 @@ bool Connectivity::takeRadioStartRequest() {
 }
 
 bool Connectivity::requestRadioStop() {
-  if (!radio_) return false;
+  if (!radio_) {
+    radioStartRequested_ = false;
+    return false;
+  }
   radioStopRequested_ = true;
   return true;
 }
@@ -155,9 +182,34 @@ void Connectivity::leaveSaveMode() {
   log_.log("Save mode off");
 }
 
+void Connectivity::enterEmergencyMode(bool automaticSearch, bool byHandOff) {
+  if (emergencyMode_) return;
+  setWifiMode(WifiMode::Off);
+  emergencyMode_ = true;
+  automaticSearch_ = automaticSearch;
+  byHandOff_ = byHandOff;
+  // The radio's emergency of an SOS may hold save mode already, with a search under way: that one goes on.
+  const bool searching = saveMode_ && savePhase_ == SavePhase::Searching;
+  saveMode_ = true;
+  if (registered()) {
+    savePhase_ = SavePhase::Online;
+    savePhaseSince_ = clock_.uptimeSeconds();
+  } else if (!searching) {
+    startSearch("the emergency mode begins");
+  }
+}
+
+void Connectivity::leaveEmergencyMode() {
+  if (!emergencyMode_) return;
+  emergencyMode_ = saveMode_ = byHandOff_ = false;
+  savePhase_ = SavePhase::Off;
+  savePhaseSince_ = 0;
+  switchModem(true);
+}
+
 bool Connectivity::setWifiMode(WifiMode mode) {
   if (!wifi_) return false;
-  if (mode != WifiMode::Off && saveMode_) {
+  if (mode != WifiMode::Off && saveMode_ && !emergencyMode_) {
     log_.log("Wi-Fi refused: the emergency radio keeps it off");
     return false;
   }

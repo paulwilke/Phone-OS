@@ -1,5 +1,6 @@
 #include "ui/screens/HomeScreen.h"
 
+#include <algorithm>
 #include <string>
 
 #include "ui/Symbols.h"
@@ -17,13 +18,11 @@ bool somebodyToReach(const Profile& profile) { return profile.contacts.count() >
 std::vector<std::vector<HomeScreen::Kind>> HomeScreen::pages() const {
   const Profile& profile = context().app.profile();
   std::vector<Kind> child, device;
-  if (somebodyToReach(profile)) {
-    child.push_back(Kind::Phone);
-    child.push_back(Kind::Text);
-  }
+  if (somebodyToReach(profile) || profile.emergencyMode) child.push_back(Kind::Phone);
+  if (somebodyToReach(profile)) child.push_back(Kind::Text);
   if (!profile.sosRecipient(std::string()).empty()) child.push_back(Kind::Sos);
   child.push_back(Kind::Inbox);
-  if (profile.radioAllowed) child.push_back(Kind::Radio);
+  if (profile.radioAvailable()) child.push_back(Kind::Radio);
   child.push_back(Kind::Light);   // the child's: it lights the way in the dark (owner, 2026-10-08)
   // An app of the child's, when the build has it and the parents switched it on (D-77).
   if (profile.recorder.enabled && context().recorder) child.push_back(Kind::Recorder);
@@ -40,7 +39,7 @@ std::vector<std::vector<HomeScreen::Kind>> HomeScreen::pages() const {
   if (shown.motion && context().motionSensor) device.push_back(Kind::Motion);
   if (shown.tests) device.push_back(Kind::Tests);
   if (shown.status && profile.parentTools) device.push_back(Kind::Status);
-  if (device.empty()) return {child};   // no second page and no dots for it
+  device.push_back(Kind::EmergencyMode);   // on every device, whatever the settings say (D-94)
   return {child, device};
 }
 
@@ -68,14 +67,21 @@ Tile HomeScreen::tileOf(Kind kind) {
     case Kind::Light: tile.label = t().get("home.light"); break;
     case Kind::Recorder: tile.label = t().get("home.recorder"); break;
     case Kind::Reader: tile.label = t().get("home.reader"); break;
+    case Kind::EmergencyMode:
+      tile.label = t().get("home.emergency-mode");
+      if (state().emergencyMode.on) tile.badge = "!";
+      break;
     case Kind::Power: tile.symbol = symbol::kPower; break;   // the symbol alone: no word is right in every language (D-21)
   }
   return tile;
 }
 
 // The tiles are rebuilt at every frame and every input, because the badge follows the core. The
-// grid keeps the selection while the tiles are set again.
+// grid keeps the selection while the tiles are set again. Tiles come and go with the emergency mode (D-94): the
+// selection stays on its tile then, not on its place, where another tile may be now.
 void HomeScreen::rebuild() {
+  const bool had = grid_.selected() < order_.size();
+  const Kind before = had ? order_[grid_.selected()] : Kind::Phone;
   std::vector<std::vector<Tile>> tiles;
   order_.clear();
   for (const std::vector<Kind>& page : pages()) {
@@ -87,6 +93,8 @@ void HomeScreen::rebuild() {
     tiles.push_back(std::move(row));
   }
   grid_.setPages(std::move(tiles));
+  const auto same = std::find(order_.begin(), order_.end(), before);
+  if (had && same != order_.end()) grid_.select(static_cast<size_t>(same - order_.begin()));
 }
 
 HomeScreen::Kind HomeScreen::selected() {
@@ -151,6 +159,7 @@ void HomeScreen::activate(Kind kind) {
     case Kind::Power: nav().open(screen::kPower); return;
     case Kind::Recorder: nav().open(screen::kRecorder); return;
     case Kind::Reader: nav().open(screen::kReader); return;
+    case Kind::EmergencyMode: nav().open(screen::kEmergencyMode); return;
   }
 }
 

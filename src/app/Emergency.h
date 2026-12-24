@@ -50,6 +50,7 @@
 #include "../i18n/Translator.h"
 #include "Logger.h"
 #include "MessageStore.h"
+#include "EmergencyMode.h"
 #include "EmergencyRadio.h"
 #include "Messaging.h"
 #include "Positioning.h"
@@ -74,6 +75,8 @@ public:
 
   // Optional: told when an emergency or pickup starts, so that the radio's emergency can begin (D-62).
   void setRadioEmergency(EmergencyRadio* radio) { radioEmergency_ = radio; }
+  // Optional: while the emergency mode is on it is told instead (D-94).
+  void setEmergencyMode(EmergencyMode* mode) { emergencyMode_ = mode; }
 
   // --- the reply to a parent's query ---
   // False when a search runs already, or when the reply cannot start.
@@ -126,6 +129,7 @@ private:
   SosPing sos_;
   SosFlow flow_;
   EmergencyRadio* radioEmergency_ = nullptr;
+  EmergencyMode* emergencyMode_ = nullptr;
   SosPing::Stage lastStage_ = SosPing::Stage::Idle;
   std::vector<std::string> sentTo_;  // the texts of the last emergency or pickup that the modem took
 };

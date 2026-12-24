@@ -40,6 +40,7 @@
 #include "Calls.h"
 #include "Connectivity.h"
 #include "Emergency.h"
+#include "EmergencyMode.h"
 #include "EmergencyRadio.h"
 #include "DropLog.h"
 #include "Logger.h"
@@ -82,6 +83,16 @@ public:
     bool radioAttached = false;
     bool radioReady = false;  // the radio runs and knows at least one contact
     bool emergencyRadio = false;  // the radio's emergency is on: the SOS was used without a network and is not ended
+    // The emergency mode (D-94) and what is chosen in it.
+    struct EmergencyModeState {
+      bool on = false;
+      bool radio = false;        // the radio is wanted: it runs, or the host is starting it
+      bool radioFailed = false;  // it was wanted and did not start
+      bool search = false;       // the automatic search for a network
+      uint32_t searchMinutes = 0;
+      bool gps = false;
+    };
+    EmergencyModeState emergencyMode;
     int radioRssi = 0;        // dBm of the last message, 0 = unknown
     WifiPhase wifiPhase = WifiPhase::Off;
     WifiReason wifiReason = WifiReason::None;
@@ -202,21 +213,39 @@ public:
   bool lastKnownFix(GnssFix& out, uint32_t* ageSeconds = nullptr) { return positioning_.lastKnownFix(out, ageSeconds); }
 
   // --- connectivity ---
-  bool setCellularEnabled(bool on) { return connectivity_.setCellularEnabled(on); }
+  bool setCellularEnabled(bool on) { return emergencyMode_.active() ? emergencyMode_.setModem(on) : connectivity_.setCellularEnabled(on); }
   bool setWifiMode(WifiMode mode) { return connectivity_.setWifiMode(mode); }
   // The one Wi-Fi controller of the device: the screens switch it, the web service tells it about use and
   // reads its state. Null on a device without Wi-Fi.
   const WifiController* wifi() const { return wifi_.get(); }
   WifiController* wifiController() { return wifi_.get(); }
-  bool requestRadioStart() { return connectivity_.requestRadioStart(); }
-  // During the radio's emergency: look for the mobile network now (D-67). False when not in the emergency or the
+  bool requestRadioStart() { return emergencyMode_.active() ? emergencyMode_.setRadio(true) : connectivity_.requestRadioStart(); }
+  // Switches the radio off without a restart. In the emergency mode only; false outside it.
+  bool stopRadio() { return emergencyMode_.setRadio(false); }
+  // During the radio's emergency and in the emergency mode: look for the mobile network now (D-67). False when not in the emergency or the
   // modem is on already.
   bool searchMobileNetwork() { return connectivity_.searchNow(); }
   bool takeRadioStartRequest() { return connectivity_.takeRadioStartRequest(); }
   // The host stops the radio and detaches it with setRadio(nullptr) when this says so (once per request).
   bool takeRadioStopRequest() { return connectivity_.takeRadioStopRequest(); }
   // The host could not start the radio: an emergency that waited for it ends.
-  void radioStartFailed() { emergencyRadio_.startFailed(); }
+  void radioStartFailed() {
+    emergencyRadio_.startFailed();
+    emergencyMode_.radioStartFailed();
+  }
+
+  // --- the emergency mode (D-94) ---
+  void startEmergencyMode() { emergencyMode_.start(); }
+  bool endEmergencyMode() { return emergencyMode_.end(); }
+  bool setEmergencySearch(bool on) { return emergencyMode_.setSearch(on); }
+  bool setEmergencyGps(bool on) { return emergencyMode_.setGps(on); }
+  // The host keeps the mode over a restart: it gives back at the start what this said before.
+  std::string emergencyModeWords() const { return EmergencyMode::encode(emergencyMode_.choices()); }
+  void restoreEmergencyMode(const std::string& words) { emergencyMode_.restore(words); }
+  // True once after every change; a change the card did not take is put back with the second.
+  bool takeUnsavedEmergencyMode() { return emergencyMode_.takeUnsaved(); }
+  void noteEmergencyModeNotSaved() { emergencyMode_.noteNotSaved(); }
+
   void requestRestart() { connectivity_.requestRestart(); }
   // A restart the person holding the device asked for (the status page): the log says who, since the parents'
   // page and the console say it in their own lines. The log line lives here because screens hold no sentences.
@@ -304,5 +333,6 @@ private:
   std::unique_ptr<WifiController> wifi_;
   Connectivity connectivity_;
   EmergencyRadio emergencyRadio_;
+  EmergencyMode emergencyMode_;
   RadioLink* radio_ = nullptr;
 };

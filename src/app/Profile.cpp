@@ -2,7 +2,7 @@
 
 #include "PhoneNumber.h"
 
-bool Profile::mayCall(const std::string& number) const {
+bool Profile::mayReceiveFrom(const std::string& number) const {
   if (contacts.isKnown(number.c_str())) return true;
   for (const std::string& target : callTargets) {
     if (phone::same(target.c_str(), number.c_str(), contacts.countryCode())) return true;
@@ -10,7 +10,10 @@ bool Profile::mayCall(const std::string& number) const {
   return false;
 }
 
-bool Profile::mayReceiveFrom(const std::string& number) const { return mayCall(number); }
+bool Profile::mayCall(const std::string& number) const {
+  if (emergencyMode && !phone::canonical(number.c_str(), contacts.countryCode()).empty()) return true;
+  return mayReceiveFrom(number);
+}
 
 std::string Profile::sosRecipient(const std::string& target) const {
   if (!target.empty()) return target;

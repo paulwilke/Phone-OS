@@ -9,7 +9,7 @@
 //
 //   not allowed          nothing to press; the profile does not allow the radio
 //   off                  "Switch radio on" (the application starts it and attaches it)
-//   running              "Radio off (restart)"; "Set date and time" when nobody has told the time for some minutes (D-92)
+//   running              "Radio off (restart)", in the emergency mode "Switch radio off" without one (D-94); "Set date and time" when nobody has told the time for some minutes (D-92)
 //
 // Enter on a contact writes to it over the radio, whatever the free-text switch says (D-90): the contact is left in
 // the session and the compose page opens.

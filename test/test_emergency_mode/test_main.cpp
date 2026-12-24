@@ -1,0 +1,564 @@
+// Host tests for the emergency mode (D-94): it needs no permission of the parents, opens the calls, the radio and the
+// school time, spares the battery with a search every half hour, works together with the SOS, and lasts over a
+// restart and a card that refuses now and then, until somebody ends it.
+
+#include <unity.h>
+
+#include <fstream>
+#include <memory>
+#include <sstream>
+
+#include <CoreFakes.h>
+#include <app/AppCore.h>
+#include <boot/EmergencyModeFile.h>
+#include <fakes/FakeConfigStore.h>
+#include <fakes/FakeWifi.h>
+
+using namespace people;
+using Choices = EmergencyMode::Choices;
+
+void setUp() {}
+void tearDown() {}
+
+namespace {
+
+uint32_t fixedRandom() { return 12345678u; }
+
+// Nothing the parents could switch on is on, and a school time runs: the mode must not need any of it.
+Profile strict() { return ProfileBuilder().childName("Alex").schoolTime("tue", "14:00", "15:00").build(); }
+
+struct Device {
+  FakeClock clock;
+  FakePower power{&clock};
+  FakeModem modem{clock};
+  FakeGnss gnss{power, clock};
+  FakeRadioLink radio;
+  FakeHaptic haptic{clock};
+  FakeEventLog log{&clock};
+  FakeWifi wifi;
+  i18n::Translator translator;
+  AppCore core;
+
+  explicit Device(Profile profile = strict())
+      : core((init(), clock), power, modem, gnss, haptic, log, translator, std::move(profile)) {
+    core.setWifi(wifi, fixedRandom);
+    core.start();
+  }
+
+  void init() {
+    std::ifstream in("lang/en.toml");
+    std::stringstream ss;
+    ss << in.rdbuf();
+    const std::string text = ss.str();
+    i18n::Catalog catalog;
+    TEST_ASSERT_TRUE(!text.empty() && catalog.parse(text.data(), text.size()));
+    translator.add(catalog);
+    clock.setTzOffsetMinutes(coretest::kZoneMinutes);
+    clock.advanceSeconds(100);
+    clock.setEpochUtc(coretest::kTuesdayAfternoon);
+    power.setEnabled(PowerDomain::Cellular, true);
+    modem.begin();
+    modem.setNetwork("Example Mobile", 4);
+    gnss.fixAfter(2, 48.1, 11.5, 1.5);
+  }
+
+  void run(uint32_t seconds) {
+    for (uint32_t i = 0; i < seconds; ++i) {
+      clock.advanceSeconds(1);
+      core.poll(false, 10000);
+      host();
+    }
+  }
+  // What device/main.cpp does with the application's requests.
+  void host() {
+    if (core.takeRadioStartRequest()) {
+      if (radioWorks) {
+        radio.setUp(true);
+        core.setRadio(&radio);
+        ++radioStarts;
+      } else {
+        core.radioStartFailed();
+      }
+    }
+    if (core.takeRadioStopRequest()) {
+      core.setRadio(nullptr);
+      radio.setUp(false);
+    }
+  }
+  void noNetwork() { modem.setNetwork("", 0); }
+  void network() { modem.setNetwork("Example Mobile", 4); }
+  bool cellular() { return power.isEnabled(PowerDomain::Cellular); }
+  AppCore::State::EmergencyModeState mode() { return core.state().emergencyMode; }
+  void sos() {
+    TEST_ASSERT_TRUE(core.beginSos());
+    TEST_ASSERT_TRUE(core.chooseSos(SosPing::Kind::Emergency));
+  }
+  // Seconds until the modem is on (or off), at most `limit`.
+  uint32_t secondsUntilCellular(bool on, uint32_t limit) {
+    uint32_t seconds = 0;
+    while (cellular() != on && seconds < limit) {
+      run(1);
+      ++seconds;
+    }
+    return seconds;
+  }
+
+  bool radioWorks = true;
+  int radioStarts = 0;
+};
+
+// The same with the card behind it, as the Runtime wires them.
+struct Kept {
+  Device d;
+  boot::EmergencyModeFile file;
+  explicit Kept(FakeConfigStore& store) : file(store, d.core) {}
+  void run(uint32_t seconds) {
+    for (uint32_t i = 0; i < seconds; ++i) {
+      file.poll(static_cast<uint32_t>(d.clock.uptimeMillis()));
+      d.run(1);
+    }
+  }
+};
+
+std::string kept(FakeConfigStore& store) {
+  std::string words;
+  store.read(boot::EmergencyModeFile::kPath, words, 200);
+  return words;
+}
+
+FakeConfigStore card() {
+  FakeConfigStore store;
+  store.put("/config/settings.toml", "");
+  return store;
+}
+
+}  // namespace
+
+// ---- what it opens -------------------------------------------------------------------------------------------------
+
+void test_everybody_may_be_called_in_the_mode_and_in_school_time() {
+  Device d;
+  TEST_ASSERT_TRUE(d.core.state().schoolTime);
+  TEST_ASSERT_FALSE(d.core.dial(kStranger));
+  d.core.startEmergencyMode();
+  TEST_ASSERT_TRUE(d.mode().on);
+  TEST_ASSERT_FALSE(d.core.state().schoolTime);
+  TEST_ASSERT_TRUE(d.core.dial(kStranger));
+  TEST_ASSERT_TRUE(d.modem.state() == ModemState::Dialing);
+}
+
+void test_everybody_may_call_the_device_in_the_mode() {
+  Device d;
+  d.core.startEmergencyMode();
+  d.modem.injectIncomingCall(kStranger);
+  d.run(1);
+  TEST_ASSERT_TRUE(d.core.callState() == ModemState::RingingIn);
+  TEST_ASSERT_TRUE(d.core.answer());
+  TEST_ASSERT_TRUE(d.modem.state() == ModemState::InCall);
+}
+
+void test_an_sms_of_a_stranger_stays_unseen_in_the_mode() {
+  Device d;
+  d.core.startEmergencyMode();
+  d.modem.injectSms(kStranger, "hello", 1);
+  d.modem.injectSms(kGrandma, "how are you", 2);
+  d.run(1);
+  TEST_ASSERT_EQUAL(1, d.core.state().unread);
+}
+
+void test_the_radio_runs_in_the_mode_although_the_parents_did_not_allow_it() {
+  Device d;
+  TEST_ASSERT_FALSE(d.core.requestRadioStart());
+  d.core.startEmergencyMode();
+  TEST_ASSERT_FALSE(d.mode().radio);                       // it spares the battery: nobody asked for it yet
+  TEST_ASSERT_TRUE(d.core.requestRadioStart());
+  d.run(1);
+  TEST_ASSERT_TRUE(d.core.state().radioAttached);
+  d.radio.addPeer("Node One", true, 0);
+  TEST_ASSERT_TRUE(d.core.sendRadio("Node One", "is anybody there"));
+  d.radio.deliver("Node Two", "yes", 0);
+  d.run(1);
+  TEST_ASSERT_EQUAL(1, d.core.state().unread);
+  TEST_ASSERT_EQUAL(0, d.modem.sent().size());             // a radio message stays a radio message (D-93)
+}
+
+void test_the_radio_can_be_switched_off_and_on_again_without_a_restart() {
+  Device d;
+  d.core.startEmergencyMode();
+  for (int round = 1; round <= 3; ++round) {
+    TEST_ASSERT_TRUE(d.core.requestRadioStart());
+    d.run(1);
+    TEST_ASSERT_TRUE(d.core.state().radioAttached);
+    TEST_ASSERT_TRUE(d.core.stopRadio());
+    d.run(1);
+    TEST_ASSERT_FALSE(d.core.state().radioAttached);
+    TEST_ASSERT_EQUAL(round, d.radioStarts);
+  }
+  TEST_ASSERT_FALSE(d.core.restartRequested());
+}
+
+void test_a_radio_that_does_not_start_is_told_and_can_be_tried_again() {
+  Device d;
+  d.radioWorks = false;
+  d.core.startEmergencyMode();
+  d.core.requestRadioStart();
+  d.run(1);
+  TEST_ASSERT_TRUE(d.mode().radioFailed);
+  TEST_ASSERT_FALSE(d.mode().radio);
+  TEST_ASSERT_TRUE(d.mode().on);
+  d.radioWorks = true;
+  d.core.requestRadioStart();
+  d.run(1);
+  TEST_ASSERT_FALSE(d.mode().radioFailed);
+  TEST_ASSERT_TRUE(d.core.state().radioAttached);
+}
+
+// ---- the search for a network --------------------------------------------------------------------------------------
+
+void test_with_a_network_the_modem_stays_on() {
+  Device d;
+  d.core.startEmergencyMode();
+  d.run(3 * 3600);
+  TEST_ASSERT_TRUE(d.cellular());
+  TEST_ASSERT_TRUE(d.core.state().registered);
+}
+
+void test_without_a_network_it_searches_at_once_and_then_every_half_hour() {
+  Device d;
+  d.noNetwork();
+  d.run(1);
+  d.core.startEmergencyMode();
+  TEST_ASSERT_TRUE(d.cellular());
+  TEST_ASSERT_UINT32_WITHIN(2, Connectivity::kSaveSearchWindowSeconds, d.secondsUntilCellular(false, 600));
+  for (int day = 0; day < 5; ++day) {
+    TEST_ASSERT_UINT32_WITHIN(2, 30 * 60, d.secondsUntilCellular(true, 7200));
+    TEST_ASSERT_UINT32_WITHIN(2, Connectivity::kSaveSearchWindowSeconds, d.secondsUntilCellular(false, 600));
+  }
+  TEST_ASSERT_TRUE(d.mode().on);
+}
+
+void test_the_parents_interval_counts_where_they_set_one() {
+  Device d(ProfileBuilder().radioCellularRetry(5).build());
+  TEST_ASSERT_EQUAL_UINT32(0, d.mode().searchMinutes);
+  d.noNetwork();
+  d.run(1);
+  d.core.startEmergencyMode();
+  TEST_ASSERT_EQUAL_UINT32(5, d.mode().searchMinutes);
+  d.secondsUntilCellular(false, 600);
+  TEST_ASSERT_UINT32_WITHIN(2, 5 * 60, d.secondsUntilCellular(true, 7200));
+}
+
+void test_the_automatic_search_can_be_switched_off_and_a_search_by_hand_still_goes() {
+  Device d;
+  d.noNetwork();
+  d.run(1);
+  d.core.startEmergencyMode();
+  TEST_ASSERT_TRUE(d.mode().search);
+  TEST_ASSERT_TRUE(d.core.setEmergencySearch(false));
+  d.secondsUntilCellular(false, 600);
+  TEST_ASSERT_EQUAL_UINT32(6 * 3600, d.secondsUntilCellular(true, 6 * 3600));
+  TEST_ASSERT_TRUE(d.core.setCellularEnabled(true));
+  TEST_ASSERT_TRUE(d.cellular());
+  d.network();
+  d.run(600);
+  TEST_ASSERT_TRUE(d.cellular());                          // found: it stays
+}
+
+void test_a_network_that_comes_back_is_found_and_brings_the_waiting_message() {
+  Device d;
+  d.noNetwork();
+  d.run(1);
+  d.core.startEmergencyMode();
+  d.secondsUntilCellular(false, 600);
+  d.network();
+  d.modem.injectSms(kParentOne, "we are at home", 1);
+  d.secondsUntilCellular(true, 7200);
+  d.run(5);
+  TEST_ASSERT_TRUE(d.core.state().registered);
+  TEST_ASSERT_EQUAL(1, d.core.state().unread);
+}
+
+void test_a_modem_switched_off_by_hand_comes_back_for_a_visit_only() {
+  Device d;
+  d.core.startEmergencyMode();
+  TEST_ASSERT_TRUE(d.core.setCellularEnabled(false));
+  TEST_ASSERT_FALSE(d.cellular());
+  TEST_ASSERT_UINT32_WITHIN(2, 30 * 60, d.secondsUntilCellular(true, 7200));
+  TEST_ASSERT_UINT32_WITHIN(3, Connectivity::kVisitSeconds, d.secondsUntilCellular(false, 600));
+  // Switched on by hand it stays.
+  TEST_ASSERT_TRUE(d.core.setCellularEnabled(true));
+  d.run(600);
+  TEST_ASSERT_TRUE(d.cellular());
+}
+
+void test_a_visit_is_not_ended_during_a_call() {
+  Device d;
+  d.core.startEmergencyMode();
+  d.core.setCellularEnabled(false);
+  d.secondsUntilCellular(true, 7200);
+  d.run(5);
+  d.modem.injectIncomingCall(kStranger);
+  d.run(1);
+  TEST_ASSERT_TRUE(d.core.answer());
+  d.run(900);
+  TEST_ASSERT_TRUE(d.modem.state() == ModemState::InCall);
+  d.modem.remoteHangup();
+  TEST_ASSERT_LESS_OR_EQUAL_UINT32(3, d.secondsUntilCellular(false, 600));
+}
+
+// ---- the receiver and Wi-Fi ----------------------------------------------------------------------------------------
+
+void test_the_receiver_runs_while_it_is_switched_on_in_the_mode() {
+  Device d;
+  d.run(600);                                              // the fix of the start is over
+  d.core.startEmergencyMode();
+  d.run(5);
+  TEST_ASSERT_FALSE(d.core.state().positioningActive);
+  TEST_ASSERT_TRUE(d.core.setEmergencyGps(true));
+  d.run(1800);
+  TEST_ASSERT_TRUE(d.core.state().positioningActive);
+  TEST_ASSERT_TRUE(d.core.setEmergencyGps(false));
+  d.run(5);
+  TEST_ASSERT_FALSE(d.core.state().positioningActive);
+}
+
+void test_wifi_is_switched_off_at_the_beginning_and_may_be_switched_on_again() {
+  Device d;
+  TEST_ASSERT_TRUE(d.core.setWifiMode(WifiMode::AccessPoint));
+  d.run(2);
+  d.core.startEmergencyMode();
+  d.run(2);
+  TEST_ASSERT_TRUE(d.core.state().wifiPhase == WifiPhase::Off);
+  TEST_ASSERT_TRUE(d.core.setWifiMode(WifiMode::AccessPoint));
+}
+
+// ---- the end -------------------------------------------------------------------------------------------------------
+
+void test_the_end_puts_the_parents_rules_back() {
+  Device d;
+  d.noNetwork();
+  d.run(1);
+  d.core.startEmergencyMode();
+  d.core.requestRadioStart();
+  d.core.setEmergencyGps(true);
+  d.run(300);
+  TEST_ASSERT_FALSE(d.cellular());
+  TEST_ASSERT_TRUE(d.core.endEmergencyMode());
+  d.network();
+  d.run(2);
+  TEST_ASSERT_FALSE(d.mode().on);
+  TEST_ASSERT_TRUE(d.cellular());
+  TEST_ASSERT_FALSE(d.core.state().radioAttached);
+  TEST_ASSERT_FALSE(d.core.state().positioningActive);
+  TEST_ASSERT_TRUE(d.core.state().schoolTime);
+  TEST_ASSERT_FALSE(d.core.requestRadioStart());
+  TEST_ASSERT_FALSE(d.core.dial(kStranger));
+  d.modem.injectIncomingCall(kStranger);
+  d.run(1);
+  TEST_ASSERT_TRUE(d.modem.state() == ModemState::Ready);  // hung up at once
+  TEST_ASSERT_FALSE(d.core.endEmergencyMode());
+}
+
+void test_it_never_ends_by_itself() {
+  Device d;
+  d.noNetwork();
+  d.core.startEmergencyMode();
+  d.core.requestRadioStart();
+  d.run(2 * 24 * 3600);
+  TEST_ASSERT_TRUE(d.mode().on);
+  TEST_ASSERT_TRUE(d.core.state().radioAttached);
+}
+
+// ---- with the SOS --------------------------------------------------------------------------------------------------
+
+void test_the_sos_works_in_the_mode_and_its_text_leaves_with_the_next_network() {
+  Device d;
+  d.noNetwork();
+  d.run(1);
+  d.core.startEmergencyMode();
+  d.core.setEmergencySearch(false);
+  d.core.setCellularEnabled(false);
+  d.sos();
+  TEST_ASSERT_TRUE(d.cellular());                          // it searches at once
+  TEST_ASSERT_TRUE(d.mode().search);                       // and goes on searching
+  d.run(1);
+  TEST_ASSERT_TRUE(d.core.state().radioAttached);          // and the radio is there meanwhile
+  TEST_ASSERT_FALSE(d.core.state().emergencyRadio);        // one owner of modem and radio: the mode
+  d.run(400);
+  TEST_ASSERT_EQUAL(0, d.modem.sent().size());
+  d.network();
+  d.run(45 * 60);
+  TEST_ASSERT_TRUE(d.modem.sent().size() >= 1);
+  TEST_ASSERT_EQUAL_STRING(kParentOne, d.modem.sent()[0].phone.c_str());
+}
+
+void test_an_sos_with_a_network_leaves_the_radio_as_it_is() {
+  Device d;
+  d.core.startEmergencyMode();
+  d.sos();
+  d.run(400);
+  TEST_ASSERT_FALSE(d.core.state().radioAttached);
+  TEST_ASSERT_TRUE(d.modem.sent().size() >= 1);
+}
+
+void test_the_mode_takes_over_the_radio_emergency_of_an_sos() {
+  Device d(ProfileBuilder().childName("Alex").radio(true).build());
+  d.noNetwork();
+  d.run(1);
+  d.sos();
+  d.run(1);
+  TEST_ASSERT_TRUE(d.core.state().emergencyRadio);
+  TEST_ASSERT_TRUE(d.core.state().radioAttached);
+  d.core.startEmergencyMode();
+  d.run(5);
+  TEST_ASSERT_FALSE(d.core.state().emergencyRadio);
+  TEST_ASSERT_TRUE(d.mode().radio);
+  TEST_ASSERT_TRUE(d.core.state().radioAttached);          // it ran on, no second start
+  TEST_ASSERT_EQUAL(1, d.radioStarts);
+  d.core.endEmergencyMode();
+  d.run(2);
+  TEST_ASSERT_FALSE(d.core.state().radioAttached);
+  TEST_ASSERT_TRUE(d.cellular());
+}
+
+// ---- kept over a restart -------------------------------------------------------------------------------------------
+
+void test_the_choices_are_words_and_come_back_from_them() {
+  Choices all;
+  all.on = all.radio = all.modemOff = all.gps = true;
+  all.search = false;
+  TEST_ASSERT_EQUAL_STRING("on radio modem-off no-search gps\n", EmergencyMode::encode(all).c_str());
+  const Choices back = EmergencyMode::decode(EmergencyMode::encode(all));
+  TEST_ASSERT_TRUE(back.on && back.radio && back.modemOff && back.gps && !back.search);
+  TEST_ASSERT_EQUAL_STRING("off\n", EmergencyMode::encode(Choices()).c_str());
+  TEST_ASSERT_FALSE(EmergencyMode::decode("off\n").on);
+  TEST_ASSERT_FALSE(EmergencyMode::decode("").on);
+  TEST_ASSERT_TRUE(EmergencyMode::decode("  on\r\nsomething-newer ").on);
+  TEST_ASSERT_TRUE(EmergencyMode::decode("on").search);
+}
+
+void test_it_lasts_over_a_restart_with_what_was_chosen() {
+  FakeConfigStore store = card();
+  {
+    Kept before(store);
+    before.run(1);
+    TEST_ASSERT_EQUAL_STRING("", kept(store).c_str());     // a device that never used it has no file
+    before.d.core.startEmergencyMode();
+    before.d.core.requestRadioStart();
+    before.d.core.setEmergencyGps(true);
+    before.run(2);
+    TEST_ASSERT_EQUAL_STRING("on radio gps\n", kept(store).c_str());
+  }
+  Kept after(store);
+  after.run(2);
+  TEST_ASSERT_TRUE(after.d.mode().on);
+  TEST_ASSERT_TRUE(after.d.core.state().radioAttached);
+  TEST_ASSERT_TRUE(after.d.core.state().positioningActive);
+  TEST_ASSERT_TRUE(after.d.core.dial(kStranger));
+  after.d.core.hangup();
+  after.d.core.endEmergencyMode();
+  after.run(1);
+  TEST_ASSERT_EQUAL_STRING("off\n", kept(store).c_str());
+  Kept later(store);
+  later.run(60);
+  TEST_ASSERT_FALSE(later.d.mode().on);
+}
+
+void test_a_modem_switched_off_by_hand_stays_off_after_a_restart_but_for_the_visits() {
+  FakeConfigStore store = card();
+  store.put(boot::EmergencyModeFile::kPath, "on modem-off\n");
+  Kept k(store);
+  k.run(Connectivity::kVisitSeconds + 10);                 // the first visit is at the start
+  TEST_ASSERT_FALSE(k.d.cellular());
+  TEST_ASSERT_UINT32_WITHIN(15, 30 * 60, k.d.secondsUntilCellular(true, 7200));
+}
+
+void test_a_card_that_refuses_the_file_is_asked_again() {
+  FakeConfigStore store = card();
+  store.put(boot::EmergencyModeFile::kPath, "on\n");
+  store.refuseReads(boot::EmergencyModeFile::kPath);
+  Kept k(store);
+  k.run(100);
+  TEST_ASSERT_FALSE(k.d.mode().on);
+  TEST_ASSERT_TRUE(k.d.log.contains("its file cannot be read, trying again"));
+  store.refuseReads("");
+  k.run(11);
+  TEST_ASSERT_TRUE(k.d.mode().on);
+  TEST_ASSERT_EQUAL_STRING("on\n", kept(store).c_str());   // and it was never written over
+}
+
+void test_a_listing_that_leaves_the_file_out_once_does_not_lose_the_mode() {
+  for (const bool empty : {false, true}) {
+    FakeConfigStore store = card();
+    store.put(boot::EmergencyModeFile::kPath, "on\n");
+    store.refuseReads(boot::EmergencyModeFile::kPath);
+    if (empty) store.shortNextLists(1);
+    else store.hideFromNextList(boot::EmergencyModeFile::kPath + 1);
+    Kept k(store);
+    k.run(5);
+    store.refuseReads("");
+    k.run(10);
+    TEST_ASSERT_TRUE(k.d.mode().on);
+  }
+}
+
+void test_a_write_the_card_refuses_is_tried_again() {
+  FakeConfigStore store = card();
+  Kept k(store);
+  k.run(1);
+  store.failAllWrites(true);
+  k.d.core.startEmergencyMode();
+  k.run(60);
+  TEST_ASSERT_TRUE(k.d.mode().on);
+  TEST_ASSERT_EQUAL_STRING("", kept(store).c_str());
+  store.failAllWrites(false);
+  k.run(11);
+  TEST_ASSERT_EQUAL_STRING("on\n", kept(store).c_str());
+}
+
+void test_what_is_done_at_the_device_counts_more_than_a_file_not_read_yet() {
+  FakeConfigStore store = card();
+  store.put(boot::EmergencyModeFile::kPath, "on\n");
+  store.refuseReads(boot::EmergencyModeFile::kPath);
+  Kept k(store);
+  k.run(5);
+  k.d.core.startEmergencyMode();
+  k.d.core.endEmergencyMode();
+  k.run(1);
+  store.refuseReads("");
+  k.run(60);
+  TEST_ASSERT_FALSE(k.d.mode().on);
+  TEST_ASSERT_EQUAL_STRING("off\n", kept(store).c_str());
+}
+
+int main(int, char**) {
+  UNITY_BEGIN();
+  RUN_TEST(test_everybody_may_be_called_in_the_mode_and_in_school_time);
+  RUN_TEST(test_everybody_may_call_the_device_in_the_mode);
+  RUN_TEST(test_an_sms_of_a_stranger_stays_unseen_in_the_mode);
+  RUN_TEST(test_the_radio_runs_in_the_mode_although_the_parents_did_not_allow_it);
+  RUN_TEST(test_the_radio_can_be_switched_off_and_on_again_without_a_restart);
+  RUN_TEST(test_a_radio_that_does_not_start_is_told_and_can_be_tried_again);
+  RUN_TEST(test_with_a_network_the_modem_stays_on);
+  RUN_TEST(test_without_a_network_it_searches_at_once_and_then_every_half_hour);
+  RUN_TEST(test_the_parents_interval_counts_where_they_set_one);
+  RUN_TEST(test_the_automatic_search_can_be_switched_off_and_a_search_by_hand_still_goes);
+  RUN_TEST(test_a_network_that_comes_back_is_found_and_brings_the_waiting_message);
+  RUN_TEST(test_a_modem_switched_off_by_hand_comes_back_for_a_visit_only);
+  RUN_TEST(test_a_visit_is_not_ended_during_a_call);
+  RUN_TEST(test_the_receiver_runs_while_it_is_switched_on_in_the_mode);
+  RUN_TEST(test_wifi_is_switched_off_at_the_beginning_and_may_be_switched_on_again);
+  RUN_TEST(test_the_end_puts_the_parents_rules_back);
+  RUN_TEST(test_it_never_ends_by_itself);
+  RUN_TEST(test_the_sos_works_in_the_mode_and_its_text_leaves_with_the_next_network);
+  RUN_TEST(test_an_sos_with_a_network_leaves_the_radio_as_it_is);
+  RUN_TEST(test_the_mode_takes_over_the_radio_emergency_of_an_sos);
+  RUN_TEST(test_the_choices_are_words_and_come_back_from_them);
+  RUN_TEST(test_it_lasts_over_a_restart_with_what_was_chosen);
+  RUN_TEST(test_a_modem_switched_off_by_hand_stays_off_after_a_restart_but_for_the_visits);
+  RUN_TEST(test_a_card_that_refuses_the_file_is_asked_again);
+  RUN_TEST(test_a_listing_that_leaves_the_file_out_once_does_not_lose_the_mode);
+  RUN_TEST(test_a_write_the_card_refuses_is_tried_again);
+  RUN_TEST(test_what_is_done_at_the_device_counts_more_than_a_file_not_read_yet);
+  return UNITY_END();
+}

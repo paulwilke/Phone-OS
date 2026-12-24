@@ -79,7 +79,7 @@ void SetClockScreen::draw(Display& display, const Rect& area) {
   if (wall.known) {
     line(wording::weekdayName(wall, t()));
     line(wording::dateLine(wall, t()));
-  } else if (context().app.profile().radioAllowed) {
+  } else if (context().app.profile().radioAvailable()) {
     line(t().get("set-clock.care"));
   }
 

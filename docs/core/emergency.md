@@ -22,7 +22,7 @@ SOS works in school time. Pressing opens a warning instead of the choice; `SosFl
 
 ## Never on the radio
 
-The text of an emergency, a pickup and a query reply goes by SMS only, as every text to a phone number (D-61, D-93, [messaging.md](messaging.md)): it never takes the radio, also when the radio runs and cellular is gone. An emergency or pickup that starts without a mobile network begins the radio's emergency ([emergency-radio.md](emergency-radio.md)).
+The text of an emergency, a pickup and a query reply goes by SMS only, as every text to a phone number (D-61, D-93, [messaging.md](messaging.md)): it never takes the radio, also when the radio runs and cellular is gone. An emergency or pickup that starts without a mobile network begins the radio's emergency ([emergency-radio.md](emergency-radio.md)), or, while the emergency mode is on, makes the mode look for a network and start the radio ([emergency-mode.md](emergency-mode.md)).
 
 ## Several recipients
 

@@ -109,6 +109,16 @@ void test_the_profile_may_change_while_the_device_runs() {
   TEST_ASSERT_FALSE(f.school.active());
 }
 
+// D-94: the emergency mode has no school time, and the window holds again when it ends.
+void test_the_emergency_mode_has_no_school_time() {
+  CoreFakes f(tuesday());
+  TEST_ASSERT_TRUE(f.school.active());
+  f.profile.emergencyMode = true;
+  TEST_ASSERT_FALSE(f.school.active());
+  f.profile.emergencyMode = false;
+  TEST_ASSERT_TRUE(f.school.active());
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_school_time_follows_the_profile_and_the_clock);
@@ -122,5 +132,6 @@ int main() {
   RUN_TEST(test_lifting_when_no_school_time_runs_changes_nothing);
   RUN_TEST(test_lifting_is_logged_and_never_dropped_from_the_log);
   RUN_TEST(test_the_profile_may_change_while_the_device_runs);
+  RUN_TEST(test_the_emergency_mode_has_no_school_time);
   return UNITY_END();
 }

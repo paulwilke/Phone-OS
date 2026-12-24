@@ -227,7 +227,8 @@ void startRadio() {
   eventLog.log("Radio: started");
 }
 
-// The emergency is over. The application lets go first, because nothing may hold the object when it goes; the
+// The emergency is over, or the radio was switched off by hand in the emergency mode, where it may start again
+// without a restart (D-94). The application lets go first, because nothing may hold the object when it goes; the
 // chip is then put to sleep through the Radio domain (SetSleep, D-79), never cut off.
 void stopRadio() {
   runtime->core().setRadio(nullptr);

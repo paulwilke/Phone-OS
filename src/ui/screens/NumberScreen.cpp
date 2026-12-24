@@ -53,6 +53,12 @@ void NumberScreen::deleteLast() {
 
 bool NumberScreen::accept() {
   if (digits() < kMinDigits) return false;
+  if (session().toCall) {
+    // The core has the last word and says why not (the mode ended meanwhile, no network): the page stays.
+    if (!app().dial(number_)) return false;
+    nav().open(screen::kCall);
+    return true;
+  }
   // Writing to any recipient is the profile's decision; without it this page leads nowhere.
   if (!context().app.profile().freeText) return false;
   char canonical[phone::kNormalizedSize] = {};
@@ -102,7 +108,7 @@ void NumberScreen::draw(Display& display, const Rect& area) {
 SoftKeys NumberScreen::keys() {
   SoftKeys keys;
   keys.back = t().get(number_.empty() ? "key.back" : "key.delete");
-  keys.action = t().get("key.next");
+  keys.action = t().get(session().toCall ? "number.call" : "key.next");
   return keys;
 }
 

@@ -66,7 +66,7 @@ void test_a_child_device_has_six_tiles_in_front_and_the_tools_behind() {
   const auto pages = home.pages();
   TEST_ASSERT_EQUAL(2, pages.size());
   const std::vector<Kind> front = {Kind::Phone, Kind::Text, Kind::Sos, Kind::Inbox, Kind::Light, Kind::Power};
-  const std::vector<Kind> back = {Kind::Network, Kind::Gps, Kind::Clock, Kind::Settings, Kind::Tests};
+  const std::vector<Kind> back = {Kind::Network, Kind::Gps, Kind::Clock, Kind::Settings, Kind::Tests, Kind::EmergencyMode};
   TEST_ASSERT_TRUE(pages[0] == front);
   TEST_ASSERT_TRUE(pages[1] == back);
 }
@@ -208,11 +208,41 @@ void test_the_parents_switch_tiles_of_the_second_page_off() {
   none.home = HomeTiles{false, false, false, false, false, false, false, false};
   DeviceRig empty(none);
   HomeScreen home(empty.context());
-  TEST_ASSERT_EQUAL(1, home.pages().size());                 // all off: one page, and no dots
-  empty.poll();
-  home.render(empty.frame);
-  const Rect content = ScreenLayout::standard().content;
-  TEST_ASSERT_EQUAL(0, empty.frame.blackPixels(Rect{content.x, content.bottom() - 18, content.w, 18}));
+  TEST_ASSERT_EQUAL(2, home.pages().size());                 // all off: the emergency mode stays
+  TEST_ASSERT_TRUE(home.pages()[1] == std::vector<Kind>{Kind::EmergencyMode});
+}
+
+// D-94: the tile of the emergency mode is on every device, the last of the second page, and no setting hides it.
+void test_the_emergency_mode_is_the_last_tile_on_every_device() {
+  Profile bare = ProfileBuilder().noContacts().build();
+  bare.home = HomeTiles{false, false, false, false, false, false, false, false};
+  for (const Profile& p : {bare, ProfileBuilder().build(), everything()}) {
+    DeviceRig rig(p, false);
+    const auto pages = HomeScreen(rig.context()).pages();
+    TEST_ASSERT_EQUAL(2, pages.size());
+    TEST_ASSERT_TRUE(pages[1].back() == Kind::EmergencyMode);
+  }
+}
+
+void test_in_the_emergency_mode_the_radio_and_the_phone_are_in_front_and_the_tile_is_marked() {
+  DeviceRig rig(ProfileBuilder().noContacts().build());
+  HomeScreen home(rig.context());
+  rig.poll();
+  press(home, Key::Up);                                      // the last tile
+  TEST_ASSERT_TRUE(home.selected() == Kind::EmergencyMode);
+  home.render(rig.frame);
+  const auto before = rig.frame.blackPixels();
+  TEST_ASSERT_FALSE(has(home.pages()[0], Kind::Radio));
+  TEST_ASSERT_FALSE(has(home.pages()[0], Kind::Phone));
+  rig.core.startEmergencyMode();
+  TEST_ASSERT_TRUE(has(home.pages()[0], Kind::Radio));       // whatever `[features] radio` says
+  TEST_ASSERT_TRUE(has(home.pages()[0], Kind::Phone));       // any number may be called: nobody has to be in the book
+  TEST_ASSERT_TRUE(home.selected() == Kind::EmergencyMode);  // the selection stays on its tile, two tiles later
+  home.render(rig.frame);
+  TEST_ASSERT_TRUE(rig.frame.blackPixels() != before);       // the badge
+  rig.core.endEmergencyMode();
+  TEST_ASSERT_FALSE(has(home.pages()[0], Kind::Radio));
+  TEST_ASSERT_FALSE(has(home.pages()[0], Kind::Phone));
 }
 
 // A contact ticked "SOS" is somebody to reach: the SOS tile is there without any call button.
@@ -226,12 +256,12 @@ void test_a_contact_ticked_for_sos_gives_the_sos_tile() {
 }
 
 void test_the_tools_always_fit_on_the_second_page() {
-  // Every tool at once: eight, and a page holds nine. A tenth would be unreachable.
+  // Every tool at once: nine, and a page holds nine. A tenth would be unreachable.
   DeviceRig rig(everything(), true);
   ScreenContext all = rig.context();
   all.motionSensor = true;
   const auto pages = HomeScreen(all).pages();
-  TEST_ASSERT_EQUAL(8, pages[1].size());
+  TEST_ASSERT_EQUAL(9, pages[1].size());
   TEST_ASSERT_TRUE(pages[1].size() <= 9);
   TEST_ASSERT_TRUE(pages[0].size() <= 9);
 }
@@ -254,13 +284,13 @@ void test_down_goes_through_both_pages_and_wraps_and_the_page_follows() {
   press(home, Key::Down);                                    // the first tool: the second page
   TEST_ASSERT_TRUE(Kind::Network == home.selected());
   TEST_ASSERT_EQUAL(1, home.page());
-  press(home, Key::Down, 4);
-  TEST_ASSERT_TRUE(Kind::Tests == home.selected());
+  press(home, Key::Down, 5);
+  TEST_ASSERT_TRUE(Kind::EmergencyMode == home.selected());
   press(home, Key::Down);                                    // and round to the start
   TEST_ASSERT_TRUE(Kind::Phone == home.selected());
   TEST_ASSERT_EQUAL(0, home.page());
   press(home, Key::Up);                                      // backwards to the last
-  TEST_ASSERT_TRUE(Kind::Tests == home.selected());
+  TEST_ASSERT_TRUE(Kind::EmergencyMode == home.selected());
 }
 
 void test_the_selection_is_kept_when_the_screen_is_left_and_come_back_to() {
@@ -282,7 +312,7 @@ void test_no_tile_appears_twice() {
   const std::vector<Kind> kinds = flat(HomeScreen(all).pages());
   for (size_t i = 0; i < kinds.size(); ++i)
     for (size_t j = i + 1; j < kinds.size(); ++j) TEST_ASSERT_FALSE(kinds[i] == kinds[j]);
-  TEST_ASSERT_EQUAL(15, kinds.size());                          // every tile there is
+  TEST_ASSERT_EQUAL(16, kinds.size());                          // every tile there is
 }
 
 void test_every_tile_opens_its_screen() {
@@ -295,7 +325,7 @@ void test_every_tile_opens_its_screen() {
       {Kind::Inbox, screen::kMessages},   {Kind::Radio, screen::kRadio},    {Kind::Network, screen::kNet},
       {Kind::Gps, screen::kGnss},         {Kind::Clock, screen::kClock},    {Kind::Settings, screen::kSettings},
       {Kind::Wifi, screen::kWifi},        {Kind::Motion, screen::kMotion},  {Kind::Tests, screen::kSelfTest},
-      {Kind::Status, screen::kStatus},    {Kind::Power, screen::kPower}};
+      {Kind::Status, screen::kStatus},    {Kind::Power, screen::kPower},    {Kind::EmergencyMode, screen::kEmergencyMode}};
   const std::vector<Kind> order = flat(home.pages());
   for (const auto& row : table) {
     rig.nav.clear();
@@ -583,6 +613,12 @@ void test_every_label_fits_its_tile_in_the_shipped_languages() {
   std::string tooWide;
   languages::forEach([&](const std::string& language, i18n::Translator& t) {
     if (language == i18n::kPseudoCode) return;   // longer than any real language on purpose: exempt
+    // Two words, one under the other: each fits.
+    const std::string mode = t.get("home.emergency-mode");
+    for (std::string_view line : text::wrap(font(FontSize::Small), mode, inner)) {
+      const int width = text::width(font(FontSize::Small), line);
+      if (width > inner || line.back() == '.') tooWide += language + " home.emergency-mode\n";
+    }
     for (const char* key : keys) {
       const int width = text::width(font(FontSize::Small), t.get(key));
       if (width > inner) tooWide += language + " " + key + " " + t.get(key) + " (" + std::to_string(width) + " px)\n";
@@ -702,6 +738,8 @@ int main(int, char**) {
   RUN_TEST(test_the_reader_tile_needs_the_build_and_the_parents);
   RUN_TEST(test_phone_text_and_sos_need_somebody_to_reach);
   RUN_TEST(test_the_parents_switch_tiles_of_the_second_page_off);
+  RUN_TEST(test_the_emergency_mode_is_the_last_tile_on_every_device);
+  RUN_TEST(test_in_the_emergency_mode_the_radio_and_the_phone_are_in_front_and_the_tile_is_marked);
   RUN_TEST(test_a_contact_ticked_for_sos_gives_the_sos_tile);
   RUN_TEST(test_the_tools_always_fit_on_the_second_page);
   RUN_TEST(test_down_goes_through_both_pages_and_wraps_and_the_page_follows);

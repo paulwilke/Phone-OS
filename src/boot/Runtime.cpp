@@ -61,6 +61,7 @@ Runtime::Runtime(const Capabilities& capabilities, i18n::Translator& translator,
       loaded_(boot(capabilities, translator, diagnostics_)),
       core_(capabilities.clock, capabilities.power, capabilities.modem, capabilities.gnss, capabilities.haptic,
             capabilities.log, translator, loaded_.profile),
+      emergencyModeFile_(capabilities.store, core_),
       stack_(ui::screen::kHome),
       home_(ui::ScreenContext{core_, translator, stack_, session_, capabilities.motion != nullptr,
                               PHONE_OS_APP_RECORDER && capabilities.sound != nullptr, PHONE_OS_APP_READER != 0}),
@@ -82,6 +83,7 @@ Runtime::Runtime(const Capabilities& capabilities, i18n::Translator& translator,
       language_(ui::ScreenContext{core_, translator, stack_, session_}),
       gnssPage_(ui::ScreenContext{core_, translator, stack_, session_}),
       radioPage_(ui::ScreenContext{core_, translator, stack_, session_}),
+      emergencyModePage_(ui::ScreenContext{core_, translator, stack_, session_}),
       motionSource_(capabilities.motion),
       motion_(ui::ScreenContext{core_, translator, stack_, session_}, motionSource_),
       selfTest_(ui::ScreenContext{core_, translator, stack_, session_}),
@@ -134,6 +136,7 @@ Runtime::Runtime(const Capabilities& capabilities, i18n::Translator& translator,
   stack_.add(ui::screen::kLanguage, language_);
   stack_.add(ui::screen::kGnss, gnssPage_);
   stack_.add(ui::screen::kRadio, radioPage_);
+  stack_.add(ui::screen::kEmergencyMode, emergencyModePage_);
   stack_.add(ui::screen::kMotion, motion_);
   stack_.add(ui::screen::kSelfTest, selfTest_);
 #if PHONE_OS_APP_RECORDER
@@ -156,6 +159,7 @@ Runtime::Runtime(const Capabilities& capabilities, i18n::Translator& translator,
 
 PowerDecision Runtime::step(uint32_t nowMs) {
   const bool due = frameDue_ || nowMs - lastFrameMs_ >= kFrameIntervalMs;
+  emergencyModeFile_.poll(nowMs);   // before the core: a mode that was on holds from the first pass (D-94)
   const uint32_t untilFrame = due ? 0 : kFrameIntervalMs - (nowMs - lastFrameMs_);
   // The panel keeps its picture without current, so "the display is on" means somebody may be looking:
   // not while the device is locked, which is how it goes into the pocket.
@@ -220,6 +224,7 @@ void Runtime::input(const ui::Input& in, uint32_t nowMs) {
   core_.noteInput();
   stack_.handle(in, nowMs / 1000);
   persistSettings();
+  emergencyModeFile_.poll(nowMs);
   frameDue_ = true;
 }
 

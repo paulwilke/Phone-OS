@@ -67,7 +67,7 @@ MessageListScreen::Reply MessageListScreen::replyFor(const Message& m) const {
 // an SMS, and nothing needs saying.
 std::string MessageListScreen::kind(const Message& m) {
   if (m.source == MsgSource::Radio) return t().get("messages.radio") + " \xC2\xB7 ";
-  if (m.source == MsgSource::Sms && context().app.profile().radioAllowed) return t().get("messages.sms") + " \xC2\xB7 ";
+  if (m.source == MsgSource::Sms && context().app.profile().radioAvailable()) return t().get("messages.sms") + " \xC2\xB7 ";
   return std::string();
 }
 

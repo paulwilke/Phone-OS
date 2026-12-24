@@ -10,7 +10,7 @@ namespace {
 // radio's own reports and the switch-off after the idle time explain the same thing (D-86): a log that drops them at "events"
 // cannot tell a dead link from the idle time. "memory:" is the internal RAM the Wi-Fi driver sends from and the allocations that
 // failed (D-88): a few lines a day, and the only trace of frames the driver dropped without a word.
-const char* const kAlways[] = {"command", "remote query", "sos",      "quiet hours", "restart",
+const char* const kAlways[] = {"command", "remote query", "sos",      "quiet hours", "emergency mode", "restart",
                                "firmware", "shutdown",     "config",   "web:",
                                "not in the contact book", "number withheld",
                                "wi-fi: link", "wi-fi: event", "wi-fi: connected",

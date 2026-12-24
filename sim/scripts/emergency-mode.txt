@@ -1,0 +1,133 @@
+# data: sim/data-strict
+# The emergency mode (D-94) on a device on which the parents closed everything they can close: no radio, no tile on
+# the second page, school time always on. The last tile leads to it, a typed word switches it on; the radio, calls to
+# and from anybody and the end of school time come with it; it looks for a network every half hour, works with the SOS,
+# and lasts over a restart until it is ended.
+advance 5s
+check school yes
+check emergency-mode no
+radio start
+advance 1s
+check radio no
+
+# The last tile, one step up from the first.
+key up select
+check screen emergency-mode
+see emergency-mode.title
+say emergency
+
+# Another word does nothing, a wrong letter can be deleted.
+type sos
+key select
+check emergency-mode no
+key back back back
+type emergencx
+key back
+type y
+key select
+check emergency-mode yes
+see emergency-mode.title-on
+check school no
+
+# Calls are free: a stranger rings (and takes the screen), and a number can be typed and dialled.
+call +491702222222
+advance 1s
+check call ringing
+check screen call
+key select
+check call incall
+remote hangup
+advance 10s
+key home
+advance 1s
+check screen home
+
+# A number typed in: the emergency mode's tile is still selected, and one step down is the phone tile, the first.
+key down select
+check screen phone
+see recipient.new-number
+key down down select
+check screen number
+type 01702222222
+see number.call
+key select
+advance 1s
+check screen call
+check call dialing
+remote answer
+advance 1s
+remote hangup
+advance 10s
+
+# A text of a stranger is still not shown: who may write is not the emergency mode's.
+sms +491702222222 Hello
+advance 1s
+check unread 0
+
+# The radio, although the parents did not allow it, switched on and off without a restart.
+key home
+key up select
+check screen emergency-mode
+key select
+advance 2s
+check radio yes
+radio peer Neighbour
+radio msg Neighbour We are at the school
+advance 1s
+check unread 1
+key select
+advance 2s
+check radio no
+check boots 1
+
+# No network: the modem looks for 90 seconds, is off for half an hour, and looks again.
+network none
+advance 100s
+check cellular off
+advance 25m
+check cellular off
+advance 6m
+check cellular on
+advance 2m
+check cellular off
+
+# The SOS works: the modem looks at once, the radio starts because there is no network, and the text leaves with the
+# first network that is found. One owner of modem and radio: the radio's own emergency does not begin.
+sos begin
+sos choose emergency
+advance 2s
+check cellular on
+check radio yes
+check emergency-radio no
+check sms-sent 0
+advance 2m
+network Example Mobile
+advance 31m
+check sms-sent 1
+check last-sms-to +491701111111
+
+# The device loses its power and starts again: the mode is on, with its radio, and school time stays off.
+restart
+advance 3s
+check boots 2
+check emergency-mode yes
+check radio yes
+check school no
+
+# Ended with two presses on the last row: everything is as the parents set it.
+key home
+key up select
+key down down down down select
+check emergency-mode yes
+key select
+advance 2s
+check emergency-mode no
+check radio no
+check cellular on
+check school yes
+call +491702222222
+advance 1s
+check call idle
+restart
+advance 3s
+check emergency-mode no

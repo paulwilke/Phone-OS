@@ -7,13 +7,16 @@
 // call action), with cellular switched on and the device registered. Each refusal is a notice
 // saying which.
 //
-// **Only the contact book may call the child** (Profile::mayReceiveFrom). A call from any other
+// **Only the contact book may call the child** (Profile::mayBeCalledBy). A call from any other
 // number, or with no number, is hung up at once: no ring, no vibration, no notice, no history
 // entry, no missed call, and nothing on the screen — until it is over the call does not exist for
 // the rest of the core (state() says Ready and peer() is empty). One log line says that it
 // happened. The modem reports a call twice, first without a number and then with it; the decision
 // is taken with the number, and a call that never shows one is rejected after kQuietRejectSeconds,
 // at every time of day. Nothing rings before the caller is known to be allowed.
+//
+// **In the emergency mode** (D-94) any number may be dialled and anybody may call, also with a hidden number: that call
+// rings once kQuietRejectSeconds have passed without a number, and is shown as unknown.
 //
 // **Incoming calls from contacts in school time are all rejected, parents included, without
 // ringing** (decided 2026-10-02). What the child sees is a notice naming who tried, and the call
@@ -131,5 +134,6 @@ private:
   bool ringSeen_ = false;     // a call is ringing and ringStarted_ says since when
   uint32_t ringStarted_ = 0;
   bool rejectedInSchool_ = false;
+  bool withheld_ = false;         // the ringing call has shown no number, and in the emergency mode it rings all the same
   bool rejectedUnknown_ = false;  // the ringing call of a stranger or a hidden number was hung up
 };

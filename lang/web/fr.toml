@@ -98,7 +98,7 @@ config.radio.name.help                = "Nom de cet appareil dans le réseau rad
 config.radio.peer.label               = "Correspondant par défaut"
 config.radio.peer.help                = "Sans effet pour le moment : un message radio ne va qu'à l'appareil choisi sur la page radio."
 config.radio.cellular_retry.label = "Recherche du réseau mobile (minutes)"
-config.radio.cellular_retry.help = "Pendant l'urgence radio, le modem mobile est coupé. Toutes les x minutes, il est allumé jusqu'à 90 secondes pour chercher un réseau. 0 = jamais de lui-même."
+config.radio.cellular_retry.help = "Pendant l'urgence radio, le modem mobile est coupé. Toutes les x minutes, il est allumé jusqu'à 90 secondes pour chercher un réseau. 0 = jamais de lui-même. En mode urgence, 0 compte comme 30."
 
 # Home screen: which tiles of the second page the child sees
 config.home.label                     = "Écran d'accueil : seconde page"

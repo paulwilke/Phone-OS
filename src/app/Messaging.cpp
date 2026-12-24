@@ -45,7 +45,7 @@ void Messaging::configure(const std::vector<std::string>& triggers) {
 // and keeps the device awake until it has left; with cellular switched off it cannot leave and is none.
 bool Messaging::hasWork() { return !outbox_.empty() && power_.isEnabled(PowerDomain::Cellular); }
 
-bool Messaging::radioUsable() { return radio_ != nullptr && profile_.radioAllowed && radio_->ready(); }
+bool Messaging::radioUsable() { return radio_ != nullptr && profile_.radioAvailable() && radio_->ready(); }
 
 uint32_t Messaging::record(MsgSource source, MsgDir dir, const std::string& peer, const std::string& text, bool pending) {
   Message m;
@@ -96,7 +96,7 @@ void Messaging::handleSms(const SmsMessage& sms) {
 // parents allowed it and somebody switched it on, and then whoever answers counts. The name is the one the
 // radio reports; anybody within range can give any name (docs/core/messaging.md).
 void Messaging::handleRadio() {
-  if (radio_ == nullptr || !profile_.radioAllowed) return;
+  if (radio_ == nullptr || !profile_.radioAvailable()) return;
   RadioMessage msg;
   while (radio_->poll(msg)) record(MsgSource::Radio, MsgDir::In, msg.peer, msg.text);
 }

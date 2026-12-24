@@ -8,7 +8,7 @@ std::string Calls::nameOf(const std::string& phone) const {
   return profile_.contacts.displayName(phone.c_str());
 }
 
-bool Calls::callerAllowed() const { return !peer_.empty() && profile_.mayReceiveFrom(peer_); }
+bool Calls::callerAllowed() const { return peer_.empty() ? withheld_ && profile_.emergencyMode : profile_.mayBeCalledBy(peer_); }
 
 ModemState Calls::state() const {
   const ModemState s = modem_.state();
@@ -112,7 +112,7 @@ void Calls::handleIncoming(const CallEvent& ev) {
     peer_.clear();
     return;
   }
-  if (!profile_.mayReceiveFrom(ev.phone)) {
+  if (!profile_.mayBeCalledBy(ev.phone)) {
     if (!rejectedUnknown_) {
       rejectUnknown(ev.phone);
     }
@@ -137,7 +137,7 @@ void Calls::handleEvent(const CallEvent& ev) {
   // about a number we allowed.
   if (ev.type != CallEventType::Incoming && !dialedOut_) {
     const std::string& who = ev.phone.empty() ? peer_ : ev.phone;
-    if (!profile_.mayReceiveFrom(who)) return;
+    if (!profile_.mayBeCalledBy(who)) return;
   }
   switch (ev.type) {
     case CallEventType::Incoming:
@@ -215,6 +215,7 @@ void Calls::ring() {
     ringSeen_ = false;
     rejectedInSchool_ = false;
     rejectedUnknown_ = false;
+    withheld_ = false;
     return;
   }
   if (!ringSeen_) {
@@ -225,8 +226,13 @@ void Calls::ring() {
   // Nobody is known yet: nothing rings. The number never came (caller identification is off or
   // the number is withheld): hang up all the same, or the call would ring on unnoticed.
   if (!callerAllowed()) {
-    if (now - ringStarted_ >= kQuietRejectSeconds && !rejectedUnknown_) rejectUnknown(std::string());
-    return;
+    if (now - ringStarted_ < kQuietRejectSeconds) return;
+    if (!profile_.emergencyMode) {
+      if (!rejectedUnknown_) rejectUnknown(std::string());
+      return;
+    }
+    withheld_ = true;
+    log_.log("Call with a hidden number");
   }
   const bool school = school_.active();
   // School time has priority over everything else for the vibration setting.

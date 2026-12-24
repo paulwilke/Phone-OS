@@ -7,7 +7,7 @@ Code: `src/app/Calls.{h,cpp}`; tests in `test/test_calls/`. Pure C++17 on the mo
 `call(number)` applies four rules, in this order, and each refusal is a notice that says which:
 
 1. **school time**: "school time until 15:00" (`refuseInSchoolTime()` is the same question for anything else the child starts that school time forbids);
-2. the **number** must be allowed: in the contact book (any spelling of the number) or the target of a call action (`CallNotAllowed`);
+2. the **number** must be allowed: in the contact book (any spelling of the number) or the target of a call action; in the emergency mode ([emergency-mode.md](emergency-mode.md)) any number (`CallNotAllowed`);
 3. **cellular** must be switched on (`CellularIsOff`);
 4. the device must be **registered** (`NoNetwork`).
 
@@ -15,11 +15,13 @@ A dial the modem then refuses leaves no call behind. The modem refuses when its 
 
 ## Only the contact book may call
 
-**A call from a number that is not allowed, or with no number, is hung up at once** (`Profile::mayReceiveFrom`: the contact book in any spelling, or the target of a call action; the same rule as for incoming texts, see [messaging.md](messaging.md)). No ring, no vibration, no notice, no history entry, no missed call: the child never learns that it happened, and until it is over `state()` says `Ready`, `active()` is false and `peer()` is empty, so no screen follows it. One log line says that it did: `Call rejected: caller not in the contact book (+491709999999)` or `Call rejected: number withheld`; both are always-kept lines ([log-level.md](log-level.md)). It holds at every time of day, in school time too, and there is no switch.
+**A call from a number that is not allowed, or with no number, is hung up at once** (`Profile::mayBeCalledBy`: the contact book in any spelling, or the target of a call action; outside the emergency mode the same rule as for incoming texts, see [messaging.md](messaging.md)). No ring, no vibration, no notice, no history entry, no missed call: the child never learns that it happened, and until it is over `state()` says `Ready`, `active()` is false and `peer()` is empty, so no screen follows it. One log line says that it did: `Call rejected: caller not in the contact book (+491709999999)` or `Call rejected: number withheld`; both are always-kept lines ([log-level.md](log-level.md)). It holds at every time of day, in school time too, and there is no switch.
 
 - The modem reports a call twice: first without a number, then with it. The decision is taken with the number. **Nothing rings before the caller is known to be allowed**, so a contact whose number arrives late rings from then on.
 - A call that never shows a number is rejected after `kQuietRejectSeconds` (3) at every time of day. A family member who withholds the number is rejected too.
 - The modem's later reports about a rejected call (missed, ended) are ignored; a call the child dialled is unaffected.
+
+**While the emergency mode is on everybody may call** (`Profile::mayBeCalledBy`, D-94): a stranger rings like a contact, and a call without a number rings after the three seconds in which the number could still have come.
 
 ## Incoming calls in school time
 

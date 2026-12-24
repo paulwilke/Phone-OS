@@ -626,6 +626,7 @@ required = false
 # Keys — settings.toml / [home]
 # Which tiles of the home screen's second page the child sees (owner, 2026-10-08). The first page is the
 # child's and is not switched here; Wi-Fi and Status need the parent tools as well, Motion a motion sensor.
+# The last tile, the emergency mode (D-94), has no switch on purpose: it is on every device.
 # ---------------------------------------------------------------------------
 
 [[key]]

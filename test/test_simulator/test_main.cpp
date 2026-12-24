@@ -61,7 +61,7 @@ bool contains(const std::string& text, const std::string& part) { return text.fi
 // ---- the demo cards ------------------------------------------------------------------------------------
 
 void test_every_demo_card_loads_without_a_diagnostic_or_a_warning() {
-  for (const char* dir : {"sim/data", "sim/data-parent", "sim/data-school", "sim/data-school-off", "sim/data-recorder", "sim/data-reader"}) {
+  for (const char* dir : {"sim/data", "sim/data-parent", "sim/data-school", "sim/data-school-off", "sim/data-recorder", "sim/data-reader", "sim/data-strict"}) {
     Sim s(dir);
     TEST_ASSERT_TRUE_MESSAGE(s.sim.runtime().diagnostics().empty(), dir);
     TEST_ASSERT_FALSE_MESSAGE(contains(s.output(), "warning"), dir);

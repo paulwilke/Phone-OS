@@ -98,7 +98,7 @@ config.radio.name.help                = "Name dieses Geräts im Langstreckenfunk
 config.radio.peer.label               = "Standardempfänger"
 config.radio.peer.help                = "Hat zurzeit keine Wirkung: Eine Funknachricht geht nur an das Gerät, das auf der Funkseite gewählt wird."
 config.radio.cellular_retry.label = "Mobilfunksuche (Minuten)"
-config.radio.cellular_retry.help = "Während des Funknotfalls ist das Mobilfunkmodem aus. Alle so viele Minuten wird es bis zu 90 Sekunden lang eingeschaltet, um ein Netz zu suchen. 0 = nie von selbst."
+config.radio.cellular_retry.help = "Während des Funknotfalls ist das Mobilfunkmodem aus. Alle so viele Minuten wird es bis zu 90 Sekunden lang eingeschaltet, um ein Netz zu suchen. 0 = nie von selbst. Im Notfallmodus zählt 0 als 30."
 
 # Home screen: which tiles of the second page the child sees
 config.home.label                     = "Startbildschirm: zweite Seite"
