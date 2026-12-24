@@ -2,7 +2,7 @@
 
 // Who wants the satellite receiver on. **The receiver does not run all the time**: it costs
 // battery, and a device that locates in secret is what this one must not be. There are exactly
-// six reasons to switch it on, and each is its own switch:
+// seven reasons to switch it on, and each is its own switch:
 //
 //   StartupFix    once after start: the time, when the network gives none, and a first position
 //   SosChoice     the SOS button was pressed and the choice is open: the search starts at once
@@ -10,6 +10,7 @@
 //   RemoteQuery   a parent's location query is being answered
 //   PositionPage  the position page is open
 //   TestPage      the self-test page is open
+//   EmergencyMode somebody switched it on in the emergency mode (D-96)
 //
 // The receiver is on while **any** reason holds. That is the point of keeping them apart: two
 // sources that wanted it once shared one switch, and whichever finished first took it from
@@ -29,7 +30,7 @@
 
 class Positioning {
 public:
-  enum class Reason : uint8_t { StartupFix, SosChoice, SosPing, RemoteQuery, PositionPage, TestPage, Count };
+  enum class Reason : uint8_t { StartupFix, SosChoice, SosPing, RemoteQuery, PositionPage, TestPage, EmergencyMode, Count };
 
   static constexpr uint32_t kStartupFixSeconds = 180;
   static constexpr uint32_t kAcceptAnySeconds = 60;

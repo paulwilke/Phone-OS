@@ -169,6 +169,11 @@ void test_dialable_is_the_canonical_form_and_leaves_what_is_no_number_alone() {
   TEST_ASSERT_EQUAL_STRING("", phone::dialable("", "+49").c_str());
 }
 
+void test_what_can_be_dialled_is_a_number_and_a_name_is_none() {
+  for (const char* n : {"+491701111111", "0170 1111111", "112", "*100#"}) TEST_ASSERT_TRUE_MESSAGE(phone::isNumber(n, "+49"), n);
+  for (const char* n : {"Provider", "", "+", "DE-Alert", "12ab"}) TEST_ASSERT_FALSE_MESSAGE(phone::isNumber(n, "+49"), n);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_every_notation_of_a_number_gives_the_same_form);
@@ -187,5 +192,6 @@ int main(int, char**) {
   RUN_TEST(test_the_country_code_takes_part_in_the_comparison);
   RUN_TEST(test_digits_without_a_prefix_do_not_match_the_international_form);
   RUN_TEST(test_dialable_is_the_canonical_form_and_leaves_what_is_no_number_alone);
+  RUN_TEST(test_what_can_be_dialled_is_a_number_and_a_name_is_none);
   return UNITY_END();
 }

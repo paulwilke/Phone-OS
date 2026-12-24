@@ -14,7 +14,7 @@ Jeder zitierte Bildschirmtext steht so in den deutschen Katalogen (`lang/de.toml
 6. **Das Web-Passwort** zur Hand (es steht in `secrets.toml` auf der Karte). Es kommt nie in die Notizen und nie in dieses Repository.
 7. **Papier oder eine Notizdatei außerhalb des Repositorys**: zu jedem Schritt "ok" oder was Sie gesehen haben. Notizen und Protokolle enthalten Telefonnummern und bleiben außerhalb des Repositorys.
 
-So wird das Gerät bedient: **zweimal ↵** entsperrt ("Zum Entsperren zweimal ↵ drücken"); **Zurück** auf dem Startbildschirm sperrt. Die erste Seite des Startbildschirms hat Telefon, Text, SOS, Eingang, Licht, Diktat (wenn eingeschaltet) und das Ausschalt-Symbol; die zweite Seite hat Netz, GPS, Uhr, Option, Lage, Tests, WLAN und Status. Ein Tippen auf die rechte Hälfte des Streifens unter den Kacheln zeigt die zweite Seite, auf die linke die erste.
+So wird das Gerät bedient: **zweimal ↵** entsperrt ("Zum Entsperren zweimal ↵ drücken"); **Zurück** auf dem Startbildschirm sperrt. Die erste Seite des Startbildschirms hat Telefon, Text, SOS, Eingang, Licht, Diktat (wenn eingeschaltet) und das Ausschalt-Symbol; die zweite Seite hat Netz, GPS, Uhr, Option, Lage, Tests, WLAN, Status und Notfallmodus (immer die letzte). Ein Tippen auf die rechte Hälfte des Streifens unter den Kacheln zeigt die zweite Seite, auf die linke die erste.
 
 ## Block A. Am Schreibtisch
 

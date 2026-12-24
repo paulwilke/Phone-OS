@@ -8,6 +8,8 @@
 //   unplug()            on battery
 //   setChargerAnswers(false)   the charger does not answer: state Unknown
 //   failDomain(domain, true)   that domain cannot be switched
+//   drive(modem)        the Cellular domain is this modem, as on the board (BoardPower): it is on until the modem says
+//                       Off. Without it the domain is a switch of its own that follows at once.
 //   allowPowerOff(bool)        powerOff() works or fails (a cable feeds the board)
 // Reading back: powerOffCalls(), switchOnCount(domain) (how often a domain was
 // switched from off to on) and switchedOnAtMs(domain) (the uptime of the last switch-on,
@@ -15,6 +17,7 @@
 // All domains start off.
 
 #include <hal/Clock.h>
+#include <hal/Modem.h>
 #include <hal/Power.h>
 
 class FakePower : public Power {
@@ -24,6 +27,11 @@ public:
   bool setEnabled(PowerDomain domain, bool on) override {
     const int i = (int)domain;
     if (failing_[i]) return false;
+    if (modem_ && domain == PowerDomain::Cellular) {
+      if (on) modem_->begin();
+      else modem_->shutdown();
+      return true;
+    }
     if (on && !enabled_[i]) {
       ++switchedOn_[i];
       switchedOnAt_[i] = clock_ ? clock_->uptimeMillis() : 0;
@@ -31,7 +39,10 @@ public:
     enabled_[i] = on;
     return true;
   }
-  bool isEnabled(PowerDomain domain) override { return enabled_[(int)domain]; }
+  bool isEnabled(PowerDomain domain) override {
+    if (modem_ && domain == PowerDomain::Cellular) return modem_->state() != ModemState::Off;
+    return enabled_[(int)domain];
+  }
 
   bool powerOff() override {
     ++powerOffCalls_;
@@ -56,6 +67,7 @@ public:
   void unplug() { charge_ = ChargeState::Discharging; cableOnly_ = false; }
   void setChargerAnswers(bool answers) { chargerAnswers_ = answers; }
   void failDomain(PowerDomain domain, bool fails) { failing_[(int)domain] = fails; }
+  void drive(Modem& modem) { modem_ = &modem; }
   void allowPowerOff(bool allowed) { powerOffAllowed_ = allowed; }
   int powerOffCalls() const { return powerOffCalls_; }
   int switchOnCount(PowerDomain domain) const { return switchedOn_[(int)domain]; }
@@ -68,6 +80,7 @@ private:
   int switchedOn_[4] = {};
   uint64_t switchedOnAt_[4] = {};
   Clock* clock_;
+  Modem* modem_ = nullptr;
   int percent_ = 80;
   int millivolts_ = 3900;
   int minutes_ = 600;

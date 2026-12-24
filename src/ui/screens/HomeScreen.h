@@ -2,18 +2,20 @@
 
 // The home screen: a grid of tiles, three columns, two pages. The first page is the child's —
 // phone, text, SOS, inbox, radio, light, power —, the second is the device's: network, GPS, clock,
-// settings, Wi-Fi, motion, tests, status. What a child needs every day is in front, what is looked
+// settings, Wi-Fi, motion, tests, status, emergency mode. What a child needs every day is in front, what is looked
 // at once a month is behind, and the dots under the tiles say there is a second page.
 //
 // Which tiles exist follows the profile and the device, and never anything the child can change:
 //   * phone and text need somebody to call or write to (a contact, or a call target);
 //   * SOS needs somebody to reach (`Profile::sosRecipient`): a device with nobody to send to has
 //     no SOS tile, and it is never left out otherwise;
-//   * the radio tile needs the profile to allow the radio;
+//   * the radio tile needs the profile to allow the radio, or the emergency mode to be on;
+//   * the emergency mode's tile is on every device, whatever the settings say (D-96), and in that mode the phone tile
+//     is there without contacts, because any number may be called;
 //   * Wi-Fi and status are the parents' tools (`parentTools`), and Wi-Fi also needs a Wi-Fi to
 //     switch; the motion tile needs a motion sensor (`ScreenContext::motionSensor`);
 //   * every tile of the second page can be switched off by the parents (`[home]` in settings.toml,
-//     `Profile::home`); with all of them off there is no second page. Without the Wi-Fi tile the
+//     `Profile::home`); with all of them off the emergency mode's is there alone. Without the Wi-Fi tile the
 //     parents' page is still reached over the USB cable (scripts/webbridge.py).
 //
 // The tile order is fixed: the profile has the numbers the call actions reach, not an order of
@@ -45,6 +47,7 @@ public:
     Network, Gps, Clock, Settings, Wifi, Motion, Tests, Status, Light, Power,   // Light and Power are on page one
     Recorder,                                                                   // page one, when the parents switch it on
     Reader,                                                                     // page one, when the parents switch it on
+    EmergencyMode,                                                              // the last of page two, always
   };
 
   // The tiles that exist now, by page, in the order they are drawn.

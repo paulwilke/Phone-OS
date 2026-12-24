@@ -15,6 +15,7 @@
 #include "ContactBook.h"
 #include "LogLevel.h"
 #include "MapLink.h"
+#include "PhoneNumber.h"
 #include "QuietHours.h"
 #include "SmsCommand.h"
 #include "TimeZone.h"
@@ -63,6 +64,9 @@ struct Profile {
   bool freeText = false;       // may write free text and choose any recipient
   bool radioAllowed = false;   // the long-range radio may be used (it still starts only on request)
   bool parentTools = false;    // settings and Wi-Fi are shown on the device
+  // The emergency mode is on (D-96). **Not a setting**: EmergencyMode sets it while the device runs, no configuration
+  // file has it and none is written with it. The rules below ask it.
+  bool emergencyMode = false;
   HomeTiles home;
   RecorderSettings recorder;
   ReaderSettings reader;
@@ -104,15 +108,26 @@ struct Profile {
   // The language the SMS go out in: the SMS language, or the interface language while that is not set.
   const std::string& smsLanguageInEffect() const { return smsLanguage.empty() ? interfaceLanguage : smsLanguage; }
 
-  // May the child call this number? It must be in the contact book (any spelling of the
-  // number) or be the target of a call action.
-  bool mayCall(const std::string& number) const;
+  // May the long-range radio be used: the parents allow it, or the emergency mode is on.
+  bool radioAvailable() const { return radioAllowed || emergencyMode; }
 
-  // May this sender reach the child, by SMS or by call? The household's central rule: only
-  // the contact book and the targets of the call actions. It is the same notion as mayCall
-  // (the same number in any spelling; a name, a short code or nothing at all is never allowed),
-  // kept as one function so that messages and calls cannot drift apart. There is no switch.
+  // May the child call this number? It must be in the contact book (any spelling of the
+  // number) or be the target of a call action. In the emergency mode every phone number may be called.
+  bool mayCall(const std::string& number) const;
+  // May the child write an SMS to this number? Anybody with free text; otherwise the same numbers as for a call, in the
+  // emergency mode too. What the child may write (free text or the ready-made messages) stays `freeText`.
+  // A name is nobody's number (an operator's or an alert's SMS comes from one) and cannot be written to.
+  bool mayWriteTo(const std::string& number) const { return phone::isNumber(number, contacts.countryCode()) && (freeText || mayCall(number)); }
+  // Is this a phone number that the emergency mode opens for calls and SMS?
+  bool openedByEmergencyMode(const std::string& number) const;
+
+  // May this sender reach the child? The household's central rule: only the contact book and the
+  // targets of the call actions (the same number in any spelling; a name, a short code or nothing
+  // at all is never allowed). There is no switch.
   bool mayReceiveFrom(const std::string& number) const;
+  // The rule as it holds now, for a call and an SMS, with its one exception: in the emergency mode anybody may call and
+  // write, also with a hidden number or a name.
+  bool mayReach(const std::string& number) const { return emergencyMode || mayReceiveFrom(number); }
 
   // Whom the SOS button reaches: `target` if given, otherwise the first of sosRecipients(); empty when
   // there is nobody, in which case there is no SOS button.
@@ -121,9 +136,9 @@ struct Profile {
   // is nobody.
   std::vector<std::string> sosRecipients() const;
 
-  // Is school time running? `epochUtc` 0 (time unknown) never locks. With `endMinute` the minute
+  // Is school time running? `epochUtc` 0 (time unknown) never locks, and the emergency mode has none. With `endMinute` the minute
   // of the day school time ends is returned.
   bool schoolTime(uint32_t epochUtc, int tzOffsetMinutes, int* endMinute = nullptr) const {
-    return quietHours.active(epochUtc, tzOffsetMinutes, endMinute);
+    return !emergencyMode && quietHours.active(epochUtc, tzOffsetMinutes, endMinute);
   }
 };

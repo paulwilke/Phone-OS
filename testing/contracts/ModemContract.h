@@ -218,6 +218,19 @@ struct ModemContract {
     TEST_ASSERT_TRUE(rig.modem().sendSms("+491701111111", "Hello from Alex"));
   }
 
+  // Sending takes the real modem a moment; when it is done nothing is under way any more, and with nothing accepted
+  // nothing is.
+  static void nothing_is_under_way_before_a_message_and_after_it() {
+    Rig rig;
+    ready(rig);
+    TEST_ASSERT_FALSE(rig.modem().sending());
+    rig.modem().sendSms("", "text");
+    TEST_ASSERT_FALSE(rig.modem().sending());
+    TEST_ASSERT_TRUE(rig.modem().sendSms("+491701111111", "Hello from Alex"));
+    rig.advanceSeconds(120);
+    TEST_ASSERT_FALSE(rig.modem().sending());
+  }
+
   static void an_empty_number_or_text_or_one_that_is_too_long_is_refused() {
     Rig rig;
     ready(rig);
@@ -573,6 +586,7 @@ struct ModemContract {
   RUN_TEST(ModemContract<Rig>::shutting_down_makes_it_off_and_it_can_be_started_again);                             \
   RUN_TEST(ModemContract<Rig>::sleeping_and_waking_do_not_change_the_state_or_lose_messages);                       \
   RUN_TEST(ModemContract<Rig>::a_message_is_accepted_when_the_modem_is_ready);                                      \
+  RUN_TEST(ModemContract<Rig>::nothing_is_under_way_before_a_message_and_after_it);                                 \
   RUN_TEST(ModemContract<Rig>::an_empty_number_or_text_or_one_that_is_too_long_is_refused);                         \
   RUN_TEST(ModemContract<Rig>::a_number_that_is_no_dial_string_is_refused_for_texts_and_calls);                     \
   RUN_TEST(ModemContract<Rig>::a_refused_message_leaves_no_failure_report);                                         \

@@ -6,7 +6,7 @@ Für die Eltern. Dieses Handbuch ist aus dem Code und den übrigen Dokumenten di
 
 Ein Notfalltelefon für ein Kind, auf dem LilyGO T-Deck Pro MAX: ein kleiner Schwarz-Weiß-Bildschirm, der sein Bild ohne Strom behält, eine Tastatur, drei Tasten unter dem Bildschirm, eine SIM-Karte für Anrufe und Texte, ein Satellitenempfänger (GPS) und eine Karte mit den Einstellungen. Es kann wenig und sonst nichts: Das Kind ruft die Menschen an und schreibt ihnen, die die Eltern erlaubt haben, schickt einen Notfall mit seiner Position, und das Gerät ist in der Schulzeit still. Die Eltern richten es am eigenen Telefon im Browser ein.
 
-Der Startbildschirm des Kindes ist ein Raster aus Kacheln, drei pro Reihe, auf zwei Seiten. Die erste Seite gehört dem Kind: **Telefon**, **Text**, **SOS**, **Eingang**, wenn die Eltern den Funk erlaubt haben **Funk**, **Licht**, wenn die Eltern sie eingeschaltet haben **Diktat** und **Bücher**, und das **Ausschalt-Symbol** (ein Kreis mit Strich). Die zweite Seite gehört dem Gerät: **Netz**, **GPS**, **Uhr**, **Option**, **Lage** (wenn das Gerät einen Bewegungssensor hat) und **Tests**, und nur dann, wenn die Eltern in den Einstellungen die Elternwerkzeuge eingeschaltet haben, **WLAN** und **Status**. Die Eltern können jede Kachel der zweiten Seite ausblenden (`[home]` in `settings.toml`, Reiter **Erweitert** der Elternseite); ohne die Kachel **WLAN** ist die Elternseite weiter über das USB-Kabel erreichbar. Ein Tippen auf die linke oder rechte Hälfte des Streifens unter den Kacheln zeigt die erste oder die zweite Seite; die Tasten ▲ und ▼ gehen durch alle Kacheln. Eine Kachel ohne Aufgabe ist nicht da: Ohne jemanden zum Anrufen gibt es keine Kacheln **Telefon**, **Text** und **SOS**.
+Der Startbildschirm des Kindes ist ein Raster aus Kacheln, drei pro Reihe, auf zwei Seiten. Die erste Seite gehört dem Kind: **Telefon**, **Text**, **SOS**, **Eingang**, wenn die Eltern den Funk erlaubt haben **Funk**, **Licht**, wenn die Eltern sie eingeschaltet haben **Diktat** und **Bücher**, und das **Ausschalt-Symbol** (ein Kreis mit Strich). Die zweite Seite gehört dem Gerät: **Netz**, **GPS**, **Uhr**, **Option**, **Lage** (wenn das Gerät einen Bewegungssensor hat) und **Tests**, und nur dann, wenn die Eltern in den Einstellungen die Elternwerkzeuge eingeschaltet haben, **WLAN** und **Status**. Die Eltern können jede Kachel der zweiten Seite ausblenden (`[home]` in `settings.toml`, Reiter **Erweitert** der Elternseite); ohne die Kachel **WLAN** ist die Elternseite weiter über das USB-Kabel erreichbar. Die letzte Kachel der zweiten Seite, **Notfallmodus**, ist immer da (unten). Ein Tippen auf die linke oder rechte Hälfte des Streifens unter den Kacheln zeigt die erste oder die zweite Seite; die Tasten ▲ und ▼ gehen durch alle Kacheln. Eine Kachel ohne Aufgabe ist nicht da: Ohne jemanden zum Anrufen gibt es keine Kacheln **Telefon**, **Text** und **SOS**.
 
 ## Was das Kind kann
 
@@ -30,6 +30,7 @@ Die Grenzen dieser Regel, damit niemand ihr zu viel zutraut:
 - **Ein Familienmitglied, das die Nummer unterdrückt, wird abgewiesen** wie jeder verdeckte Anruf.
 - Eine Flut füllt das Protokoll nicht: eine Zeile je Absender in zehn Minuten, dann eine Zeile, die den Rest zählt.
 - **Der Funk ist die Ausnahme.** Er ist aus, solange die Eltern ihn nicht erlaubt haben und ihn niemand einschaltet. Solange er läuft, kann jeder in Reichweite mit so einem Funkgerät dem Kind schreiben, und das Kind kann antworten. Ein Name im Funk beweist nichts.
+- Solange der **Notfallmodus** an ist, dürfen alle anrufen und schreiben (unten).
 
 Ein Kontakt hat eine Rolle: **parent** (Eltern) oder **family** (Familie) (`role`). Ein Elternteil darf das Gerät auch per Text nach seiner Position fragen (unten); die Familie darf anrufen und schreiben.
 
@@ -54,6 +55,21 @@ Außerhalb der Schulzeit bietet die Seite drei Möglichkeiten: "Notfall! Hier bi
 In der Schulzeit sagt die Seite "Schulzeit bis 13:30. Das Gerät ist gesperrt." und "Echter Notfall? 5 Mal tippen, jedes Mal höchstens 10 s nach dem letzten." Der fünfte Tipper, jeder höchstens zehn Sekunden nach dem vorigen, sendet den Notfall und hebt die Schulzeit-Sperre bis zum Ende dieser Schulzeit auf (damit das Kind anrufen kann und angerufen werden kann). Vier Tipper bewirken nichts; eine Pause von zehn Sekunden beginnt die Zählung neu. Die Aufhebung steht im Protokoll.
 
 Ein Elternteil kann auch fragen, wo das Kind ist: Ein Text, der aus nichts als `#WoBistDu` besteht (oder `#WhereAreYou`, `#OuEsTu`; Groß- und Kleinschreibung zählt nicht), von der Nummer eines Elternteils, lässt das Gerät mit seiner Position antworten. Ein Fremder bekommt keine Antwort und erfährt nicht, dass es den Befehl gibt. Auf der Seite **Status** sagt die Zeile "Abfragen", wie sichtbar das für das Kind ist: "still", "im Verlauf" oder "mit Hinweis"; die Eingabetaste (Softtaste "Abfragen") schaltet durch die drei.
+
+## Der Notfallmodus
+
+Für eine Katastrophe, in der das Mobilfunknetz lange ausfällt. Die letzte Kachel der zweiten Seite, **Notfallmodus**, ist auf jedem Gerät da, egal was die Eltern eingestellt haben; keine Einstellung blendet sie aus. Die Seite sagt, was der Modus tut, und zeigt ein Wort: Tippen Sie es auf der Tastatur und drücken Sie **Einschalten**.
+
+Solange der Modus an ist (die Kachel trägt ein "!"):
+
+- **sind Anrufe und SMS mit allen erlaubt**, in beide Richtungen. Auf den Seiten **Telefon** und **Text** gibt es die Zeile **Neue Nummer**, um eine Nummer zu tippen. Auch eine unterdrückte Nummer klingelt. Haben die Eltern Freitext nicht eingeschaltet, lassen sich die fertigen Nachrichten senden, an jede Nummer. Eine SMS, die beim Beenden des Modus noch auf ein Netz wartet, geht trotzdem ab; eine Antwort, die erst danach von jemandem kommt, der nicht im Kontaktbuch steht, kommt nicht an;
+- gibt es **keine Schulzeit**;
+- lässt sich der **Funk** benutzen, auch wenn die Eltern ihn nicht erlaubt haben. Die Kachel **Funk** liegt auf der ersten Seite. Funk erreicht nur andere MeshCore-Funkgeräte in Reichweite, keine Telefone;
+- **spart das Gerät Akku**: Ohne Netz sucht es alle 30 Minuten 90 Sekunden lang danach, oder in dem Abstand, der auf der Elternseite (**Erweitert**) eingestellt ist, und bleibt im Netz, wenn es eines findet. Das WLAN geht zu Beginn aus.
+
+Die Seite des Modus lässt sich jederzeit wieder öffnen. Sie schaltet den **Funk**, das **Mobilfunknetz** (aus, oder an: Dann sucht das Gerät sofort), die **automatische Netzsuche** und **GPS** ein und aus. Ein **SOS** geht wie immer; sein Text geht ab, sobald es ein Netz gibt; bis dahin sucht das Gerät es womöglich ohne Pause, und das kostet Akku.
+
+**Der Modus bleibt an, bis ihn jemand beendet**, auch nach dem Ausschalten und nach einem leeren Akku. Zum Beenden die letzte Zeile, **Notfallmodus beenden**, zweimal drücken. Dann ist alles wieder so, wie es die Eltern eingestellt haben. Ein Kind kann mit dem Modus die Schulzeit umgehen; das Systemprotokoll sagt, wann er ein- und ausgeschaltet wurde. Auf dem Gerät ist der Modus noch nicht erprobt.
 
 ## Die Elternseite
 

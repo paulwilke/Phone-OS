@@ -407,6 +407,26 @@ void test_a_radio_that_is_off_does_not_offer_to_set_the_clock() {
 }
 
 
+// D-96: in the emergency mode the page works without the parents' switch.
+void test_in_the_emergency_mode_the_radio_is_switched_on_and_off_without_a_restart() {
+  Page page;                                               // the parents did not allow it
+  page.rig.core.startEmergencyMode();
+  page.rig.core.setCellularEnabled(false);
+  page.draw();
+  page.key(Key::Select);
+  TEST_ASSERT_TRUE(page.rig.core.takeRadioStartRequest());
+  page.radioRuns();
+  TEST_ASSERT_TRUE(page.says("Radio off", FontSize::Text, true));
+  TEST_ASSERT_TRUE(page.says("Node One", FontSize::Text) || page.says("Node One", FontSize::Small));
+  page.down(1);
+  page.key(Key::Select);                                   // "Check mobile network"
+  TEST_ASSERT_TRUE(page.rig.core.state().cellularEnabled);
+  page.key(Key::Up);
+  page.key(Key::Select);
+  TEST_ASSERT_TRUE(page.rig.core.takeRadioStopRequest());
+  TEST_ASSERT_FALSE(page.rig.core.restartRequested());
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_where_the_profile_does_not_allow_the_radio_nothing_can_be_pressed);
@@ -432,5 +452,6 @@ int main(int, char**) {
   RUN_TEST(test_the_pictures_in_english_and_german);
   RUN_TEST(test_a_running_radio_offers_to_set_the_clock_after_minutes_without_a_time);
   RUN_TEST(test_a_radio_that_is_off_does_not_offer_to_set_the_clock);
+  RUN_TEST(test_in_the_emergency_mode_the_radio_is_switched_on_and_off_without_a_restart);
   return UNITY_END();
 }

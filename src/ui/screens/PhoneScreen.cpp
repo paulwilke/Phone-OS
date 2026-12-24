@@ -58,6 +58,7 @@ void PhoneScreen::rebuild() {
   for (const Entry& e : shown) rows_.push_back({Row::Kind::Contact, e.label, e.phone, e.isNumber});
   if (!other_) {
     if (!targets.empty() && !others.empty()) rows_.push_back({Row::Kind::Other, t().get("phone.other"), "", false});
+    if (profile.emergencyMode) rows_.push_back({Row::Kind::Number, t().get("recipient.new-number"), "", false});   // D-96
     if (!rows_.empty()) rows_.push_back({Row::Kind::Cancel, t().get("phone.cancel"), "", false});
   }
 
@@ -142,6 +143,10 @@ void PhoneScreen::activate(const Row& row) {
     case Row::Kind::Other:
       other_ = true;
       list_.resetSelection();
+      return;
+    case Row::Kind::Number:
+      session().toCall = true;
+      nav().open(screen::kNumber);
       return;
     case Row::Kind::Cancel: nav().back(); return;
   }

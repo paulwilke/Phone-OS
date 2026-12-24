@@ -16,7 +16,7 @@ In this order, in the constructor:
 3. the languages are checked (`ConfigLoader::checkLanguages`). The interface language is selected when a catalog has it; otherwise the translator stays on English and there is a `BadCatalogCode` diagnostic;
 4. the core is built from the profile, told the firmware version, the radio and Wi-Fi, and started (`AppCore::start`); the core's Wi-Fi controller is the only one, and the web service follows it ([wifi-controller.md](../web/wifi-controller.md));
 5. every diagnostic is written to the event log as one English line, `config: <name> <arguments>`, and kept for `diagnostics()`;
-6. every screen of `src/ui/ScreenIds.h` is registered (home, lock, clock, phone, number, call, messages, compose, recipient, SOS, options, Wi-Fi, network, status, language, GPS, radio, motion and the self-test), the stack is given the lock screen, the auto-lock time, the three keys under the screen, and begins on the home screen.
+6. every screen of `src/ui/ScreenIds.h` is registered (home, lock, clock, phone, number, call, messages, compose, recipient, SOS, options, Wi-Fi, network, status, language, GPS, radio, emergency mode, motion and the self-test), the stack is given the lock screen, the auto-lock time, the three keys under the screen, and begins on the home screen.
 
 A problem on the card is a diagnostic, never a refusal to start: an empty card boots a device with the defaults and three `MissingFile` diagnostics.
 
@@ -24,6 +24,7 @@ A problem on the card is a diagnostic, never a refusal to start: an empty card b
 
 `nowMs` is the host's millisecond counter. A pass runs the core (`poll`), the web service, the call hand-over, the stack's auto-lock, and draws a frame when one is due. It returns the core's `PowerDecision`, which the host carries out; the host also does what only hardware can (starting the radio on `core().takeRadioStartRequest()`, switching off on `core().powerOffRequested()`, restarting on `restartRequested()`).
 
+- **The emergency mode's file** is polled before the core at every pass and after every input (`EmergencyModeFile`, [emergency-mode.md](emergency-mode.md)): a mode that was on holds from the first pass after a start, and a change is on the card at once.
 - **Frames.** A frame is drawn when input arrived and otherwise at most once a second (`kFrameIntervalMs`), always from the state and always the whole screen. Whether the panel works is the refresh policy's decision ([ui-refresh.md](../ui/ui-refresh.md)), not the runtime's: a second of nothing new costs a draw and no refresh.
 - **The display is "on" while the device is not locked.** The panel keeps its picture without current, so "display on" means somebody may be looking. A locked device (in a pocket) may let the processor sleep when the rest of the power policy allows ([power-policy.md](power-policy.md)).
 - **Calls.** A call that comes in takes the screen, also from the lock, and the call page goes away again when the call is over. A call the child started is on the screen because the phone page opened it, and stays until the child has read how it ended ([screen-call.md](../ui/screen-call.md)).

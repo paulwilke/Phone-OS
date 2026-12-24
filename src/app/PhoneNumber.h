@@ -43,6 +43,15 @@ std::string canonical(const char* input, const char* countryCode);
 // also abroad. Input that is not a phone number comes back unchanged (the modem refuses it, as before).
 std::string dialable(const std::string& input, const char* countryCode);
 
+// The most digits, '*' and '#' of a number an SMS can go to, not counting a leading '+' (sms::encode; a call may have
+// three more, at::isValidDialString).
+constexpr size_t kMaxSmsDigits = 20;
+
+// Can a text go to `input` at all: does dialable() make a number of it that the modem takes for one (digits, '*', '#', a
+// leading '+', at most kMaxSmsDigits)? Not the name of a sender such as "Provider", nor a number with a typo or one
+// pasted twice.
+bool isNumber(const std::string& input, const char* countryCode);
+
 // True when both are phone numbers and denote the same one. Two unreadable
 // inputs are never "the same".
 bool same(const char* a, const char* b, const char* countryCode);

@@ -40,6 +40,7 @@
 #include "Calls.h"
 #include "Connectivity.h"
 #include "Emergency.h"
+#include "EmergencyMode.h"
 #include "EmergencyRadio.h"
 #include "DropLog.h"
 #include "Logger.h"
@@ -82,6 +83,16 @@ public:
     bool radioAttached = false;
     bool radioReady = false;  // the radio runs and knows at least one contact
     bool emergencyRadio = false;  // the radio's emergency is on: the SOS was used without a network and is not ended
+    // The emergency mode (D-96) and what is chosen in it.
+    struct EmergencyModeState {
+      bool on = false;
+      bool radio = false;        // the radio is wanted: it runs, or the host is starting it
+      bool radioFailed = false;  // it was wanted and did not start
+      bool search = false;       // the automatic search for a network
+      uint32_t searchMinutes = 0;
+      bool gps = false;
+    };
+    EmergencyModeState emergencyMode;
     int radioRssi = 0;        // dBm of the last message, 0 = unknown
     WifiPhase wifiPhase = WifiPhase::Off;
     WifiReason wifiReason = WifiReason::None;
@@ -175,6 +186,9 @@ public:
 
   // --- messages ---
   bool send(const std::string& peer, const std::string& text) { return messaging_.sendText(peer, text); }
+  // The child writes an SMS: only to a number the profile allows at this moment (`Profile::mayWriteTo`), so a draft to a
+  // stranger that outlived the emergency mode stays a draft. False with a notice when it is refused.
+  bool write(const std::string& peer, const std::string& text);
   bool sendRadio(const std::string& peer, const std::string& text) { return messaging_.sendRadioText(peer, text); }
   bool deleteMessage(uint32_t seq) { return messaging_.remove(seq); }
   void markAllRead() { store_.markAllRead(); }
@@ -202,24 +216,43 @@ public:
   bool lastKnownFix(GnssFix& out, uint32_t* ageSeconds = nullptr) { return positioning_.lastKnownFix(out, ageSeconds); }
 
   // --- connectivity ---
-  bool setCellularEnabled(bool on) { return connectivity_.setCellularEnabled(on); }
+  bool setCellularEnabled(bool on) { return emergencyMode_.active() ? emergencyMode_.setModem(on) : connectivity_.setCellularEnabled(on); }
   bool setWifiMode(WifiMode mode) { return connectivity_.setWifiMode(mode); }
   // The one Wi-Fi controller of the device: the screens switch it, the web service tells it about use and
   // reads its state. Null on a device without Wi-Fi.
   const WifiController* wifi() const { return wifi_.get(); }
   WifiController* wifiController() { return wifi_.get(); }
-  bool requestRadioStart() { return connectivity_.requestRadioStart(); }
+  bool requestRadioStart() { return emergencyMode_.active() ? emergencyMode_.setRadio(true) : connectivity_.requestRadioStart(); }
   // The radio off again, without a restart: what waits in the queue stays there (D-94). False during the radio's
   // emergency, which ends with the SOS (D-62).
-  bool switchRadioOff() { return !emergencyRadio_.active() && connectivity_.requestRadioStop(); }
-  // During the radio's emergency: look for the mobile network now (D-67). False when not in the emergency or the
+  bool switchRadioOff() {
+    if (emergencyMode_.active()) return emergencyMode_.setRadio(false);
+    return !emergencyRadio_.active() && connectivity_.requestRadioStop();
+  }
+  // During the radio's emergency and in the emergency mode: look for the mobile network now (D-67). False when not in the emergency or the
   // modem is on already.
   bool searchMobileNetwork() { return connectivity_.searchNow(); }
   bool takeRadioStartRequest() { return connectivity_.takeRadioStartRequest(); }
   // The host stops the radio and detaches it with setRadio(nullptr) when this says so (once per request).
   bool takeRadioStopRequest() { return connectivity_.takeRadioStopRequest(); }
   // The host could not start the radio: an emergency that waited for it ends.
-  void radioStartFailed() { emergencyRadio_.startFailed(); }
+  void radioStartFailed() {
+    emergencyRadio_.startFailed();
+    emergencyMode_.radioStartFailed();
+  }
+
+  // --- the emergency mode (D-96) ---
+  void startEmergencyMode() { emergencyMode_.start(); }
+  bool endEmergencyMode() { return emergencyMode_.end(); }
+  bool setEmergencySearch(bool on) { return emergencyMode_.setSearch(on); }
+  bool setEmergencyGps(bool on) { return emergencyMode_.setGps(on); }
+  // The host keeps the mode over a restart: it gives back at the start what this said before.
+  std::string emergencyModeWords() const { return EmergencyMode::encode(emergencyMode_.choices()); }
+  void restoreEmergencyMode(const std::string& words) { emergencyMode_.restore(words); }
+  // True once after every change; a change the card did not take is put back with the second.
+  bool takeUnsavedEmergencyMode() { return emergencyMode_.takeUnsaved(); }
+  void noteEmergencyModeNotSaved() { emergencyMode_.noteNotSaved(); }
+
   void requestRestart() { connectivity_.requestRestart(); }
   // A restart the person holding the device asked for (the status page): the log says who, since the parents'
   // page and the console say it in their own lines. The log line lives here because screens hold no sentences.
@@ -307,5 +340,6 @@ private:
   std::unique_ptr<WifiController> wifi_;
   Connectivity connectivity_;
   EmergencyRadio emergencyRadio_;
+  EmergencyMode emergencyMode_;
   RadioLink* radio_ = nullptr;
 };

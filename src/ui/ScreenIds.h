@@ -34,6 +34,7 @@ enum : ScreenId {
   kRecorder,
   kReader,
   kSetClock,
+  kEmergencyMode,
   kCount  // not a screen: the number of names
 };
 

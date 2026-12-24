@@ -13,6 +13,7 @@
 #include <ModemScript.h>
 #include <SmsPduDecoder.h>
 #include <app/LogLevel.h>
+#include <app/PhoneNumber.h>
 #include <drivers/A7682EDriver.h>
 #include <drivers/SmsPdu.h>
 #include <drivers/Ucs2.h>
@@ -282,6 +283,26 @@ void test_sending_is_refused_for_what_cannot_go_out() {
 
 // In text mode a Ctrl-Z in a text sent it early and an Escape cancelled it; a PDU is hex digits, so no character of a
 // text can reach the modem as a control character.
+// What the application takes for a number (phone::isNumber) and what the driver takes must agree: a text the driver refuses
+// for ever would wait for ever.
+void test_the_driver_takes_a_text_for_exactly_what_the_application_calls_a_number() {
+  const std::string digits = "12345678901234567890123";
+  std::vector<std::string> numbers = {kNumber, "0170 1111111", "112", "*100#", "Provider", "", "+", "+49 17O 2222222", "1+2"};
+  for (size_t n : {19, 20, 21, 22, 23}) {
+    numbers.push_back(digits.substr(0, n));
+    numbers.push_back("+" + digits.substr(0, n));
+    numbers.push_back("*" + digits.substr(0, n - 2) + "#");
+  }
+  for (const std::string& number : numbers) {
+    Ready m;
+    TEST_ASSERT_EQUAL_MESSAGE(m.r.driver.sendSms(phone::dialable(number, "+49"), "text"), phone::isNumber(number, "+49"), number.c_str());
+  }
+  TEST_ASSERT_TRUE(phone::isNumber(digits.substr(0, 20), "+49"));
+  TEST_ASSERT_TRUE(phone::isNumber("+" + digits.substr(0, 20), "+49"));
+  TEST_ASSERT_FALSE(phone::isNumber(digits.substr(0, 21), "+49"));
+  TEST_ASSERT_FALSE(phone::isNumber(digits, "+49"));
+}
+
 void test_the_modem_receives_hex_digits_only_whatever_the_text_holds() {
   Ready m;
   TEST_ASSERT_TRUE(m.r.driver.sendSms(kNumber, "ends here\x1A and more\x1B"));
@@ -317,6 +338,29 @@ void test_at_most_four_messages_wait_and_they_go_out_in_order() {
   TEST_ASSERT_EQUAL(4, m.r.t.bodies().size());
   for (size_t i = 0; i < 4; ++i) TEST_ASSERT_EQUAL_STRING(("message " + std::to_string(i + 1)).c_str(), textOf({m.r.t.bodies()[i]}).c_str());
   TEST_ASSERT_TRUE(m.r.driver.sendSms(kNumber, "message 5"));       // room again
+}
+
+// Whoever switches the modem off asks first: a text it has taken is under way until it is out or has failed.
+void test_the_driver_says_that_it_is_sending_until_the_text_is_out_or_has_failed() {
+  for (const bool refused : {false, true}) {
+    Ready m(refused ? +[](Script& s) { s.smsFinal = "+CMS ERROR: 500"; } : +[](Script&) {});
+    TEST_ASSERT_FALSE(m.r.driver.sending());
+    TEST_ASSERT_TRUE(m.r.driver.sendSms(kNumber, "first"));
+    TEST_ASSERT_TRUE(m.r.driver.sending());                             // before the first command
+    for (int i = 0; i < 200 && m.r.t.bodies().empty(); ++i) {
+      TEST_ASSERT_TRUE(m.r.driver.sending());
+      m.r.run(10);
+    }
+    TEST_ASSERT_EQUAL(1, m.r.t.bodies().size());
+    m.r.run(6000);
+    TEST_ASSERT_FALSE(m.r.driver.sending());
+    TEST_ASSERT_EQUAL(refused ? 1 : 0, m.failures().size());
+  }
+  Ready off;
+  TEST_ASSERT_TRUE(off.r.driver.sendSms(kNumber, "first"));
+  off.r.driver.shutdown();
+  TEST_ASSERT_FALSE(off.r.driver.sending());                            // lost, and told
+  TEST_ASSERT_EQUAL(1, off.failures().size());
 }
 
 // A refused sending must reach the application, once, with the modem's reason: before, it vanished in the driver and
@@ -826,9 +870,11 @@ int main(int, char**) {
   RUN_TEST(test_text_with_an_umlaut_stays_7_bit_and_keeps_its_umlaut);
   RUN_TEST(test_text_with_a_character_outside_the_alphabet_goes_out_as_ucs2);
   RUN_TEST(test_sending_is_refused_for_what_cannot_go_out);
+  RUN_TEST(test_the_driver_takes_a_text_for_exactly_what_the_application_calls_a_number);
   RUN_TEST(test_the_modem_receives_hex_digits_only_whatever_the_text_holds);
   RUN_TEST(test_sending_is_refused_while_the_modem_is_not_ready);
   RUN_TEST(test_at_most_four_messages_wait_and_they_go_out_in_order);
+  RUN_TEST(test_the_driver_says_that_it_is_sending_until_the_text_is_out_or_has_failed);
   RUN_TEST(test_a_refused_sending_is_reported_exactly_once_with_the_modems_reason_and_the_queue_goes_on);
   RUN_TEST(test_an_error_at_the_recipient_is_a_failure_with_that_line);
   RUN_TEST(test_an_sos_with_an_umlaut_goes_out_as_one_7_bit_message_with_the_umlaut);

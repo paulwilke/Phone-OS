@@ -24,9 +24,14 @@
 // Scripting failures:
 //   failNextSms(reason, count = 1)   the next messages are accepted and then reported
 //                                    as failed, once each, with the modem's reason
+//   takeTimeToShutDown(seconds)      as the real one, which finishes its running command first: state() stays what it
+//                                    was, begin() does nothing and no text is taken until it is off
+//   takeTimeToSend(seconds)          an accepted text leaves after that, and only with a network; until then
+//                                    sending() is true and shutdown() fails it ("modem switched off")
+//                                    Both count while the software polls the modem (pollSms).
 //   setQueryAnswer(command, answer)  what query() will return; unknown commands give "OK"
 //   setVolumeSupported(bool)
-// Reading back: sent() (accepted messages), asleep(), callPhone().
+// Reading back: sent() (accepted messages; with takeTimeToSend those that have left), asleep(), callPhone().
 // Powering down ends a call: connected -> Ended, ringing -> Missed, dialling -> Ended.
 
 #include <deque>
@@ -35,6 +40,7 @@
 #include <vector>
 
 #include <drivers/AtParser.h>
+#include <drivers/SmsPdu.h>
 #include <hal/Clock.h>
 #include <hal/Modem.h>
 
@@ -48,7 +54,7 @@ public:
   explicit FakeModem(Clock& clock) : clock_(clock) {}
 
   void begin() override {
-    if (on_) return;
+    if (on_ || goingDown_) return;
     on_ = true;
     settle();
   }
@@ -56,15 +62,26 @@ public:
     if (state_ == ModemState::InCall) finish(CallEventType::Ended, true);
     else if (state_ == ModemState::RingingIn) finish(CallEventType::Missed, false);
     else if (state_ == ModemState::Dialing) finish(CallEventType::Ended, false);
-    on_ = false;
-    state_ = ModemState::Off;
+    for (const Outgoing& o : outbox_) failures_.push_back({o.sms.phone, "modem switched off"});
+    outbox_.clear();
+    if (on_ && shutdownSeconds_ > 0) {
+      if (!goingDown_) offAtMs_ = clock_.uptimeMillis() + shutdownSeconds_ * 1000ull;
+      goingDown_ = true;
+      return;
+    }
+    off();
   }
+  bool sending() const override { return !outbox_.empty(); }
   void sleep() override { asleep_ = true; }
   void wake() override { asleep_ = false; }
 
   bool sendSms(const std::string& phone, const std::string& body) override {
     if (!canSend() || !at::isValidDialString(phone.c_str()) || body.empty() || body.size() > kMaxSmsBytes) return false;
-    sent_.push_back({phone, body});
+    sms::Coding coding;
+    std::vector<sms::Part> parts;
+    if (!sms::encode(phone, body, 1, coding, parts)) return false;   // more than 20 digits, bad UTF-8
+    if (sendSeconds_ > 0) outbox_.push_back({{phone, body}, clock_.uptimeMillis() + sendSeconds_ * 1000ull});
+    else sent_.push_back({phone, body});
     if (failingSms_ > 0) {
       --failingSms_;
       failures_.push_back({phone, failReason_});
@@ -72,7 +89,8 @@ public:
     return true;
   }
   bool pollSms(SmsMessage& out) override {
-    if (!on_ || inbox_.empty()) return false;
+    work();
+    if (!on_ || goingDown_ || inbox_.empty()) return false;
     out = inbox_.front();
     inbox_.pop_front();
     return true;
@@ -196,6 +214,9 @@ public:
   void setQueryAnswer(const std::string& command, const std::string& answer) { answers_[command] = answer; }
   void setVolumeSupported(bool supported) { volumeSupported_ = supported; }
 
+  void takeTimeToShutDown(uint32_t seconds) { shutdownSeconds_ = seconds; }
+  void takeTimeToSend(uint32_t seconds) { sendSeconds_ = seconds; }
+
   const std::vector<SentSms>& sent() const { return sent_; }
   bool asleep() const { return asleep_; }
   const std::string& callPhone() const { return callPhone_; }
@@ -206,7 +227,23 @@ private:
     return state_ == ModemState::Dialing || state_ == ModemState::RingingIn || state_ == ModemState::InCall;
   }
   bool registered() const { return on_ && simUsable() && !operator_.empty() && (state_ == ModemState::Ready || inCallState()); }
-  bool canSend() const { return registered(); }
+  bool canSend() const { return registered() && !goingDown_; }
+
+  struct Outgoing {
+    SentSms sms;
+    uint64_t atMs;
+  };
+  void off() {
+    on_ = goingDown_ = false;
+    state_ = ModemState::Off;
+  }
+  void work() {
+    if (goingDown_ && clock_.uptimeMillis() >= offAtMs_) off();
+    while (!outbox_.empty() && registered() && clock_.uptimeMillis() >= outbox_.front().atMs) {
+      sent_.push_back(outbox_.front().sms);
+      outbox_.pop_front();
+    }
+  }
 
   // The state of an idle modem follows the SIM and the network.
   void settle() {
@@ -242,6 +279,11 @@ private:
 
   Clock& clock_;
   bool on_ = false;
+  bool goingDown_ = false;
+  uint64_t offAtMs_ = 0;
+  uint32_t shutdownSeconds_ = 0;
+  uint32_t sendSeconds_ = 0;
+  std::deque<Outgoing> outbox_;
   ModemState state_ = ModemState::Off;
   std::string operator_ = "Provider";
   int bars_ = 4;

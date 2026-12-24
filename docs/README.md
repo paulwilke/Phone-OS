@@ -92,6 +92,7 @@ A document marked "top" lives at the top of `docs/`, not in the folder, because 
 | [core/positioning.md](core/positioning.md) | the reasons the satellite receiver is on, the start-up fix, the last known fix |
 | [core/map-link.md](core/map-link.md) | the map address in position messages, built from a template |
 | [core/shake-detector.md](core/shake-detector.md) | recognising shaking from acceleration samples |
+| [core/emergency-mode.md](core/emergency-mode.md) | the emergency mode for a long failure of the mobile network: what it opens, how it spares the battery, the SOS in it, how it is kept over a restart |
 | [core/emergency-radio.md](core/emergency-radio.md) | the radio's emergency: when it begins, what it changes while it lasts (save mode, who may write, the SOS kept off the radio), when it ends |
 | [core/connectivity.md](core/connectivity.md) | cellular, the radio request, Wi-Fi with its rules, the network label as data |
 | [core/operator-label.md](core/operator-label.md) | the short operator name for the status line; the UTF-8 text helper |
@@ -121,6 +122,7 @@ A document marked "top" lives at the top of `docs/`, not in the folder, because 
 | [ui/ui-layout-testing.md](ui/ui-layout-testing.md) | testing layouts in every language: `languages::forEach` and the pseudo-language |
 | [ui/screen-call.md](ui/screen-call.md) | the call page: dialling, ringing, connected, volume, why a call failed |
 | [ui/screen-clock.md](ui/screen-clock.md) | the clock page: time, weekday and date from the wall clock, no time |
+| [ui/screen-emergencymode.md](ui/screen-emergencymode.md) | the page of the emergency mode: the word that switches it on, its switches, how it is ended |
 | [ui/screen-setclock.md](ui/screen-setclock.md) | setting date and time by hand when no source tells it: when it is offered, the digits, the warning |
 | [ui/screen-compose.md](ui/screen-compose.md) | writing a message: the character set and limits, ready-made messages, sending |
 | [ui/screen-gnss.md](ui/screen-gnss.md) | the position page: the receiver held while it is open, four values, the last known position with its age |

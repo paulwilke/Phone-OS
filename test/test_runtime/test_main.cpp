@@ -885,6 +885,35 @@ void test_the_history_is_read_back_from_the_message_log_the_host_hands_over() {
   TEST_ASSERT_EQUAL(0, runtime.core().history().damagedLines());
 }
 
+// ---- the emergency mode (D-96) ---------------------------------------------------------------------------------------
+
+void test_the_emergency_mode_is_reached_typed_and_kept_over_a_restart() {
+  World w;
+  FrameBuffer fb;
+  w.boot(fb);
+  w.run(1);
+  const auto press = [&](ui::Key k) { w.runtime->input(ui::Input::pressed(k), w.ms); };
+  press(ui::Key::Up);                                      // the last tile of the home screen
+  press(ui::Key::Select);
+  TEST_ASSERT_EQUAL(ui::screen::kEmergencyMode, w.runtime->stack().visibleId());
+  for (char c : std::string("emergency")) w.runtime->input(ui::Input::text(static_cast<uint32_t>(c)), w.ms);
+  press(ui::Key::Select);
+  TEST_ASSERT_TRUE(w.state().emergencyMode.on);
+  std::string words;                                       // on the card at once, not at the next pass: the battery may be empty
+  TEST_ASSERT_TRUE(w.store.read("/emergency-mode.txt", words, 100));
+  TEST_ASSERT_EQUAL_STRING("on radio\n", words.c_str());   // the radio of this device runs from the start
+
+  FrameBuffer again;
+  w.boot(again);
+  w.runtime->step(w.ms);
+  TEST_ASSERT_TRUE(w.state().emergencyMode.on);            // from the first pass on
+  TEST_ASSERT_TRUE(w.runtime->core().endEmergencyMode());
+  w.run(1);
+  w.boot(again);
+  w.run(1);
+  TEST_ASSERT_FALSE(w.state().emergencyMode.on);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_the_history_is_read_back_from_the_message_log_the_host_hands_over);
@@ -925,5 +954,6 @@ int main() {
   RUN_TEST(test_a_parent_who_keeps_using_the_page_is_never_cut_off_and_a_stranger_cannot_keep_it_on);
   RUN_TEST(test_a_shift_tapped_alone_is_no_input_where_no_screen_asks_for_it);
   RUN_TEST(test_a_restart_asked_by_the_web_interface_reaches_the_host);
+  RUN_TEST(test_the_emergency_mode_is_reached_typed_and_kept_over_a_restart);
   return UNITY_END();
 }

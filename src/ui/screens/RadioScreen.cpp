@@ -21,7 +21,7 @@ constexpr int kWordsInset = 6;   // between the edge of a row and its words
 
 std::string RadioScreen::head() {
   const AppCore::State& s = state();
-  if (!context().app.profile().radioAllowed) return t().get("radio.not-allowed");
+  if (!context().app.profile().radioAvailable()) return t().get("radio.not-allowed");
   if (!s.radioAttached) return t().get("radio.off");
   if (!s.radioReady) return t().get("radio.nobody");
   if (s.radioRssi != 0) return t().get("radio.ready-dbm", {{"dbm", s.radioRssi}});
@@ -32,13 +32,13 @@ void RadioScreen::rebuild() {
   rows_.clear();
   const AppCore::State& s = state();
   const auto control = [&](Control which, std::string label) { rows_.push_back({true, which, std::move(label), "", ""}); };
-  if (context().app.profile().radioAllowed) {
+  if (context().app.profile().radioAvailable()) {
     if (!s.radioAttached) {
       control(Control::Start, t().get("radio.start"));
     } else if (!s.emergencyRadio) {
       control(Control::Stop, t().get("radio.stop"));   // during the emergency "End SOS" is the way (D-62)
     }
-    if (s.emergencyRadio) control(Control::Search, t().get("radio.search"));   // D-67
+    if (s.emergencyRadio || s.emergencyMode.on) control(Control::Search, t().get("radio.search"));   // D-67
     // The row comes and goes by itself, above the contacts: a contact that is selected stays selected.
     const bool clockRow = s.radioAttached && !s.wall.known && s.clockMaySet;
     if (clockRow && !clockRow_ && selected_ >= rows_.size()) ++selected_;
@@ -67,7 +67,7 @@ void RadioScreen::rebuild() {
 }
 
 int RadioScreen::noteHeight(const Rect& area) {
-  if (!context().app.profile().radioAllowed) return 0;
+  if (!context().app.profile().radioAvailable()) return 0;
   const Font& small = font(FontSize::Small);
   const std::string europe = t().get("radio.europe");
   const std::string antenna = t().get("radio.antenna");
@@ -152,7 +152,7 @@ void RadioScreen::draw(Display& display, const Rect& area) {
     shapes::drawScrollBar(display, {rect.right() - kBarWidth, rect.y, kBarWidth, rect.h}, rows_.size(), first_, shown);
 
   // What is to be said where there is nothing to press or nobody to write to.
-  const bool allowed = context().app.profile().radioAllowed;
+  const bool allowed = context().app.profile().radioAvailable();
   const bool peersEmpty = state().radioAttached && std::none_of(rows_.begin(), rows_.end(), [](const Row& r) { return !r.isControl; });
   const char* key = !allowed ? "radio.forbidden" : peersEmpty ? "radio.no-peers" : nullptr;
   if (key) {

@@ -146,6 +146,12 @@ void test_parse_defaults_to_everything() {
   TEST_ASSERT_EQUAL((int)Level::Errors, (int)parse("errors"));
 }
 
+void test_the_emergency_mode_is_in_the_log_at_every_level() {
+  for (const char* line : {"Emergency mode on: calls are free, no school time, the radio may be used",
+                           "Emergency mode off: ended on the device"})
+    TEST_ASSERT_TRUE_MESSAGE(shouldWrite(Level::Errors, line), line);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_what_must_always_be_logged_survives_every_level);
@@ -158,5 +164,6 @@ int main(int, char**) {
   RUN_TEST(test_empty_and_null_lines_are_details);
   RUN_TEST(test_importance_overload_follows_the_same_table);
   RUN_TEST(test_parse_defaults_to_everything);
+  RUN_TEST(test_the_emergency_mode_is_in_the_log_at_every_level);
   return UNITY_END();
 }

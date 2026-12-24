@@ -100,7 +100,7 @@ config.radio.name.help = "Name of this device in the long-range radio network."
 config.radio.peer.label = "Default peer"
 config.radio.peer.help = "Has no effect at the moment: a radio message goes only to the device chosen on the radio page."
 config.radio.cellular_retry.label = "Mobile network search (minutes)"
-config.radio.cellular_retry.help = "During the radio's emergency the mobile modem is off. Every this many minutes it is switched on to look for a network for up to 90 seconds. 0 = never by itself."
+config.radio.cellular_retry.help = "During the radio's emergency the mobile modem is off. Every this many minutes it is switched on to look for a network for up to 90 seconds. 0 = never by itself. In the emergency mode 0 counts as 30."
 
 # Home screen: which tiles of the second page the child sees
 config.home.label = "Home screen: second page"
