@@ -88,7 +88,7 @@ void test_a_radio_that_runs_with_nobody_in_range_says_so_and_that_it_reports_by_
   page.draw();
   TEST_ASSERT_TRUE(page.says("Radio: nobody in range", FontSize::Small));
   TEST_ASSERT_TRUE(page.saysWrapped("Nobody heard yet. The radio reports by itself as soon as one is in range."));
-  TEST_ASSERT_TRUE(page.says("Radio off (restart)", FontSize::Text, true));
+  TEST_ASSERT_TRUE(page.says("Radio off", FontSize::Text, true));
   TEST_ASSERT_FALSE(page.says("Save mode: radio only", FontSize::Text, true));   // removed with version 4.0
 }
 
@@ -120,7 +120,7 @@ void test_the_words_are_those_of_the_language_of_the_moment() {
   page.draw();
   TEST_ASSERT_TRUE(page.says("Funk: bereit, -95 dBm", FontSize::Small));
   TEST_ASSERT_TRUE(page.says("direkt \xC2\xB7 vor 3 Min.", FontSize::Small));
-  TEST_ASSERT_TRUE(page.says("Funk aus (Neustart)", FontSize::Text, true));
+  TEST_ASSERT_TRUE(page.says("Funk aus", FontSize::Text, true));
 }
 
 void test_the_page_says_that_the_radio_setting_holds_for_europe_only() {
@@ -195,8 +195,6 @@ void test_the_control_that_checks_the_mobile_network_is_offered_during_the_emerg
   page.draw();
   TEST_ASSERT_TRUE(page.rig.core.state().emergencyRadio);
   TEST_ASSERT_FALSE(page.rig.core.state().cellularEnabled);
-  TEST_ASSERT_TRUE(page.says("Check mobile network", FontSize::Text));
-  page.down(1);
   TEST_ASSERT_TRUE(page.says("Check mobile network", FontSize::Text, true));   // focused
   page.key(Key::Select);
   TEST_ASSERT_TRUE(page.rig.core.state().cellularEnabled);                          // the modem searches
@@ -216,11 +214,41 @@ void test_the_control_that_checks_the_mobile_network_is_offered_during_the_emerg
 
 // ---- the controls ------------------------------------------------------------------------------------------------
 
-void test_radio_off_asks_for_a_restart() {
+void test_radio_off_stops_the_radio_without_a_restart() {
   Page page(allowed());
   page.radioRuns();
   page.key(Key::Select);
-  TEST_ASSERT_TRUE(page.rig.core.restartRequested());
+  TEST_ASSERT_TRUE(page.rig.core.takeRadioStopRequest());
+  TEST_ASSERT_FALSE(page.rig.core.restartRequested());             // what waits in the queue is lost by a restart (D-94)
+}
+
+void test_during_the_emergency_the_radio_is_not_switched_off_here() {
+  Page page(allowed());
+  page.rig.modem.setNetwork("", 0);
+  page.rig.poll();
+  page.rig.core.beginSos();
+  page.rig.core.chooseSos(SosPing::Kind::Emergency);
+  TEST_ASSERT_TRUE(page.rig.core.state().emergencyRadio);
+  page.radioRuns();
+  TEST_ASSERT_FALSE(page.says("Radio off", FontSize::Text));
+  TEST_ASSERT_FALSE(page.says("Radio off", FontSize::Text, true));
+  TEST_ASSERT_FALSE(page.rig.core.switchRadioOff());
+  TEST_ASSERT_FALSE(page.rig.core.takeRadioStopRequest());
+}
+
+void test_back_from_writing_the_contact_is_selected_and_not_radio_off() {
+  Page page(allowed());
+  page.radioRuns();
+  page.down(1);
+  page.key(Key::Select);
+  TEST_ASSERT_TRUE(page.rig.nav.opened(screen::kCompose));
+  page.screen.onEnter();                                            // sent, and back (D-89)
+  page.draw();
+  TEST_ASSERT_TRUE(page.says("Node One", FontSize::Text, true));
+  page.rig.session.recipient.clear();
+  page.key(Key::Select);                                            // a second Enter writes again
+  TEST_ASSERT_EQUAL_STRING("Node One", page.rig.session.recipient.c_str());
+  TEST_ASSERT_FALSE(page.rig.core.takeRadioStopRequest());
 }
 
 // ---- the contacts -------------------------------------------------------------------------------------------------
@@ -272,7 +300,7 @@ void test_selection_stops_at_the_first_row() {
   Page page(allowed());
   page.radioRuns();
   page.key(Key::Up);
-  TEST_ASSERT_TRUE(page.says("Radio off (restart)", FontSize::Text, true));
+  TEST_ASSERT_TRUE(page.says("Radio off", FontSize::Text, true));
 }
 
 void test_a_tap_selects_and_acts() {
@@ -282,9 +310,9 @@ void test_a_tap_selects_and_acts() {
   const Rect name = shows::where(page.rig.frame, "Node One", FontSize::Text, kContent).value();
   TEST_ASSERT_TRUE(page.screen.handle(Input::touch(name.x + 5, name.y + 5)));
   TEST_ASSERT_TRUE(page.rig.nav.opened(screen::kCompose));
-  const Rect stop = shows::where(page.rig.frame, "Radio off (restart)", FontSize::Text, kContent, true).value();   // in focus: white on black
+  const Rect stop = shows::where(page.rig.frame, "Radio off", FontSize::Text, kContent, true).value();   // in focus: white on black
   TEST_ASSERT_TRUE(page.screen.handle(Input::touch(stop.x + 5, stop.y + 5)));
-  TEST_ASSERT_TRUE(page.rig.core.restartRequested());
+  TEST_ASSERT_TRUE(page.rig.core.takeRadioStopRequest());
 }
 
 void test_back_goes_back_and_the_arrows_are_offered_with_more_than_one_row() {
@@ -391,7 +419,9 @@ int main(int, char**) {
   RUN_TEST(test_the_page_says_that_a_lora_antenna_is_ideally_screwed_on);
   RUN_TEST(test_the_control_that_checks_the_mobile_network_is_offered_during_the_emergency_only);
   RUN_TEST(test_during_the_emergency_a_contact_can_be_written_to_without_free_text);
-  RUN_TEST(test_radio_off_asks_for_a_restart);
+  RUN_TEST(test_radio_off_stops_the_radio_without_a_restart);
+  RUN_TEST(test_during_the_emergency_the_radio_is_not_switched_off_here);
+  RUN_TEST(test_back_from_writing_the_contact_is_selected_and_not_radio_off);
   RUN_TEST(test_a_contact_can_be_written_to_with_and_without_free_text);
   RUN_TEST(test_a_long_name_is_shortened_inside_its_row);
   RUN_TEST(test_many_contacts_scroll_with_the_focus_and_the_last_can_be_reached);

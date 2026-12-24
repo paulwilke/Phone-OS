@@ -372,7 +372,7 @@ void test_a_text_the_network_refuses_is_vibrated_as_failed_once() {
 void test_a_text_that_cannot_even_be_queued_is_vibrated_as_failed() {
   Rig r;
   r.power.setEnabled(PowerDomain::Cellular, false);                  // no path: texts wait in the queue
-  for (size_t i = 0; i < Messaging::kOutboxSize; ++i) TEST_ASSERT_TRUE(r.messaging.sendText(kParentTwo, "x"));
+  for (size_t i = 0; i < Messaging::kOutboxSize + Messaging::kUrgentPlaces; ++i) TEST_ASSERT_TRUE(r.messaging.sendText(kParentTwo, "x", true));
   r.emergency.begin();
   r.emergency.choose(SosPing::Kind::Emergency);
   r.run(25);
@@ -381,6 +381,17 @@ void test_a_text_that_cannot_even_be_queued_is_vibrated_as_failed() {
   TEST_ASSERT_EQUAL(0, r.played(HapticPattern::Sent));
   TEST_ASSERT_FALSE(r.receiverOn());
   TEST_ASSERT_TRUE(r.logged("SOS ping FAILED"));
+}
+
+void test_an_emergency_is_queued_although_the_childs_texts_fill_the_queue() {
+  Rig r;
+  r.power.setEnabled(PowerDomain::Cellular, false);
+  for (size_t i = 0; i < Messaging::kOutboxSize; ++i) TEST_ASSERT_TRUE(r.messaging.sendText(kParentTwo, "x"));
+  r.emergency.begin();
+  r.emergency.choose(SosPing::Kind::Emergency);
+  r.run(25);
+  TEST_ASSERT_TRUE(SosPing::Stage::Done == r.emergency.ping().stage());
+  TEST_ASSERT_GREATER_THAN(Messaging::kOutboxSize, r.messaging.pending());
 }
 
 void test_without_a_position_a_text_goes_out_anyway() {
@@ -659,6 +670,7 @@ int main() {
   RUN_TEST(test_the_outcome_is_vibrated_once);
   RUN_TEST(test_a_text_the_network_refuses_is_vibrated_as_failed_once);
   RUN_TEST(test_a_text_that_cannot_even_be_queued_is_vibrated_as_failed);
+  RUN_TEST(test_an_emergency_is_queued_although_the_childs_texts_fill_the_queue);
   RUN_TEST(test_without_a_position_a_text_goes_out_anyway);
   RUN_TEST(test_a_remote_query_is_answered_like_an_sos_ping);
   RUN_TEST(test_a_remote_query_never_vibrates);

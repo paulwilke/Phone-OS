@@ -57,7 +57,7 @@ public:
     profile_.radioCellularRetryMinutes = minutes;
     return *this;
   }
-  // The one radio node whose messages are accepted (`[radio] peer`).
+  // `[radio] peer`: read, and without any effect since D-90 and D-93.
   ProfileBuilder& radioPeer(const char* name) {
     profile_.radioPeer = name;
     return *this;

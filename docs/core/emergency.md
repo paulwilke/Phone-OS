@@ -34,7 +34,7 @@ Told once, when the stage changes: **sent** is three short pulses, **failed** is
 
 A text the modem accepts and the network then refuses is reported by Messaging, which vibrates it and notes it in the history. The ping is told through `noteSendFailed`, which changes its stage without vibrating a second time. For a query reply the same call returns true, which tells Messaging to keep that failure out of the child's sight: it is not a `sms-rejected` entry and gets no notice or vibration, and the entry above takes its place.
 
-If the text cannot even be queued (the queue is full), the ping fails at once: one *failed* vibration, a log line, the receiver released.
+If the text cannot even be queued (the places kept for emergencies are full too, [messaging.md](messaging.md)), the ping fails at once: one *failed* vibration, a log line, the receiver released.
 
 ## Wording
 

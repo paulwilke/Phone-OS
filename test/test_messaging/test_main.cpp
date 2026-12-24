@@ -413,6 +413,27 @@ void test_a_waiting_text_is_pending_work_while_the_modem_is_on() {
   TEST_ASSERT_FALSE(r.messaging.hasWork());               // and now it is out
 }
 
+void test_an_emergency_text_has_places_of_its_own_and_leaves_first() {
+  Rig r;
+  r.networkLost();
+  for (size_t i = 0; i < Messaging::kOutboxSize; ++i) TEST_ASSERT_TRUE(r.messaging.sendText(kParentTwo, "x"));
+  TEST_ASSERT_FALSE(r.messaging.sendText(kParentTwo, "one more"));
+  TEST_ASSERT_TRUE(r.messaging.sendText(kParentOne, "Emergency 1", true));
+  TEST_ASSERT_TRUE(r.messaging.sendText(kParentTwo, "Emergency 2", true));
+  r.networkBack();
+  r.messaging.poll();
+  TEST_ASSERT_GREATER_OR_EQUAL(2, r.modem.sent().size());
+  TEST_ASSERT_EQUAL_STRING("Emergency 1", r.modem.sent()[0].body.c_str());
+  TEST_ASSERT_EQUAL_STRING("Emergency 2", r.modem.sent()[1].body.c_str());
+}
+
+void test_the_places_for_an_emergency_are_bounded_too() {
+  Rig r;
+  r.networkLost();
+  for (size_t i = 0; i < Messaging::kOutboxSize + Messaging::kUrgentPlaces; ++i) TEST_ASSERT_TRUE(r.messaging.sendText(kParentOne, "x", true));
+  TEST_ASSERT_FALSE(r.messaging.sendText(kParentOne, "x", true));
+}
+
 void test_a_text_that_cannot_leave_is_no_work() {
   Rig r(withRadio());
   r.radioUp();
@@ -880,6 +901,8 @@ int main() {
   RUN_TEST(test_with_cellular_off_a_text_waits_beside_a_running_radio);
   RUN_TEST(test_a_queued_text_stays_when_the_radio_comes_up);
   RUN_TEST(test_a_waiting_text_is_pending_work_while_the_modem_is_on);
+  RUN_TEST(test_an_emergency_text_has_places_of_its_own_and_leaves_first);
+  RUN_TEST(test_the_places_for_an_emergency_are_bounded_too);
   RUN_TEST(test_a_text_that_cannot_leave_is_no_work);
   RUN_TEST(test_the_queue_is_bounded);
   RUN_TEST(test_the_queue_goes_out_in_order_and_keeps_what_cannot_leave_yet);
