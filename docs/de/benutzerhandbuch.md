@@ -40,7 +40,7 @@ Die Schulzeit ist eine Menge von Zeitfenstern (`[[quiet_hours]]` in `settings.to
 - sagt die Statusleiste "Schulzeit", und der Sperrbildschirm sagt "Schulzeit bis 13:30";
 - kann das Kind nicht anrufen: Die Kachel **Telefon** sagt "Schulzeit bis 13:30" und bleibt stehen;
 - **wird jeder eingehende Anruf eines Kontakts ohne Klingeln abgewiesen, auch von den Eltern.** Das Kind sieht "(Name) will anrufen", und der Anruf steht im Eingang als "Verpasster Anruf von (Name)", damit ein Elternteil zurückrufen kann;
-- kommen Texte weiter an und werden gespeichert; nur ein Text von einem Elternteil lässt das Gerät vibrieren;
+- kommen Texte weiter an und werden gespeichert; nur ein Text von einem Elternteil lässt das Gerät vibrieren, eine Funknachricht nicht;
 - geht **SOS** weiter, braucht aber fünf Tipper (unten).
 
 Ohne bekannte Uhrzeit gibt es keine Schulzeit: Das Gerät hat keine eigene Uhr und nimmt die Zeit vom Netz. Ein Gerät, das gerade ohne Netz gestartet ist, sperrt nicht. Ist drei Minuten nach dem Start noch keine Zeit da, lassen sich Datum und Uhrzeit von Hand stellen: auf der Seite **Uhr** mit **Stellen** und bei laufendem Funk auf der Seite **Funk**. Die Zeit aus dem Netz ersetzt sie, sobald es eines gibt.

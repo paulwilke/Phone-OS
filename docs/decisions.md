@@ -707,8 +707,8 @@ Consequences: `src/app` (Messaging's acceptance rule, the start and stop of the 
 Verified: host-tested: the acceptance rule, the start and stop requests and save mode (`test_emergency_radio`, `test_connectivity`, `test_messaging`, the scenario `radio-emergency`); compiled: the start and stop in `device/main.cpp`; not verified on the device
 
 ## D-63: How the radio's emergency is built (details of D-59, D-61 and D-62 that the agent chose)
-Date: 2026-11-03   Status: open; item (8) changed by D-79: the chip is awake while a radio is attached and asleep otherwise, and its rail is never cut; in (4) the fallback of other texts to the radio superseded by D-93
-Decided by: agent (waiting for the owner's confirmation)
+Date: 2026-11-03   Status: decided; item (8) changed by D-79: the chip is awake while a radio is attached and asleep otherwise, and its rail is never cut; in (4) the fallback of other texts to the radio superseded by D-93; in (9) "no sound or vibration" superseded by D-95
+Decided by: agent (confirmed by owner on 2026-12-24, as far as later entries have not replaced it)
 
 Context: D-62 says the emergency begins when the SOS is used without a mobile network, lasts until the SOS is ended on the device, and brings save mode back. Building it left choices that those decisions do not make and that have reasonable alternatives.
 Options: Each item names the alternative.
@@ -925,8 +925,8 @@ Consequences: `LanguageScreen::onInput`; the reasoning in `LanguageScreen.h` rep
 Verified: host-tested and in the simulator; not verified on the device yet
 
 ## D-82: How the MeshCore adapter is built and set (details of D-59 that the agent chose)
-Date: 2026-11-03   Status: open; item (2) superseded by D-61; numbered D-60 in pull request 89 until 2026-12-21, when main had given D-60 to Czech and Slovak
-Decided by: agent (waiting for the owner's confirmation)
+Date: 2026-11-03   Status: decided, except item (5), which was not put to the owner; item (2) superseded by D-61; numbered D-60 in pull request 89 until 2026-12-21, when main had given D-60 to Czech and Slovak
+Decided by: agent (confirmed by owner on 2026-12-24)
 
 Context: D-59 fixed MeshCore as it is, fetched at build time, one adapter, a chat node. Building it left choices that D-59 does not make and that have a reasonable alternative.
 Options: See the decision; each item names the alternative.
@@ -1074,15 +1074,26 @@ Consequences: Without a network a text no longer leaves by radio on its own: who
 Verified: host-tested (`test_messaging`, `test_app_core`, `test_screen_messages`, `test_screen_compose`); not verified on the device
 
 ## D-94: What waits is not lost to the radio page, an SOS always finds a place in the queue, and a lift does not depend on the clock
-Date: 2026-12-24   Status: open
-Decided by: agent (waiting for the owner's confirmation)
+Date: 2026-12-24   Status: decided in (2), (3) and the words of `sos.failed-detail`; (1) open
+Decided by: agent ((2), (3) and the words confirmed by owner on 2026-12-24; (1) waiting for the owner's confirmation)
 
 Context: A review of D-89 to D-93 together, before they were merged, found three things that each of them alone did not show. (1) After a radio message the radio page came back with its first row selected, "Radio off (restart)"; a second Enter restarted the device at once, and what waits for the network is in memory only: an SOS text would have been lost without a word. (2) Since a text no longer takes the radio (D-93), eight waiting texts of the child fill the queue, and an SOS after them was refused. (3) An SOS in school time lifts the lock until a moment of the clock; with a year mistyped by hand (D-92) and corrected by the network, that moment was a year away and school time never locked again until a restart.
 Options: (1) Ask before the restart; keep the queue on the card (a "Pick me up" could leave days later); stop the radio without a restart, as the end of the SOS does. (2) Push a text of the child out (it was promised to go); places of its own. (3) Drop the lift when the clock changes (the parents could not call back); count it on the uptime.
 Decision: (1) "Radio off" stops the radio without a restart, is not offered during the SOS's radio emergency ("End SOS" is the way, D-62), and after writing the contact is selected. (2) The text of an emergency or a pickup has eight places of its own and leaves first. (3) The lift is counted on the uptime.
-Reason: Each keeps a promise already made with the least change.
+Reason: Each keeps a promise already made with the least change. The owner said on the same day that the SOS stays as it is built apart from these three, and that the emergency mode is a separate thing.
 Consequences: Each start of the radio leaves about 5 KB of memory until the next restart (open point 9), which the restart of the radio page used to give back. The queue is still in memory: a restart from another page, or an empty battery, loses what waits. `RadioScreen`, `Messaging`, `Emergency`, `SchoolTime`, `AppCore::switchRadioOff`; the words `radio.stop` and `sos.failed-detail`; also in `device/MeshCoreRadio.cpp`: a contact heard before the time was known shows no age instead of seven years.
 Verified: host-tested (`test_screen_radio`, `test_messaging`, `test_emergency`, `test_school_time`); compiled (`device/`); not verified on the device
+
+## D-95: A radio message vibrates like an SMS
+Date: 2026-12-24   Status: decided; the rule for school time and the pattern open
+Decided by: owner (2026-12-24, confirming D-63 and D-82: yes, with a vibration); agent (the pattern, the setting, school time)
+
+Context: D-63 (9) left a radio message without a sound or vibration. A child with the phone in the pocket would not notice an answer, in an emergency least of all.
+Options: Silent as before. A vibration of its own. The vibration of an SMS. In school time: always, never, or only for a parent as with an SMS.
+Decision: The pattern of an SMS, under the same setting (`message_vibration`), once for what came together. Never in school time; an SOS in school time lifts that. No sound.
+Reason: The owner's for the vibration. The same pattern, because it says the same thing: read your messages. In school time only a parent's SMS vibrates, and on the radio nobody can prove to be a parent.
+Consequences: `Messaging::handleRadio`; whoever is in range can make the device vibrate while the radio runs, as whoever knows the number of a contact can with an SMS. [messaging.md](core/messaging.md), the help text of the setting, the guides.
+Verified: host-tested (`test_messaging`); not verified on the device
 
 ## D-97: One press of X deletes a message, and an unread one is asked about
 Date: 2026-12-24   Status: decided; the parts marked agent wait for the owner's confirmation (open point 57)

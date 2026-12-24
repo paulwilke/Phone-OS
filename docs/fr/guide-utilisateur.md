@@ -40,7 +40,7 @@ Les heures de classe sont un ensemble de plages (`[[quiet_hours]]` dans `setting
 - la barre d'état dit "En classe", et l'écran verrouillé dit "Classe jusqu'à 13:30" ;
 - l'enfant ne peut pas appeler : la tuile **Appels** dit "Classe jusqu'à 13:30" et reste là ;
 - **tout appel entrant d'un contact est refusé sans sonner, parents compris.** L'enfant voit "(nom) essaie d'appeler", et l'appel figure dans le courrier comme "Appel manqué de (nom)", pour qu'un parent puisse rappeler ;
-- les textos arrivent toujours et sont gardés ; seul un texto d'un parent fait vibrer l'appareil ;
+- les textos arrivent toujours et sont gardés ; seul un texto d'un parent fait vibrer l'appareil, un message radio non ;
 - **SOS** fonctionne toujours, mais demande cinq frappes (ci-dessous).
 
 Sans heure connue, il n'y a pas d'heures de classe : l'appareil n'a pas d'horloge propre et prend l'heure du réseau. Un appareil qui vient de démarrer sans réseau ne verrouille pas. Si aucune heure n'est arrivée trois minutes après le démarrage, la date et l'heure se règlent à la main : sur la page **Heure** avec **Régler** et, quand la radio marche, sur la page **Radio**. L'heure du réseau la remplace dès qu'il y en a un.

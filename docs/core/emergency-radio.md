@@ -25,7 +25,7 @@ The host (`device/main.cpp`, `sim/Simulator.h`) answers `takeRadioStartRequest()
 
 ## Not done
 
-No vibration or sound for a radio message, also during the emergency; no notice for save mode; the radio page's "Switch radio on" still starts the radio outside an emergency where the profile allows it. See open point 9 and D-63.
+No notice for save mode; the radio page's "Switch radio on" still starts the radio outside an emergency where the profile allows it. See open point 9 and D-63.
 
 ## Tests
 
