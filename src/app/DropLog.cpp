@@ -86,12 +86,3 @@ void DropLog::callRejected(const std::string& number, const char* countryCode) {
   const std::string head = "Call rejected: caller not in the contact book (" + who + ")";
   drop("num:" + (canonical.empty() ? number : canonical), head, head);
 }
-
-void DropLog::radioDropped(const std::string& name, const std::string& text, const std::string& configuredPeer) {
-  const std::string shown = excerpt(text);
-  const std::string head = "Radio message dropped: sender not the configured radio peer (" + name + ")" +
-                           (configuredPeer.empty() ? ", no radio peer is configured" : "");
-  std::string line = head;
-  if (!shown.empty()) line += ": " + shown;
-  drop("radio:" + name, head, line);
-}

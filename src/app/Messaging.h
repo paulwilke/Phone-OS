@@ -9,8 +9,8 @@
 // stored as a message, it is logged, written to the history as a system entry and perhaps shown
 // as a notice, as the profile says, and it never vibrates. Anything else is stored unread and
 // vibrates the message pattern — in school time only for a parent. A radio message is stored only
-// when the profile allows the radio, and then only from `[radio] peer` — except during the radio's
-// emergency (EmergencyRadio, D-62), when a message from anybody is stored and shown.
+// when the profile allows the radio, and then from anybody: whoever switched the radio on needs
+// somebody to answer (D-90).
 //
 // **Outgoing: cellular, else radio, else the queue.** A message goes by cellular when the device
 // is registered; otherwise by the radio when the profile allows it and it is ready (the radio
@@ -41,7 +41,6 @@
 #include "../hal/RadioLink.h"
 #include "Cellular.h"
 #include "DropLog.h"
-#include "EmergencyRadio.h"
 #include "Logger.h"
 #include "MessageStore.h"
 #include "Notices.h"
@@ -77,7 +76,6 @@ public:
   void setRadio(RadioLink* radio);
   void setHooks(Hooks* hooks) { hooks_ = hooks; }
   // Optional: where the radio's emergency is told. Without it no radio message from a stranger is accepted.
-  void setEmergencyRadio(const EmergencyRadio* emergency) { emergency_ = emergency; }
   // Reads what the remote query depends on: the words that trigger it (the trigger word of every
   // language, and the profile's extra words) and how visible it is on the device (the profile's
   // command notice). Call again when the languages or the profile change.
@@ -146,7 +144,6 @@ private:
   DropLog& drops_;
   RadioLink* radio_ = nullptr;
   Hooks* hooks_ = nullptr;
-  const EmergencyRadio* emergency_ = nullptr;
   SmsCommand command_;
   std::deque<Waiting> outbox_;
   std::deque<uint32_t> awaiting_;

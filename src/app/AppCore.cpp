@@ -21,7 +21,6 @@ AppCore::AppCore(Clock& clock, Power& power, Modem& modem, GnssReceiver& gnss, H
       connectivity_(clock, power, modem, profile_, notices_, powerCoordination_, logger_),
       emergencyRadio_(profile_, connectivity_, logger_) {
   messaging_.setHooks(this);
-  messaging_.setEmergencyRadio(&emergencyRadio_);
   emergency_.setRadioEmergency(&emergencyRadio_);
 }
 

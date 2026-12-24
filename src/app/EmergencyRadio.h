@@ -7,8 +7,7 @@
 // While it is active:
 //   * the radio is started (Connectivity's start request; starting the software is the host's job),
 //   * save mode holds: Wi-Fi off, the modem on and searching (Connectivity, D-64),
-//   * Messaging accepts a radio message from anybody and shows it; outside the emergency only `[radio] peer`
-//     may write.
+//   * anybody in range may write and be answered, as whenever the radio runs (Messaging, D-90).
 //
 // The SOS itself sends nothing on the radio (D-61): the radio is for a conversation, and Messaging keeps the
 // SOS text off it. The text goes by SMS as soon as the modem is registered, while the radio keeps running.

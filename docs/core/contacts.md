@@ -23,7 +23,7 @@ The parents can see in the log that something knocked, on every log level: `SMS 
 - **Texts from the provider are dropped too** (balance, tariff, PIN information). The parents read them in the log line, which carries the start of the text (see above).
 - **A family member who withholds the number is rejected** like any other hidden call.
 - **A flood is cheap for the child and for the log:** at most one line per sender per ten minutes, then one line that counts the rest ("... (17 more in the last 10 minutes)"), and these lines are kept on every log level ([log-level.md](log-level.md)). Many different numbers still write a line each.
-- **The radio is a separate path** with its own rule: only the configured peer may write ([messaging.md](messaging.md)); this rule does not cover it.
+- **The radio is a separate path** with its own rule: while it runs, anybody in range may write ([messaging.md](messaging.md), D-90); this rule does not cover it.
 
 ## Phone numbers
 

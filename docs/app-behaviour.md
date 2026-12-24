@@ -237,11 +237,8 @@ Tests in `test/test_messaging/`.
 | MSG-57 | A dropped SMS still proves the modem awake | `test_a_dropped_sms_still_proves_the_modem_awake` | — | done |
 | MSG-58 | A flood of 100 texts from a stranger is one log line and, ten minutes later, one summary | `test_a_flood_of_a_hundred_texts_from_a_stranger_is_one_line_and_one_summary` | — | done |
 | MSG-59 | The text of a dropped message is in the log cut clean at 120 characters, without control characters; an empty text has no text part | `test_the_text_of_a_dropped_message_is_in_the_log_cut_clean_and_without_control_characters` | — | done |
-| MSG-60 | A radio message from the configured peer is stored and counted unread | `test_a_radio_message_from_the_configured_peer_is_stored_and_counted_unread` | — | done |
-| MSG-61 | A radio message from any other name is dropped like a stranger's text: logged with its text, not stored, not unread | `test_a_radio_message_from_another_name_is_dropped_like_a_strangers_text` | — | done |
-| MSG-62 | With no radio peer configured no radio message is accepted | `test_with_no_radio_peer_configured_no_radio_message_is_accepted` | — | done |
-| MSG-63 | A flood from another radio name is one line and one summary, and the peer still gets through | `test_a_flood_from_another_radio_name_is_one_line_and_one_summary_and_the_peer_still_gets_through` | — | done |
-| MSG-64 | The peer name is compared exactly, case and spaces included, as the radio reports it | `test_the_peer_name_is_compared_exactly_and_the_case_is_the_radios` | — | done |
+| MSG-60 | While the radio runs, a radio message from anybody is stored and counted unread, whatever `[radio] peer` says (D-90) | `test_a_radio_message_from_anybody_is_stored_and_counted_unread` | — | done |
+| MSG-61 | A profile without the radio stores no radio message | `test_a_profile_without_the_radio_stores_no_radio_message` | — | done |
 | MSG-65 | A cellular-only text (the SOS, a reply to a query) never takes the radio, not even from the queue, and goes out when the network is back | `test_a_cellular_only_text_never_takes_the_radio_and_waits_for_the_network` | — | done |
 | MSG-66 | A queued text that cannot leave (cellular off, may not take the radio) is no work and keeps nothing awake | `test_a_text_that_cannot_leave_is_no_work` | — | done |
 | MSG-67 | Detaching the radio takes the reports it has already, marks every message still awaiting one unconfirmed with the notice and a log line, and the next radio's first report goes to its own message | `test_detaching_the_radio_takes_its_reports_and_marks_the_rest_unconfirmed` | — | done |
@@ -417,10 +414,10 @@ Tests in `test/test_emergency_radio/`.
 | RAD-04 | With the radio not allowed nothing of it happens | `test_with_the_radio_not_allowed_nothing_of_it_happens` | — | done |
 | RAD-05 | The reply to a parent's query does not begin it | `test_the_reply_to_a_query_does_not_begin_it` | — | done |
 | RAD-06 | Save mode: the modem is off and Wi-Fi is off; switching cellular on or off by hand, or Wi-Fi on, is refused while it lasts | `test_save_mode_switches_the_modem_off_and_wifi_off_and_refuses_the_opposite` | — | done |
-| RAD-07 | A stranger's radio message is dropped outside the emergency and stored unread during it | `test_a_stranger_is_dropped_outside_the_emergency_and_heard_during_it` | — | done |
+| RAD-07 | A stranger's radio message is stored unread outside the emergency and during it (D-90) | `test_a_stranger_is_heard_outside_the_emergency_and_during_it` | — | done |
 | RAD-08 | A stranger can be answered during it | `test_a_stranger_can_be_answered_during_the_emergency` | — | done |
 | RAD-09 | The SOS text never goes on the radio; without a network it waits in the queue and the emergency goes on | `test_the_sos_text_never_goes_on_the_radio_and_waits_while_there_is_no_network` | — | done |
-| RAD-10 | Ending the SOS asks the host to stop the radio, ends save mode, and closes the door to strangers again | `test_ending_the_sos_stops_the_radio_ends_save_mode_and_closes_the_door_again` | — | done |
+| RAD-10 | Ending the SOS asks the host to stop the radio and ends save mode | `test_ending_the_sos_stops_the_radio_and_ends_save_mode` | — | done |
 | RAD-11 | Cellular that the child had switched off stays off in the emergency, a search switches it on, and it is off again after the emergency | `test_cellular_that_the_child_switched_off_stays_off_until_a_search_and_is_off_after` | — | done |
 | RAD-12 | A radio that does not start ends the emergency and gives cellular back | `test_a_radio_that_does_not_start_ends_the_emergency` | — | done |
 | RAD-13 | The chip stays awake while the radio runs without a contact (its supply is never cut, D-79) | `test_the_radio_chip_stays_awake_while_the_radio_runs_without_a_contact` | — | done |

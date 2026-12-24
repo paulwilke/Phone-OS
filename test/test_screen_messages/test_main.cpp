@@ -324,7 +324,11 @@ void test_a_radio_message_is_answered_over_the_radio() {
   closed.rig.poll();
   closed.draw();
   closed.key(Key::Select);
-  TEST_ASSERT_TRUE(closed.screen.softKeys().action.empty());       // a radio contact is not in the book
+  TEST_ASSERT_EQUAL_STRING("Reply", closed.screen.softKeys().action.c_str());   // the radio runs: whoever wrote (D-90)
+  closed.rig.core.setRadio(nullptr);
+  closed.rig.poll();
+  closed.draw();
+  TEST_ASSERT_TRUE(closed.screen.softKeys().action.empty());       // without the radio there is no way to answer
 }
 
 void test_a_missed_call_can_be_called_back_when_the_number_may_be_called() {

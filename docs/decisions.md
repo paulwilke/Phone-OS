@@ -696,7 +696,7 @@ Consequences: `device/MeshCoreRadio.cpp` (`getAirtimeBudgetFactor` returns 20). 
 Verified: host-tested: the SOS text is cellular-only and never on the radio (`test_emergency_radio`, `test_messaging`), the radio page's note on Europe in three languages (`test_screen_radio`); compiled: the airtime factor 20; not verified on the device
 
 ## D-62: The radio's emergency lasts until the SOS is ended; anybody may write during it; save mode comes back with it
-Date: 2026-11-03   Status: decided; the part "save mode: radio only, cellular off" superseded by D-64
+Date: 2026-11-03   Status: decided; the part "save mode: radio only, cellular off" superseded by D-64; the part "outside it, only `[radio] peer` may write" superseded by D-90
 Decided by: agent (confirmed by owner on 2026-11-03)
 
 Context: D-59 makes the radio an emergency path that becomes active when the SOS is used without a mobile network and lets strangers write then. It left open when the emergency ends, who may write outside it, and what becomes of save mode, which D-1 took out of 4.0 to come back with the radio.
@@ -1028,3 +1028,14 @@ Decision: A radio message goes back to the page it was written from: the radio p
 Reason: The radio is there for a conversation (D-61), and the radio page is where the contact and the way to write again are.
 Consequences: `src/ui/screens/ComposeScreen.cpp`, [screen-compose.md](ui/screen-compose.md), open point 54.
 Verified: host-tested (`test_screen_compose`); not verified on the device
+
+## D-90: While the radio runs, anybody in range may write and be answered
+Date: 2026-12-24   Status: decided
+Decided by: owner (2026-12-24: in an emergency one wants to see everybody and not only the entered radio contacts, because then somebody is needed; the radio is for a larger problem, needs an introduction anyway and may differ from the ordinary phone); agent (that the rule holds whenever the radio runs, and that everybody can be answered without the free-text switch)
+
+Context: D-62 let anybody write only during the radio's emergency, that is after an SOS without a mobile network; outside it only `[radio] peer` was heard. In the first trial on the device the owner switched the radio on from the radio page, wrote to a second device and got its confirmation, and the answers never appeared: the log said "Radio message dropped: sender not the configured radio peer (...), no radio peer is configured". The sender had been told "delivered", because MeshCore confirms a message before the application sees it.
+Options: Keep the rule of D-62 (an answer is lost without a word and the sender believes it arrived). Accept the configured peer and whoever was written to (a stranger who calls first is still not heard). Accept anybody whenever the radio runs.
+Decision: The third. Every radio message is stored, shown and can be answered while the radio runs; a contact on the radio page can be written to whatever the free-text switch says (without it the compose page offers the short texts). `[radio] peer` no longer decides who may write. The parents' switch `features.radio` (off by default) stays the gate: without it the radio never starts.
+Reason: The owner's. Somebody who switched the radio on needs whoever answers.
+Consequences: Where the parents allowed the radio, a stranger in range can write to the child, and the child to the stranger, from the moment the radio is switched on, also without an SOS. Many messages from strangers can push older ones out of the history. `src/app/Messaging`, `DropLog` and `LogLevel` (the drop line is gone), the radio page and the messages, their tests, the scenario `radio-anybody` (in place of `radio-peer` and `radio-no-peer`), [messaging.md](core/messaging.md), [emergency-radio.md](core/emergency-radio.md).
+Verified: host-tested (`test_messaging`, `test_emergency_radio`, `test_screen_radio`, `test_screen_messages`, the scenarios); not verified on the device

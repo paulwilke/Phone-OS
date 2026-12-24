@@ -1,7 +1,7 @@
 #pragma once
 
 // The log lines for what the device turns away: a text or a call from somebody who is not in the contact
-// book, and a radio message from somebody who is not the configured peer. Each is logged, on every log
+// book. Each is logged, on every log
 // level, because the parents must be able to see that something knocked (docs/core/log-level.md); but a flood
 // must not fill the card, so:
 //
@@ -10,8 +10,7 @@
 //     last 10 minutes)"), written by tick() or by the next drop, whichever comes first. The summary is a
 //     line too: the next first line of that sender comes ten minutes after it;
 //   * a sender is its number in canonical form, so one number written three ways is one sender; a sender
-//     that is not a number (a name, a short code) is one sender by its text; a radio name is a sender of
-//     its own kind, so a radio node that is called like an SMS sender is not the same;
+//     that is not a number (a name, a short code) is one sender by its text;
 //   * the first line carries the **text** of a dropped message (the first 120 characters, control
 //     characters replaced by a space, nothing else of the message), so that the parents can read a
 //     balance, a tariff or a PIN notice the network sent. A call has no text, and a message without text
@@ -44,8 +43,6 @@ public:
   void smsDropped(const std::string& sender, const std::string& text, const char* countryCode);
   // A call from somebody who is not in the contact book (no text); an empty number is a withheld one.
   void callRejected(const std::string& number, const char* countryCode);
-  // A radio message from a node that is not the configured peer ("" when none is configured).
-  void radioDropped(const std::string& name, const std::string& text, const std::string& configuredPeer);
 
   // Writes the summaries whose ten minutes are over. Called regularly; cheap.
   void tick();

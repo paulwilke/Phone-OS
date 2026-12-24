@@ -93,9 +93,9 @@ void RadioScreen::keepInView(const Rect& area) {
   while (first_ < selected_ && selected_ >= first_ + std::max<size_t>(1, fitting(first_, rowsArea(area).h))) ++first_;
 }
 
-// During the radio's emergency the child may answer whoever wrote (D-62), whatever the free-text switch says; the
-// compose page then offers the short texts.
-bool RadioScreen::writable() const { return context().app.profile().freeText || state().emergencyRadio; }
+// While the radio runs, everybody it hears can be written to (D-90), whatever the free-text switch says; without
+// that switch the compose page offers the short texts.
+bool RadioScreen::writable() const { return context().app.profile().freeText || state().radioAttached; }
 
 void RadioScreen::draw(Display& display, const Rect& area) {
   measure(area);

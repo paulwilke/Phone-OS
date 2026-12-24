@@ -544,75 +544,29 @@ void test_an_incoming_radio_message_is_stored() {
   TEST_ASSERT_EQUAL(0, r.haptic.played().size());               // a radio message does not vibrate (it never did)
 }
 
-// ---- only the configured peer may write over the radio -----------------------------------------------------------
+// ---- anybody in range may write over the radio (D-90) ----------------------------------------------------------
 
-void test_a_radio_message_from_the_configured_peer_is_stored_and_counted_unread() {
-  Rig r(withRadio());
-  r.radioUp("Node One");
-  r.radio.deliver("Node One", "On our way", 0);
-  r.messaging.poll();
-  TEST_ASSERT_EQUAL(1, r.store.count());
-  TEST_ASSERT_EQUAL(1, r.store.unread());
+void test_a_radio_message_from_anybody_is_stored_and_counted_unread() {
+  for (const char* configured : {"", "Node One"}) {                 // [radio] peer does not decide who may write
+    Rig r(ProfileBuilder().radio(true).radioPeer(configured).build());
+    r.radioUp("Node One");
+    r.radio.addPeer("Node Two", true, 0);
+    r.radio.deliver("Node One", "On our way", 0);
+    r.radio.deliver("Node Two", "Do you need help?", 0);
+    r.messaging.poll();
+    TEST_ASSERT_EQUAL(2, r.store.count());
+    TEST_ASSERT_EQUAL(2, r.store.unread());
+    TEST_ASSERT_EQUAL(0, r.haptic.played().size());
+    TEST_ASSERT_FALSE(r.log.contains("dropped"));
+  }
 }
 
-void test_a_radio_message_from_another_name_is_dropped_like_a_strangers_text() {
-  Rig r(withRadio());
-  r.radioUp("Node One");
-  r.radio.addPeer("Node Two", true, 0);
-  r.radio.deliver("Node Two", "Meet me at the gate", 0);
-  r.messaging.poll();
-  TEST_ASSERT_EQUAL(0, r.store.count());
-  TEST_ASSERT_EQUAL(0, r.store.unread());
-  TEST_ASSERT_EQUAL(0, r.haptic.played().size());
-  TEST_ASSERT_TRUE(r.log.contains("Radio message dropped: sender not the configured radio peer (Node Two): Meet me at the gate"));
-  TEST_ASSERT_TRUE(loglevel::classify("Radio message dropped: sender not the configured radio peer (Node Two): Meet me at the gate") ==
-                   loglevel::Importance::Always);
-}
-
-void test_with_no_radio_peer_configured_no_radio_message_is_accepted() {
-  Rig r(ProfileBuilder().radio(true).build());
+void test_a_profile_without_the_radio_stores_no_radio_message() {
+  Rig r(ProfileBuilder().radio(false).build());
   r.radioUp("Node One");
   r.radio.deliver("Node One", "Hello", 0);
   r.messaging.poll();
   TEST_ASSERT_EQUAL(0, r.store.count());
-  TEST_ASSERT_EQUAL(0, r.store.unread());
-  TEST_ASSERT_TRUE(r.log.contains("no radio peer is configured: Hello"));
-}
-
-void test_a_flood_from_another_radio_name_is_one_line_and_one_summary_and_the_peer_still_gets_through() {
-  Rig r(withRadio());
-  r.radioUp("Node One");
-  r.radio.addPeer("Intruder", true, 0);
-  for (int i = 0; i < 50; ++i) {
-    r.radio.deliver("Intruder", "noise " + std::to_string(i), 0);
-    r.messaging.poll();
-    r.clock.advanceSeconds(2);
-  }
-  r.radio.deliver("Node One", "still here", 0);
-  r.messaging.poll();
-  TEST_ASSERT_EQUAL(1, r.store.count());                                  // the peer's message, and only that
-  TEST_ASSERT_EQUAL_STRING("still here", r.at(0).text);
-  TEST_ASSERT_EQUAL(1, r.log.entries().size());
-  TEST_ASSERT_TRUE(r.log.contains("(Intruder): noise 0"));
-  r.clock.advanceSeconds(DropLog::kWindowSeconds);
-  r.drops.tick();
-  TEST_ASSERT_TRUE(r.log.contains("(Intruder) ... (49 more in the last 10 minutes)"));
-}
-
-// The name is compared as the radio reports it, character for character: the configured name in another
-// case, or with a space, is another sender. (A name can be spoofed within range: docs/core/messaging.md.)
-void test_the_peer_name_is_compared_exactly_and_the_case_is_the_radios() {
-  Rig r(withRadio());
-  r.radioUp("Node One");
-  for (const char* name : {"node one", "NODE ONE", "Node One ", " Node One", "Node  One", "Node One2", "Node"}) {
-    r.radio.addPeer(name, true, 0);
-    r.radio.deliver(name, "hi", 0);
-    r.messaging.poll();
-  }
-  TEST_ASSERT_EQUAL(0, r.store.count());
-  r.radio.deliver("Node One", "hi", 0);
-  r.messaging.poll();
-  TEST_ASSERT_EQUAL(1, r.store.count());
 }
 
 void test_an_explicit_radio_send() {
@@ -951,11 +905,8 @@ int main() {
   RUN_TEST(test_a_profile_without_the_radio_never_sends_by_radio);
   RUN_TEST(test_a_profile_without_the_radio_ignores_incoming_radio_messages);
   RUN_TEST(test_an_incoming_radio_message_is_stored);
-  RUN_TEST(test_a_radio_message_from_the_configured_peer_is_stored_and_counted_unread);
-  RUN_TEST(test_a_radio_message_from_another_name_is_dropped_like_a_strangers_text);
-  RUN_TEST(test_with_no_radio_peer_configured_no_radio_message_is_accepted);
-  RUN_TEST(test_a_flood_from_another_radio_name_is_one_line_and_one_summary_and_the_peer_still_gets_through);
-  RUN_TEST(test_the_peer_name_is_compared_exactly_and_the_case_is_the_radios);
+  RUN_TEST(test_a_radio_message_from_anybody_is_stored_and_counted_unread);
+  RUN_TEST(test_a_profile_without_the_radio_stores_no_radio_message);
   RUN_TEST(test_an_explicit_radio_send);
   RUN_TEST(test_a_radio_message_is_marked_confirmed);
   RUN_TEST(test_a_radio_message_without_confirmation_says_so);
