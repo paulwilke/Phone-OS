@@ -16,7 +16,7 @@ Code: `src/ui/screens/MessageListScreen.{h,cpp}`; tests in `test/test_screen_mes
 
 **Names** too long for the line are shortened with "..." inside the line; a number never is.
 
-**Reply** is offered for a message that came in from a contact — or from anybody where the profile allows free recipients (`freeText`) — and goes over the radio if it came by radio; it leaves the peer in the session and opens the compose page. **Call back** is offered for an entry of the device about a number the child may call (a missed call) and dials through the core. Nothing is offered for an outgoing message, or for a stranger where free recipients are off.
+**Reply** is offered for a message that came in from a contact — or from anybody where the profile allows free recipients (`freeText`) — and goes over the radio if it came by radio; a radio message can be answered whoever sent it while the radio runs (D-90); it leaves the peer in the session and opens the compose page. **Call back** is offered for an entry of the device about a number the child may call (a missed call) and dials through the core. Nothing is offered for an outgoing message, or for a stranger where free recipients are off.
 
 **Delete** asks first. Keep returns to where it came from; deleting returns to the list and keeps the selection inside it. The history is a record, not the queue: deleting a message that still waits to be sent does not cancel its sending (the core's rule, pinned here too).
 

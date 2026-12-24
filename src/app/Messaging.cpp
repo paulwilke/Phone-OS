@@ -100,24 +100,13 @@ void Messaging::handleSms(const SmsMessage& sms) {
 
 // A profile without the radio gets no radio messages in the history either: otherwise a
 // simulator that always attaches the radio would behave differently from the device, which starts
-// it only when the profile allows. **Only the configured peer may write** (`[radio] peer`): a message
-// from any other name is dropped like a stranger's text (logged, counted for the summary, never stored
-// and never unread), and with no peer configured no radio message is accepted. **During the radio's
-// emergency (D-62) the rule is off**: a message from anybody is stored unread, so that the child can read
-// and answer a stranger in range. The name is compared as
-// the radio reports it, exactly: the radio's name for a sender can be spoofed within range, and that is
-// what this rule trusts (docs/core/messaging.md).
+// it only when the profile allows. **Anybody in range may write** (D-90): the radio runs only when the
+// parents allowed it and somebody switched it on, and then whoever answers counts. The name is the one the
+// radio reports; anybody within range can give any name (docs/core/messaging.md).
 void Messaging::handleRadio() {
   if (radio_ == nullptr || !profile_.radioAllowed) return;
   RadioMessage msg;
-  while (radio_->poll(msg)) {
-    const bool emergency = emergency_ != nullptr && emergency_->active();
-    if (!emergency && (profile_.radioPeer.empty() || msg.peer != profile_.radioPeer)) {
-      drops_.radioDropped(msg.peer, msg.text, profile_.radioPeer);
-      continue;
-    }
-    record(MsgSource::Radio, MsgDir::In, msg.peer, msg.text);
-  }
+  while (radio_->poll(msg)) record(MsgSource::Radio, MsgDir::In, msg.peer, msg.text);
 }
 
 void Messaging::handleSendFailures(bool& activity) {

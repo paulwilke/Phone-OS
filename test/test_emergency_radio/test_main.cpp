@@ -148,13 +148,13 @@ void test_save_mode_switches_the_modem_off_and_wifi_off_and_refuses_the_opposite
   TEST_ASSERT_FALSE(d.core.state().cellularEnabled);
 }
 
-void test_a_stranger_is_dropped_outside_the_emergency_and_heard_during_it() {
+void test_a_stranger_is_heard_outside_the_emergency_and_during_it() {
   Device d;
   d.hostStartsRadio();
   d.radio.addPeer("Stranger", false, 0);
   d.radio.deliver("Stranger", "Do you need help?", 1);
   d.run(1);
-  TEST_ASSERT_EQUAL(0, d.core.state().unread);        // only [radio] peer may write
+  TEST_ASSERT_EQUAL(1, d.core.state().unread);        // the radio runs: anybody may write (D-90)
 
   d.noNetwork();
   d.run(1);
@@ -163,7 +163,7 @@ void test_a_stranger_is_dropped_outside_the_emergency_and_heard_during_it() {
   d.radio.deliver("Stranger", "Do you need help?", 2);
   d.radio.deliver("Node One", "Where are you?", 3);
   d.run(1);
-  TEST_ASSERT_EQUAL(2, d.core.state().unread);
+  TEST_ASSERT_EQUAL(3, d.core.state().unread);
   const Message& first = d.core.history().at(d.core.history().count() - 2);
   TEST_ASSERT_TRUE(first.source == MsgSource::Radio);
   TEST_ASSERT_EQUAL_STRING("Stranger", first.peer);
@@ -273,7 +273,7 @@ void test_the_device_may_sleep_while_the_modem_is_off_during_the_emergency() {
   TEST_ASSERT_FALSE(d.core.poll(false, 10000).cpuMaySleep);  // while it searches it is awake, as without a network
 }
 
-void test_ending_the_sos_stops_the_radio_ends_save_mode_and_closes_the_door_again() {
+void test_ending_the_sos_stops_the_radio_and_ends_save_mode() {
   Device d;
   d.hostStartsRadio();
   d.radio.addPeer("Stranger", false, 0);
@@ -293,6 +293,7 @@ void test_ending_the_sos_stops_the_radio_ends_save_mode_and_closes_the_door_agai
   TEST_ASSERT_TRUE(d.core.setCellularEnabled(true));
   TEST_ASSERT_TRUE(d.logged("Emergency radio off"));
 
+  d.core.setRadio(nullptr);                            // the host stopped the radio: nothing is heard any more
   d.radio.deliver("Stranger", "Hello again", 5);
   d.run(1);
   TEST_ASSERT_EQUAL(0, d.core.state().unread);
@@ -382,7 +383,7 @@ int main() {
   RUN_TEST(test_with_the_radio_not_allowed_nothing_of_it_happens);
   RUN_TEST(test_the_reply_to_a_query_does_not_begin_it);
   RUN_TEST(test_save_mode_switches_the_modem_off_and_wifi_off_and_refuses_the_opposite);
-  RUN_TEST(test_a_stranger_is_dropped_outside_the_emergency_and_heard_during_it);
+  RUN_TEST(test_a_stranger_is_heard_outside_the_emergency_and_during_it);
   RUN_TEST(test_a_stranger_can_be_answered_during_the_emergency);
   RUN_TEST(test_the_sos_text_never_goes_on_the_radio_and_waits_while_there_is_no_network);
   RUN_TEST(test_a_search_on_demand_that_finds_a_network_lets_the_sos_text_out_by_sms);
@@ -390,7 +391,7 @@ int main() {
   RUN_TEST(test_timer_zero_never_searches_by_itself_and_the_control_still_does);
   RUN_TEST(test_the_search_control_does_nothing_outside_the_emergency);
   RUN_TEST(test_the_device_may_sleep_while_the_modem_is_off_during_the_emergency);
-  RUN_TEST(test_ending_the_sos_stops_the_radio_ends_save_mode_and_closes_the_door_again);
+  RUN_TEST(test_ending_the_sos_stops_the_radio_and_ends_save_mode);
   RUN_TEST(test_cellular_that_the_child_switched_off_stays_off_until_a_search_and_is_off_after);
   RUN_TEST(test_a_radio_that_does_not_start_ends_the_emergency);
   RUN_TEST(test_the_radio_chip_stays_awake_while_the_radio_runs_without_a_contact);

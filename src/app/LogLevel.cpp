@@ -13,7 +13,7 @@ namespace {
 const char* const kAlways[] = {"command", "remote query", "sos",      "quiet hours", "restart",
                                "firmware", "shutdown",     "config",   "web:",
                                "not in the contact book", "number withheld",
-                               "not the configured radio peer", "wi-fi: link", "wi-fi: event", "wi-fi: connected",
+                               "wi-fi: link", "wi-fi: event", "wi-fi: connected",
                                "wi-fi: switched itself off", "memory:"};
 
 const char* const kError[] = {"failed", "rejected",        "not found", "not responding", "error",

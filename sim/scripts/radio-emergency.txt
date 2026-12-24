@@ -3,18 +3,18 @@
 # switches save mode on (the modem is off, Wi-Fi off, D-67); anybody may write during it and is shown, the SOS
 # text is kept off the radio (D-61) and goes by SMS when a search (the timer, `[radio] cellular_retry`, off by
 # default, 1 minute on this card; the radio page's control) finds a network; the one key "End SOS" ends it: the radio stops, cellular is
-# back as it was, and only the radio peer may write again.
+# back as it was.
 advance 5s
 check radio no
 check emergency-radio no
 
-# A stranger cannot write when the radio runs in normal use: only [radio] peer may.
+# Whenever the radio runs, a stranger may write (D-90), also outside the emergency.
 radio start
 advance 2s
 radio peer Stranger
 radio msg Stranger Hello from the road
 advance 1s
-check unread 0
+check unread 1
 check radio yes
 
 # An SOS with a network is the usual one: no emergency of the radio.
@@ -36,7 +36,7 @@ check emergency-radio yes
 check cellular off
 radio msg Stranger Hello from the road
 advance 1s
-check unread 1
+check unread 2
 
 # The text of the SOS waits for the network and is not sent on the radio. The timer (1 minute on this card) switches the
 # modem on to search; it finds nothing and the modem is off again after the window of 90 seconds. (A key now and
@@ -64,7 +64,7 @@ check cellular on
 check emergency-radio yes
 check radio yes
 
-# The child ends the SOS: the radio stops, cellular is back as it was, the stranger is dropped again.
+# The child ends the SOS: the radio stops, cellular is back as it was; the radio switched on again hears the stranger.
 key select
 advance 2s
 check emergency-radio no
@@ -75,4 +75,4 @@ advance 2s
 radio peer Stranger
 radio msg Stranger Are you still there
 advance 1s
-check unread 1
+check unread 3

@@ -178,11 +178,10 @@ void test_no_line_is_ever_dropped_by_a_log_level() {
     r.profile.logLevel = loglevel::parse(level);
     r.drops.smsDropped(kStranger, "text", kCountry);
     r.drops.callRejected("+4917012345678", kCountry);
-    r.drops.radioDropped("Node Two", "hi", "Node One");
     r.drops.smsDropped(kStranger, "text", kCountry);
     r.now += DropLog::kWindowSeconds;
     r.drops.tick();
-    TEST_ASSERT_EQUAL_MESSAGE(4, r.lines(), level);                   // three first lines and a summary
+    TEST_ASSERT_EQUAL_MESSAGE(3, r.lines(), level);                   // two first lines and a summary
     for (size_t i = 0; i < r.lines(); ++i) TEST_ASSERT_TRUE_MESSAGE(loglevel::classify(r.line(i).c_str()) == loglevel::Importance::Always, r.line(i).c_str());
   }
 }

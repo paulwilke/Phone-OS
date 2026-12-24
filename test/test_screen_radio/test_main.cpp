@@ -225,24 +225,18 @@ void test_radio_off_asks_for_a_restart() {
 
 // ---- the contacts -------------------------------------------------------------------------------------------------
 
-void test_a_contact_is_written_to_only_where_the_child_may_choose_any_recipient() {
-  Page without(allowed(false));
-  without.radioRuns();
-  without.down(1);
-  TEST_ASSERT_TRUE(without.says("Node One", FontSize::Text, true));
-  TEST_ASSERT_TRUE(without.screen.softKeys().action.empty());
-  TEST_ASSERT_FALSE(without.screen.handle(Input::pressed(Key::Select)));
-  TEST_ASSERT_EQUAL(0, without.rig.nav.calls.size());
-  TEST_ASSERT_EQUAL(0, without.rig.session.recipient.size());
-
-  Page with(allowed(true));
-  with.radioRuns();
-  with.down(1);
-  TEST_ASSERT_EQUAL_STRING("Write", with.screen.softKeys().action.c_str());
-  TEST_ASSERT_TRUE(with.screen.handle(Input::pressed(Key::Select)));
-  TEST_ASSERT_TRUE(with.rig.nav.opened(screen::kCompose));
-  TEST_ASSERT_EQUAL_STRING("Node One", with.rig.session.recipient.c_str());
-  TEST_ASSERT_TRUE(with.rig.session.viaRadio);
+void test_a_contact_can_be_written_to_with_and_without_free_text() {
+  for (const bool freeText : {false, true}) {                      // the radio runs: everybody it hears (D-90)
+    Page page(allowed(freeText));
+    page.radioRuns();
+    page.down(1);
+    TEST_ASSERT_TRUE(page.says("Node One", FontSize::Text, true));
+    TEST_ASSERT_EQUAL_STRING("Write", page.screen.softKeys().action.c_str());
+    TEST_ASSERT_TRUE(page.screen.handle(Input::pressed(Key::Select)));
+    TEST_ASSERT_TRUE(page.rig.nav.opened(screen::kCompose));
+    TEST_ASSERT_EQUAL_STRING("Node One", page.rig.session.recipient.c_str());
+    TEST_ASSERT_TRUE(page.rig.session.viaRadio);
+  }
 }
 
 void test_a_long_name_is_shortened_inside_its_row() {
@@ -368,7 +362,7 @@ int main(int, char**) {
   RUN_TEST(test_the_control_that_checks_the_mobile_network_is_offered_during_the_emergency_only);
   RUN_TEST(test_during_the_emergency_a_contact_can_be_written_to_without_free_text);
   RUN_TEST(test_radio_off_asks_for_a_restart);
-  RUN_TEST(test_a_contact_is_written_to_only_where_the_child_may_choose_any_recipient);
+  RUN_TEST(test_a_contact_can_be_written_to_with_and_without_free_text);
   RUN_TEST(test_a_long_name_is_shortened_inside_its_row);
   RUN_TEST(test_many_contacts_scroll_with_the_focus_and_the_last_can_be_reached);
   RUN_TEST(test_selection_stops_at_the_first_row);

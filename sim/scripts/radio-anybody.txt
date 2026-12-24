@@ -1,0 +1,22 @@
+# While the radio runs, anybody in range may write and is shown (D-90), whether or not the name is the one
+# configured as [radio] peer ("NodeOne" on this card). The switch for the radio stays the parents'.
+advance 5s
+radio start
+advance 2s
+radio peer NodeOne
+radio peer Stranger
+advance 1s
+check unread 0
+
+radio msg NodeOne On our way
+advance 1s
+check unread 1
+key inbox
+check screen messages
+say On our way
+key home
+
+radio msg Stranger Do you need help?
+advance 1s
+check unread 2
+fails check log-has dropped
