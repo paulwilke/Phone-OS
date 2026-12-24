@@ -1281,6 +1281,65 @@ void test_restart_after_restart_with_a_rejected_pin_never_sends_it_again() {
   TEST_ASSERT_EQUAL(1, r.countPrefix("AT+CPIN=\""));
 }
 
+// ---- switched off while it starts ------------------------------------------------------------------------------
+
+// Until 2026-12-24 the start went on over the switching off: the modem came to Ready and refused every text and
+// call until the device restarted, because it still counted as being switched off.
+void test_a_modem_switched_off_while_it_starts_goes_off_and_can_be_started_again() {
+  // Before the first question, during it, between the questions, and after the power key was pressed.
+  for (uint32_t after : {0u, 200u, 600u, 2000u, 5000u, 5800u, 8000u, 13000u}) {
+    Rig r;
+    Script().apply(r.t);
+    r.t.setCold(true);                 // it does not answer before the power key is pressed
+    r.driver.begin();
+    r.run(after);
+    r.driver.shutdown();
+    TEST_ASSERT_TRUE_MESSAGE(r.runTo(ModemState::Off, 15000), std::to_string(after).c_str());
+    TEST_ASSERT_FALSE(r.t.powered());
+    r.run(60000);                      // and it stays off
+    TEST_ASSERT_TRUE(r.driver.state() == ModemState::Off);
+
+    TEST_ASSERT_TRUE_MESSAGE(r.start(), std::to_string(after).c_str());
+    TEST_ASSERT_TRUE(r.driver.sendSms("+491701111111", "ok"));
+  }
+}
+
+// The modem restarts by itself while it is being switched off: the restart takes the running command with it, and
+// the switching off must not be forgotten.
+void test_a_restart_while_the_modem_is_switched_off_does_not_bring_it_back() {
+  // Before AT+CPOF was sent (another command is running), and while its answer is awaited.
+  for (const bool sent : {false, true}) {
+    Rig r;
+    Script s;
+    if (!sent) s.silent = "AT+CSQ";
+    s.apply(r.t);
+    r.t.clearReplies("AT+CPOF");
+    r.t.silence("AT+CPOF");
+    r.driver.begin();
+    if (sent) {
+      TEST_ASSERT_TRUE(r.runTo(ModemState::Ready));
+      r.run(5000);
+    } else {
+      for (int i = 0; i < 400 && r.count("AT+CSQ") == 0; ++i) r.run(50);
+      TEST_ASSERT_EQUAL(1, r.count("AT+CSQ"));
+    }
+    r.driver.shutdown();
+    r.run(200);
+    TEST_ASSERT_EQUAL(sent ? 1 : 0, r.count("AT+CPOF"));
+    TEST_ASSERT_FALSE(r.driver.state() == ModemState::Off);
+    r.t.restart();
+    TEST_ASSERT_TRUE(r.runTo(ModemState::Off, 15000));
+    TEST_ASSERT_FALSE(r.t.powered());
+    r.run(60000);
+    TEST_ASSERT_TRUE(r.driver.state() == ModemState::Off);
+
+    r.t.clearReplies("AT+CSQ");
+    r.t.reply("AT+CSQ", {"+CSQ: 23,99"});
+    TEST_ASSERT_TRUE(r.start());
+    TEST_ASSERT_TRUE(r.driver.sendSms("+491701111111", "ok"));
+  }
+}
+
 // ---- the log ---------------------------------------------------------------------------------------------------
 
 // The host applies the log level to what the driver reports, by the words in the line. The lines that
@@ -1399,6 +1458,8 @@ int main(int, char**) {
   RUN_TEST(test_a_restart_during_registration_is_counted);
   RUN_TEST(test_after_a_restart_an_accepted_pin_is_sent_once_more);
   RUN_TEST(test_restart_after_restart_with_a_rejected_pin_never_sends_it_again);
+  RUN_TEST(test_a_modem_switched_off_while_it_starts_goes_off_and_can_be_started_again);
+  RUN_TEST(test_a_restart_while_the_modem_is_switched_off_does_not_bring_it_back);
   RUN_TEST(test_the_log_lines_carry_the_words_that_keep_them_on_the_right_level);
   RUN_TEST(test_the_log_is_polled_once_per_line_and_is_bounded);
   return UNITY_END();

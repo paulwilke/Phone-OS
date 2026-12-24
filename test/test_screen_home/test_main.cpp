@@ -376,6 +376,14 @@ void test_in_school_time_the_phone_tile_says_until_when_and_stays_home() {
   TEST_ASSERT_FALSE(rig.core.state().callActive);
 }
 
+void test_in_school_time_the_phone_tile_opens_when_112_is_in_the_contact_book() {
+  DeviceRig rig(ProfileBuilder().childName("Alex").schoolTime("tue", "14:00", "15:00").contact("112", "Emergency call", false).build());
+  HomeScreen home(rig.context());
+  rig.poll();
+  home.handle(Input::pressed(Key::Select));
+  TEST_ASSERT_TRUE(rig.nav.opened(screen::kPhone));
+}
+
 void test_in_school_time_the_other_tiles_work_and_the_sos_opens_with_its_warning() {
   DeviceRig rig(inSchool());
   HomeScreen home(rig.context());
@@ -714,6 +722,7 @@ int main(int, char**) {
   RUN_TEST(test_the_sos_tile_begins_the_emergency_and_opens_its_page);
   RUN_TEST(test_the_back_key_locks_and_a_typed_character_is_not_used);
   RUN_TEST(test_in_school_time_the_phone_tile_says_until_when_and_stays_home);
+  RUN_TEST(test_in_school_time_the_phone_tile_opens_when_112_is_in_the_contact_book);
   RUN_TEST(test_in_school_time_the_other_tiles_work_and_the_sos_opens_with_its_warning);
   RUN_TEST(test_after_school_time_the_phone_tile_opens_again);
   RUN_TEST(test_the_inbox_tile_shows_how_many_are_unread_and_nothing_when_none);

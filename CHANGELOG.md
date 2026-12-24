@@ -2,6 +2,16 @@
 
 Each release names what changed for the people who use the device, what was removed and what is not verified. "Host-tested" means a test under `pio test -e native` or a Python or Node test; "compiled" means only built; "verified on the device" means seen on the real hardware, as the "Verified" line of the decision in [docs/decisions.md](docs/decisions.md) records it with a date. An entry says what was known at its release; what was seen on the device later is in those lines. The notes of a release are in `docs/release-<major>.<minor>.md`.
 
+## 4.4.1
+
+Four small corrections to 4.4.0 (D-98). Host-tested and compiled; not verified on the device.
+
+- **An answer goes to who wrote the message on show.** A text that arrived while another one was open took its place, and **Reply** went to the new sender.
+- **An SOS always finds a place among the waiting texts.** Eight texts of the child waiting for a network kept the text of an SOS out. It has places of its own now and leaves first.
+- **112 can be called in school time too**, when the parents have entered it as a contact (or as a call button). Every other call stays refused in school time. **If it is not entered, 112 cannot be called at all**, as before: only entered numbers are called. Please enter it, and never call it to try.
+- **The modem no longer stays dead** when it is switched off while it starts (this happened only with the emergency radio on).
+- **Leave the emergency radio off** (**Basics**, `[features] radio`, off by default). With it on, known faults remain: "Radio off (restart)" loses an SOS text that waits for a network, a text can reach a radio contact instead of the parent, and an SOS ended too early can leave the mobile network off.
+
 ## 4.4.0
 
 The book reader, books over the parents' page, and the parents' page that stays reachable in the home network. Host-tested and compiled. On 2026-12-22 the owner tried test builds of this version on the device: the reader, adding, replacing and deleting books, and the page in the home network worked. What was not seen on the device is said below and in [docs/release-4.4.md](docs/release-4.4.md).

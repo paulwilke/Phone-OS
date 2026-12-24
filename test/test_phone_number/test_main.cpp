@@ -42,6 +42,12 @@ void test_another_country_code_completes_national_numbers() {
   TEST_ASSERT_EQUAL_STRING("+491701111111", norm("0170 1111111", "").c_str());
 }
 
+void test_112_is_the_emergency_number_in_any_spelling_and_nothing_else_is() {
+  for (const char* yes : {"112", "1 1 2", "1-1-2"}) TEST_ASSERT_TRUE_MESSAGE(phone::isEmergencyNumber(yes), yes);
+  for (const char* no : {"", "11", "1122", "110", "+112", "0112", "+49112", "+491701111111", "SOS"}) TEST_ASSERT_FALSE_MESSAGE(phone::isEmergencyNumber(no), no);
+  TEST_ASSERT_FALSE(phone::isEmergencyNumber(nullptr));
+}
+
 void test_short_codes_stay_as_they_are() {
   TEST_ASSERT_EQUAL_STRING("110", norm("110").c_str());
   TEST_ASSERT_EQUAL_STRING("112", norm("112").c_str());
@@ -173,6 +179,7 @@ int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_every_notation_of_a_number_gives_the_same_form);
   RUN_TEST(test_another_country_code_completes_national_numbers);
+  RUN_TEST(test_112_is_the_emergency_number_in_any_spelling_and_nothing_else_is);
   RUN_TEST(test_short_codes_stay_as_they_are);
   RUN_TEST(test_bracketed_national_prefix_after_the_country_code_is_dropped);
   RUN_TEST(test_names_and_empty_input_are_not_numbers);

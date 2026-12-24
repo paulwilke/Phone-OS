@@ -47,4 +47,8 @@ std::string dialable(const std::string& input, const char* countryCode);
 // inputs are never "the same".
 bool same(const char* a, const char* b, const char* countryCode);
 
+// The emergency number of the European Union, 112, in any spelling ("1 1 2"). It is a short code and has no country code.
+constexpr const char* kEmergencyNumber = "112";
+bool isEmergencyNumber(const char* input);
+
 }  // namespace phone

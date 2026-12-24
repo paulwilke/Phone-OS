@@ -219,6 +219,19 @@ void test_in_school_time_the_core_refuses_and_the_page_says_until_when() {
   TEST_ASSERT_TRUE(shows::text(page.rig.frame, "School time until 15:00", FontSize::Small, ScreenLayout::standard().alert, true));
 }
 
+void test_in_school_time_112_is_called_from_the_page_and_nobody_else() {
+  Page page(ProfileBuilder().childName("Alex").schoolTime("tue", "14:00", "15:00").contact("112", "Emergency call", false)
+                .callTargets({kParentOne, "112"}).build());
+  page.screen.handle(Input::pressed(Key::Select));                  // a parent: refused
+  TEST_ASSERT_EQUAL(0, page.rig.nav.calls.size());
+  page.draw();
+  TEST_ASSERT_EQUAL_STRING("School time until 15:00", page.screen.noticeLine().c_str());
+  press(page.screen, Key::Down);
+  page.screen.handle(Input::pressed(Key::Select));
+  TEST_ASSERT_TRUE(page.rig.nav.opened(screen::kCall));
+  TEST_ASSERT_EQUAL_STRING("112", page.rig.modem.callPhone().c_str());
+}
+
 void test_when_cellular_is_off_or_there_is_no_network_the_page_stays_and_says_so() {
   Page off;
   off.rig.core.setCellularEnabled(false);
@@ -336,6 +349,7 @@ int main(int, char**) {
   RUN_TEST(test_choosing_a_name_dials_it_and_opens_the_call_page);
   RUN_TEST(test_nothing_dials_until_a_row_is_chosen);
   RUN_TEST(test_in_school_time_the_core_refuses_and_the_page_says_until_when);
+  RUN_TEST(test_in_school_time_112_is_called_from_the_page_and_nobody_else);
   RUN_TEST(test_when_cellular_is_off_or_there_is_no_network_the_page_stays_and_says_so);
   RUN_TEST(test_a_tap_on_a_name_calls_it);
   RUN_TEST(test_a_tap_on_other_opens_it_and_a_tap_on_cancel_goes_back);

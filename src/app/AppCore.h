@@ -157,6 +157,7 @@ public:
   bool setDefaultVolume(int level) { return calls_.setDefaultVolume(level); }
   // Says "school time until ..." and returns true when school time is running.
   bool refuseInSchoolTime() { return calls_.refuseInSchoolTime(); }
+  bool refusePhonePageInSchoolTime() { return calls_.refusePhonePageInSchoolTime(); }
 
   // --- messages ---
   bool send(const std::string& peer, const std::string& text) { return messaging_.sendText(peer, text); }

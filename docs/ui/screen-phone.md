@@ -16,7 +16,7 @@ Only numbers the child may call: a contact, or a number a call action reaches (`
 
 ## Choosing
 
-Select or a tap on a row. A contact row asks the core to dial; **the core decides**. When it refuses — school time ("School time until 15:00"), a number that is not allowed, cellular off, no network — it says why in the notice line and the page stays. When it accepts, the call page opens. "Cancel" goes back.
+Select or a tap on a row. A contact row asks the core to dial; **the core decides**. When it refuses — school time ("School time until 15:00"), a number that is not allowed, cellular off, no network — it says why in the notice line and the page stays. In school time it accepts 112 alone (D-98). When it accepts, the call page opens. "Cancel" goes back.
 
 Soft keys: Back, the arrows, "Pick".
 

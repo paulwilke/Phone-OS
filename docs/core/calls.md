@@ -6,10 +6,12 @@ Code: `src/app/Calls.{h,cpp}`; tests in `test/test_calls/`. Pure C++17 on the mo
 
 `call(number)` applies four rules, in this order, and each refusal is a notice that says which:
 
-1. **school time**: "school time until 15:00" (`refuseInSchoolTime()` is the same question for anything else the child starts that school time forbids);
+1. **school time**, for every number but 112 ([D-98](../decisions.md)): "school time until 15:00" (`refuseInSchoolTime()` is the same question for anything else the child starts that school time forbids);
 2. the **number** must be allowed: in the contact book (any spelling of the number) or the target of a call action (`CallNotAllowed`);
 3. **cellular** must be switched on (`CellularIsOff`);
 4. the device must be **registered** (`NoNetwork`).
+
+**112** (`phone::isEmergencyNumber`) passes the first rule and no other: the parents must have it in the contact book or as a call target, and it needs the device's own mobile network. It lifts nothing, so every other call stays refused. `refusePhonePageInSchoolTime()` is the question of the home tile: the phone page opens in school time only when 112 is on it.
 
 A dial the modem then refuses leaves no call behind. The modem refuses when its voice status is `SmsOnly` (the network allows messages only) or `ImsMissing` (registered, but the IMS is not: dialling would hang the modem), and nothing is sent to it then; `call()` turns the status into a notice, `CallSmsOnly` or `CallNotReady`, with the number, so that the child sees why. A refusal is no failed call and writes no history entry. `answer()` and `hangup()` go to the modem; hanging up clears the other party.
 

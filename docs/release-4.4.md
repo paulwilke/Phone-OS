@@ -2,6 +2,8 @@
 
 Version 4.4.0 of Phone OS: the book reader, books over the parents' page, and a parents' page that stays reachable in the home network. What changed is in [../CHANGELOG.md](../CHANGELOG.md). Everything about 4.3 that this page does not change ([release-4.3.md](release-4.3.md)) stays, 4.3.4 included.
 
+**4.4.1** corrects four faults of 4.4.0 and changes nothing else: an answer goes to who wrote the message on show, an SOS always finds a place among the waiting texts, 112 can be called in school time when the parents have entered it as a contact, and the modem no longer stays dead when it is switched off while it starts ([decisions.md](decisions.md) D-98). It is host-tested and compiled, not verified on the device. Leave the emergency radio off: the known faults with it on are in the changelog.
+
 ## What changes for the parents
 
 - **A book reader the parents can switch on** (D-83). On the parents' page, Basics, **Book reader**: off by default. Switched on, the child has a tile **Books** after the restart.

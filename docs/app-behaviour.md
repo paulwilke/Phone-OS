@@ -246,6 +246,8 @@ Tests in `test/test_messaging/`.
 | MSG-66 | A queued text that cannot leave (cellular off, may not take the radio) is no work and keeps nothing awake | `test_a_text_that_cannot_leave_is_no_work` | — | done |
 | MSG-67 | Detaching the radio takes the reports it has already, marks every message still awaiting one unconfirmed with the notice and a log line, and the next radio's first report goes to its own message | `test_detaching_the_radio_takes_its_reports_and_marks_the_rest_unconfirmed` | — | done |
 | MSG-68 | Attaching the radio that is attached already changes nothing: its messages keep awaiting their reports | `test_attaching_the_same_radio_again_keeps_its_messages_awaiting_their_reports` | — | done |
+| MSG-69 | The text of an emergency has places of its own when the child's texts fill the queue, and leaves before them; the reply to a query has none (D-98) | `test_an_emergency_text_has_places_of_its_own_and_leaves_first` | — | done |
+| MSG-70 | The places for an emergency are bounded too | `test_the_places_for_an_emergency_are_bounded_too` | — | done |
 
 ## Dropped lines
 
@@ -330,6 +332,8 @@ Tests in `test/test_calls/`.
 | CAL-55 | A modem restart while dialling is a failed call with the reason "modem restarted", with the modem's line in the log | `test_a_modem_restart_while_dialling_is_reported_as_such_and_logged` | — | done |
 | CAL-56 | A modem restart in a connected call is an end, not a failure | `test_a_modem_restart_in_a_connected_call_is_an_end_not_a_failure` | — | done |
 | CAL-57 | A dial the modem refuses outright says "did not connect" | `test_a_refused_dial_with_a_code_of_refused_says_not_connected` | — | done |
+| CAL-61 | 112 in the contact book is dialled in school time too; it lifts nothing, everybody else stays refused (D-98) | `test_112_in_the_contact_book_is_dialled_in_school_time_and_lifts_nothing` | — | done |
+| CAL-62 | 112 that the parents did not enter is not dialled at any time (D-98) | `test_112_that_the_parents_did_not_enter_is_not_dialled` | — | done |
 
 ## Emergency
 
@@ -376,6 +380,7 @@ Tests in `test/test_emergency/`.
 | EME-37 | One refused text of an SOS to several is no failure, and the child is not told | `test_one_refused_text_of_several_is_no_failure_and_the_child_is_not_told` | — | done |
 | EME-38 | An SOS to several fails only when every text was refused, vibrated once | `test_the_emergency_fails_only_when_every_text_was_refused` | — | done |
 | EME-39 | A query reply goes to its asker alone, whoever is ticked for the SOS | `test_a_query_reply_still_goes_to_its_asker_alone` | — | done |
+| EME-40 | An SOS is queued although the child's texts fill the queue, and is the first to leave (D-98) | `test_an_emergency_is_sent_although_the_childs_texts_fill_the_queue` | — | done |
 
 ## Connectivity
 

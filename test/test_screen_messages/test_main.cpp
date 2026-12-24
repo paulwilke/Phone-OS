@@ -406,6 +406,62 @@ void test_deleting_from_the_message_view_returns_to_the_list_and_keep_returns_to
   TEST_ASSERT_TRUE(page.screen.mode() == MessageListScreen::Mode::List);
 }
 
+void test_a_message_that_arrives_does_not_replace_the_open_one() {
+  for (const bool drawn : {false, true}) {
+    Page page;
+    page.receive(kParentOne, "Reading this");
+    page.key(Key::Select);
+    page.rig.modem.injectSms(kGrandma, "Just came", 1);
+    page.rig.poll();
+    if (drawn) {
+      page.draw();
+      TEST_ASSERT_TRUE(page.says("Reading this", FontSize::Text));
+      TEST_ASSERT_FALSE(page.says("Just came", FontSize::Text));
+    }
+    page.key(Key::Select);                                            // Reply goes to who wrote the open one
+    TEST_ASSERT_TRUE(page.rig.nav.opened(screen::kCompose));
+    TEST_ASSERT_EQUAL_STRING(kParentOne, page.rig.session.recipient.c_str());
+    page.key(Key::Back);
+    TEST_ASSERT_TRUE(page.says("Reading this", FontSize::Text, true));  // and it is the selected one in the list
+  }
+}
+
+void test_a_message_that_arrives_is_not_the_one_delete_removes() {
+  for (const bool open : {false, true}) {
+    Page page;
+    page.receive(kParentOne, "To delete");
+    if (open) page.key(Key::Select);
+    page.letter('x');
+    page.rig.modem.injectSms(kGrandma, "Just came", 1);
+    page.rig.poll();
+    page.draw();
+    TEST_ASSERT_TRUE(page.screen.mode() == MessageListScreen::Mode::Delete);
+    page.key(Key::Select);
+    TEST_ASSERT_EQUAL(1, page.rig.core.history().count());
+    TEST_ASSERT_EQUAL_STRING("Just came", page.rig.core.history().at(0).text);
+  }
+}
+
+// The full history drops its oldest message, here the open one: the key pressed next must not reach another message.
+void test_a_key_for_an_open_message_the_history_has_dropped_reaches_no_other() {
+  for (const bool asked : {false, true}) {
+    Page page;
+    page.receive(kParentTwo, "The oldest");
+    for (size_t i = 1; i < MessageStore::kCapacity; ++i) page.receive(kParentOne, "x");
+    for (size_t i = 1; i < MessageStore::kCapacity; ++i) page.key(Key::Down);
+    page.key(Key::Select);
+    TEST_ASSERT_TRUE(page.says("The oldest", FontSize::Text));
+    if (asked) page.letter('x');
+    page.rig.nav.clear();
+    page.rig.modem.injectSms(kGrandma, "Just came", 1);
+    page.rig.poll();
+    page.key(Key::Select);
+    TEST_ASSERT_EQUAL(0, page.rig.nav.calls.size());
+    TEST_ASSERT_EQUAL(MessageStore::kCapacity, page.rig.core.history().count());
+    TEST_ASSERT_TRUE(page.screen.mode() == MessageListScreen::Mode::List);
+  }
+}
+
 void test_deleting_a_waiting_message_does_not_cancel_its_sending() {
   Page page;
   page.rig.core.setCellularEnabled(false);
@@ -572,6 +628,9 @@ int main(int, char**) {
   RUN_TEST(test_x_asks_first_and_keep_changes_nothing);
   RUN_TEST(test_delete_removes_the_message_and_the_selection_stays_in_the_list);
   RUN_TEST(test_deleting_from_the_message_view_returns_to_the_list_and_keep_returns_to_the_message);
+  RUN_TEST(test_a_message_that_arrives_does_not_replace_the_open_one);
+  RUN_TEST(test_a_message_that_arrives_is_not_the_one_delete_removes);
+  RUN_TEST(test_a_key_for_an_open_message_the_history_has_dropped_reaches_no_other);
   RUN_TEST(test_deleting_a_waiting_message_does_not_cancel_its_sending);
   RUN_TEST(test_a_tap_on_a_row_opens_it_a_tap_on_the_header_changes_the_list_and_a_tap_below_does_nothing);
   RUN_TEST(test_the_soft_keys_work_by_touch_and_name_the_action);

@@ -1,6 +1,6 @@
 # The device check
 
-A walk-through at the desk, in this order, that shows that everything a family relies on still works on the device: before the phone is handed to the child, and after an update. It is written for firmware 4.4.0. The steps need about 20 minutes; the optional ones add about 10, and the log read at the cable (Block B) 5 more. The German version is [de/geraetecheck.md](../de/geraetecheck.md); this English one is the reference. The longer acceptance test, with a column for the date and the result, is [de/abnahmetest.md](../de/abnahmetest.md).
+A walk-through at the desk, in this order, that shows that everything a family relies on still works on the device: before the phone is handed to the child, and after an update. It is written for firmware 4.4.1. The steps need about 20 minutes; the optional ones add about 10, and the log read at the cable (Block B) 5 more. The German version is [de/geraetecheck.md](../de/geraetecheck.md); this English one is the reference. The longer acceptance test, with a column for the date and the result, is [de/abnahmetest.md](../de/abnahmetest.md).
 
 Every quoted screen text is in the English catalogs (`lang/en.toml`, `lang/web/en.toml`); on a device set to another language the same place shows that language's words. Every quoted log line is in `src/` or `device/`. When a later version changes a step, change the step in the same pull request.
 
@@ -21,8 +21,8 @@ How the device is used: **↵ twice** unlocks ("Press ↵ twice to unlock"); **B
 ### 1. Start and version
 
 *Do:* switch the device on with the small switch on the right of the case.
-*Must happen:* the start picture says "Phone OS", "T-Deck Pro MAX" and "Version 4.4.0". Then the lock screen shows the network's name and, within about a minute, "Connected" (not "Not connected").
-*Then:* unlock, second page, tile **Status**. The page says "Firmware: 4.4.0", "Child: Alex" (your child's name), "Contacts: <n>" (as many as you entered) and "Remote queries: in the history" (or what you chose). There must be **no** line "Configuration: 1 problem" (or "problems"): it would mean that the card was not read as written. Do not press Enter on this page: it steps through the visibility of remote queries.
+*Must happen:* the start picture says "Phone OS", "T-Deck Pro MAX" and "Version 4.4.1". Then the lock screen shows the network's name and, within about a minute, "Connected" (not "Not connected").
+*Then:* unlock, second page, tile **Status**. The page says "Firmware: 4.4.1", "Child: Alex" (your child's name), "Contacts: <n>" (as many as you entered) and "Remote queries: in the history" (or what you chose). There must be **no** line "Configuration: 1 problem" (or "problems"): it would mean that the card was not read as written. Do not press Enter on this page: it steps through the visibility of remote queries.
 
 ### 2. Language
 
@@ -80,7 +80,7 @@ The tile **Books** exists only with `[reader] enabled` (tab **Basics**, "Book re
 
 *Do:* second page, tile **Wi-Fi**, choose **Access point**. The page shows "Network: ...", "Password: ..." and "Page: http://...". Join that network with the parent's phone or a computer (it has no internet; that is right), open the address shown and sign in with the web password.
 *Must happen:*
-- Tab **Status**: "Firmware" 4.4.0. **Keep Wi-Fi on** starts the ten minutes after which Wi-Fi switches itself off again.
+- Tab **Status**: "Firmware" 4.4.1. **Keep Wi-Fi on** starts the ten minutes after which Wi-Fi switches itself off again.
 - Tab **Contacts**: the parent's phone has the role **Parent** and **SOS** ticked.
 - Tab **Log**: the newest lines, among them the calls and texts of steps 3 and 4.
 - The page's **Language** choice switches its words.
@@ -93,7 +93,7 @@ The tile **Books** exists only with `[reader] enabled` (tab **Basics**, "Book re
 *After the restart* wait until the device has the network again (the time comes from the network; without it there is no school time). Unlock.
 *Must happen:*
 - The status bar at the top says "School time".
-- Tile **Phone**: the notice "School time until <time>", and no list opens.
+- Tile **Phone**: the notice "School time until <time>", and no list opens. If 112 is entered, the list does open: choose the **parent**, the same notice appears and nothing is dialled. **Do not choose 112.**
 - Call the device from the parent's phone: it **does not ring**; the device shows "<parent> is trying to call", and **Inbox** has "Missed call from <parent>".
 - Tile **SOS**: "School time until <time>. The device is locked." and "A real emergency? Tap 5 times, each within 10 s of the last." **Do not tap.** Press Back.
 - Tile **Recorder** (when it is switched on), "Record a minute": "Not during school time."
@@ -131,7 +131,7 @@ The file holds phone numbers and parts of texts: keep it outside the repository 
 | `Boot: started after ...` | why the device started (D-76); **never** "after a crash of the firmware" or "after the watchdog" |
 | `Board: expander answers, started` | the expander answered at the first try (D-75); "answers at the second try" works but goes into your notes (open point 50); "silent at two tries" is a failure |
 | `Radio: asleep, its supply stays on` | the radio chip sleeps and keeps its supply (D-79, open point 51); **never** "Radio: the chip did not go to sleep" |
-| `Boot: the runtime runs, firmware 4.4.0` | the version |
+| `Boot: the runtime runs, firmware 4.4.1` | the version |
 | `Cellular: network <name>`, then `Cellular: IMS registered`, then `Modem sleeps` | the network, calls ready, the modem asleep (open point 37) |
 
 *Must be there once each,* from the steps: `Call rejected in quiet hours: <parent>` (step 9); `WEB: /config/settings.toml written (<n> bytes)` twice (steps 8 and 10); `WEB: restart requested` (step 8); with step 6 `Recorder: recording ...`, `Recorder: ... ended after <n> s: saved` and `Recorder: deleted ...`; with step 5b `SOS ping (pickup) started to <parent>` and `SOS ping sent`.

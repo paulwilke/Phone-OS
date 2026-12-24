@@ -129,8 +129,8 @@ bool HomeScreen::onInput(const Input& input, const Rect& area) {
 void HomeScreen::activate(Kind kind) {
   switch (kind) {
     case Kind::Phone:
-      // School time: says until when, and stays here. The core words it.
-      if (app().refuseInSchoolTime()) return;
+      // School time: says until when, and stays here, unless 112 is among those to call (D-98). The core words it.
+      if (app().refusePhonePageInSchoolTime()) return;
       nav().open(screen::kPhone);
       return;
     case Kind::Text: nav().open(screen::kRecipient); return;

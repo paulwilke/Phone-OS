@@ -420,8 +420,7 @@ void test_a_text_that_waits_for_the_network_says_so() {
 
 void test_a_text_that_cannot_be_sent_says_not_sent_and_try_again_starts_over() {
   Page page;
-  page.rig.core.setCellularEnabled(false);
-  for (size_t i = 0; i < Messaging::kOutboxSize; ++i) TEST_ASSERT_TRUE(page.rig.core.send(kParentTwo, "x"));
+  page.rig.modem.failNextSms("+CMS ERROR: 304");                     // the network refuses the text
   page.press();
   page.letter('1');
   page.seconds(35);
@@ -476,8 +475,7 @@ void test_every_phase_is_drawn_inside_the_screen_in_every_language() {
         page.rig.modem.setNetwork("", 0);
         page.rig.poll();
       }
-      if (phase == 5) page.rig.core.setCellularEnabled(false);
-      if (phase == 5) for (size_t i = 0; i < Messaging::kOutboxSize; ++i) page.rig.core.send(kParentTwo, "x");
+      if (phase == 5) page.rig.modem.failNextSms("+CMS ERROR: 304");
       page.press();
       if (phase == 2) page.letter('1');
       if (phase == 3) { page.letter('1'); page.seconds(5); }
@@ -506,8 +504,7 @@ void test_the_pictures_in_english_and_german() {
       Page page(phase == 1 ? inSchool() : ProfileBuilder().childName("Alex").build());
       page.rig.language(language);
       page.rig.gnss.fixAfter(10, 48.13745, 11.5755, 1.2f);
-      if (phase == 5) page.rig.core.setCellularEnabled(false);
-      if (phase == 5) for (size_t i = 0; i < Messaging::kOutboxSize; ++i) page.rig.core.send(kParentTwo, "x");
+      if (phase == 5) page.rig.modem.failNextSms("+CMS ERROR: 304");
       page.press();
       if (phase == 2) page.letter('1');
       if (phase == 3) { page.letter('1'); page.seconds(12); }

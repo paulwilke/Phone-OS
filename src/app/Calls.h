@@ -5,7 +5,8 @@
 //
 // **Dialling** is allowed only outside school time, to an allowed number (the contact book or a
 // call action), with cellular switched on and the device registered. Each refusal is a notice
-// saying which.
+// saying which. **The one exception is 112** (D-98): when the parents have it in the contact book or as a call
+// target, it is dialled in school time too. It lifts nothing: every other call stays refused.
 //
 // **Only the contact book may call the child** (Profile::mayReceiveFrom). A call from any other
 // number, or with no number, is hung up at once: no ring, no vibration, no notice, no history
@@ -42,6 +43,7 @@
 #include "Logger.h"
 #include "MessageStore.h"
 #include "Notices.h"
+#include "PhoneNumber.h"
 #include "Profile.h"
 #include "SchoolTime.h"
 
@@ -73,6 +75,8 @@ public:
   // Says "school time until HH:MM" and returns true when school time is running: for everything
   // the child starts that school time forbids.
   bool refuseInSchoolTime();
+  // The same question for the page that lists whom to call: it opens in school time when 112 is on it.
+  bool refusePhonePageInSchoolTime() { return !profile_.mayCall(phone::kEmergencyNumber) && refuseInSchoolTime(); }
 
   // Dials. False, with a notice, when the rules forbid it or the modem will not.
   bool call(const std::string& number);

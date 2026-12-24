@@ -45,7 +45,7 @@ bool Calls::refuseInSchoolTime() {
 }
 
 bool Calls::call(const std::string& number) {
-  if (refuseInSchoolTime()) return false;
+  if (!phone::isEmergencyNumber(number.c_str()) && refuseInSchoolTime()) return false;
   if (!profile_.mayCall(number)) {
     notices_.set(NoticeKind::CallNotAllowed);
     return false;

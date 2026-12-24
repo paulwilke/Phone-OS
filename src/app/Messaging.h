@@ -17,7 +17,8 @@
 // knows contacts by name, not by number, so it takes its own default contact); otherwise it waits
 // in a queue of kOutboxSize and a notice says so. A text that is **cellular only** (the SOS and the reply to
 // a parent's query: they name a person by phone number and carry a position, D-61) never takes the radio and
-// waits for the mobile network. The queue is tried at every poll, and a message
+// waits for the mobile network. **The text of an emergency has places of its own** (kUrgentPlaces) when the child's
+// texts fill the queue, and leaves before them (D-98). The queue is tried at every poll, and a message
 // waiting with no path at all does not count as work: it cannot leave, and staying awake for it
 // helps nobody.
 //
@@ -52,6 +53,7 @@
 class Messaging : private CommandHost {
 public:
   static constexpr size_t kOutboxSize = 8;
+  static constexpr size_t kUrgentPlaces = 8;   // beyond kOutboxSize, for the text of an emergency alone (D-98)
   static constexpr size_t kAwaitingSize = 4;
 
   // What Messaging asks of the rest of the core.
@@ -89,8 +91,9 @@ public:
   bool poll();
 
   // Sends a message by the best path, or queues it. False when the recipient or text is empty or
-  // the queue is full. `cellularOnly` keeps it off the radio, also when it waits in the queue.
-  bool sendText(const std::string& peer, const std::string& text, bool cellularOnly = false);
+  // the queue is full. `cellularOnly` keeps it off the radio, also when it waits in the queue. An `urgent` text (an
+  // emergency's or a pickup's, not the reply to a query) may take the places kept for it and leaves first.
+  bool sendText(const std::string& peer, const std::string& text, bool cellularOnly = false, bool urgent = false);
   // Sends over the radio and nothing else, to a named radio contact ("" = the default one).
   bool sendRadioText(const std::string& peer, const std::string& text);
 
@@ -115,6 +118,7 @@ private:
     std::string peer, text;
     uint32_t seq;
     bool cellularOnly;
+    bool urgent;
   };
 
   // CommandHost
