@@ -65,6 +65,8 @@ public:
   // The emergency mode (D-96).
   static constexpr uint32_t kEmergencySearchMinutes = 30;
   static constexpr uint32_t kVisitSeconds = 120;
+  // How much longer a search lasts for a text the modem has taken and could not send yet.
+  static constexpr uint32_t kSendingSeconds = 120;
 
   struct NetworkLabel {
     enum class Kind : uint8_t {

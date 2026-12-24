@@ -118,7 +118,7 @@ std::string dialable(const std::string& input, const char* countryCode) {
 
 bool isNumber(const std::string& input, const char* countryCode) {
   const std::string d = dialable(input, countryCode);
-  if (d.empty() || d == "+") return false;
+  if (d.empty() || d == "+" || d.size() > kMaxDialable) return false;
   for (size_t i = 0; i < d.size(); ++i)
     if (!(d[i] >= '0' && d[i] <= '9') && d[i] != '*' && d[i] != '#' && !(d[i] == '+' && i == 0)) return false;
   return true;

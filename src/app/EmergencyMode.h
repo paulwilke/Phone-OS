@@ -58,8 +58,9 @@ public:
   bool setSearch(bool on);
   bool setGps(bool on);
 
-  // Told at every pass whether an emergency or a pickup is under way: it runs, or its text has not left yet.
-  void watchSos(bool running);
+  // Told at every pass whether an emergency or a pickup runs, and whether the text of one has not left yet. The beginning
+  // is that of the ping: a new SOS switches on what was switched off by hand while the text of an earlier one waits.
+  void watchSos(bool running, bool textWaits);
   // The host could not start the radio.
   void radioStartFailed();
   bool radioFailed() const { return radioFailed_; }
@@ -82,6 +83,7 @@ private:
   Logger& log_;
   Choices choices_;
   bool sosRunning_ = false;
+  bool sosTextWaits_ = false;
   bool radioFailed_ = false;
   bool unsaved_ = false;
 };

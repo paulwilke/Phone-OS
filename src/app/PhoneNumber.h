@@ -43,8 +43,11 @@ std::string canonical(const char* input, const char* countryCode);
 // also abroad. Input that is not a phone number comes back unchanged (the modem refuses it, as before).
 std::string dialable(const std::string& input, const char* countryCode);
 
+// The longest dial string the modem takes (at::isValidDialString).
+constexpr size_t kMaxDialable = 23;
+
 // Can a text or a call go to `input` at all: does dialable() make a dial string of it (digits, '*', '#', a leading
-// '+')? Not the name of a sender such as "Provider".
+// '+', at most kMaxDialable characters)? Not the name of a sender such as "Provider", nor a number with a typo.
 bool isNumber(const std::string& input, const char* countryCode);
 
 // True when both are phone numbers and denote the same one. Two unreadable

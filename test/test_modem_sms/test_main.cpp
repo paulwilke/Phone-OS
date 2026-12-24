@@ -319,6 +319,29 @@ void test_at_most_four_messages_wait_and_they_go_out_in_order() {
   TEST_ASSERT_TRUE(m.r.driver.sendSms(kNumber, "message 5"));       // room again
 }
 
+// Whoever switches the modem off asks first: a text it has taken is under way until it is out or has failed.
+void test_the_driver_says_that_it_is_sending_until_the_text_is_out_or_has_failed() {
+  for (const bool refused : {false, true}) {
+    Ready m(refused ? +[](Script& s) { s.smsFinal = "+CMS ERROR: 500"; } : +[](Script&) {});
+    TEST_ASSERT_FALSE(m.r.driver.sending());
+    TEST_ASSERT_TRUE(m.r.driver.sendSms(kNumber, "first"));
+    TEST_ASSERT_TRUE(m.r.driver.sending());                             // before the first command
+    for (int i = 0; i < 200 && m.r.t.bodies().empty(); ++i) {
+      TEST_ASSERT_TRUE(m.r.driver.sending());
+      m.r.run(10);
+    }
+    TEST_ASSERT_EQUAL(1, m.r.t.bodies().size());
+    m.r.run(6000);
+    TEST_ASSERT_FALSE(m.r.driver.sending());
+    TEST_ASSERT_EQUAL(refused ? 1 : 0, m.failures().size());
+  }
+  Ready off;
+  TEST_ASSERT_TRUE(off.r.driver.sendSms(kNumber, "first"));
+  off.r.driver.shutdown();
+  TEST_ASSERT_FALSE(off.r.driver.sending());                            // lost, and told
+  TEST_ASSERT_EQUAL(1, off.failures().size());
+}
+
 // A refused sending must reach the application, once, with the modem's reason: before, it vanished in the driver and
 // the interface said "sent", an emergency message included (2026-10-01).
 void test_a_refused_sending_is_reported_exactly_once_with_the_modems_reason_and_the_queue_goes_on() {
@@ -829,6 +852,7 @@ int main(int, char**) {
   RUN_TEST(test_the_modem_receives_hex_digits_only_whatever_the_text_holds);
   RUN_TEST(test_sending_is_refused_while_the_modem_is_not_ready);
   RUN_TEST(test_at_most_four_messages_wait_and_they_go_out_in_order);
+  RUN_TEST(test_the_driver_says_that_it_is_sending_until_the_text_is_out_or_has_failed);
   RUN_TEST(test_a_refused_sending_is_reported_exactly_once_with_the_modems_reason_and_the_queue_goes_on);
   RUN_TEST(test_an_error_at_the_recipient_is_a_failure_with_that_line);
   RUN_TEST(test_an_sos_with_an_umlaut_goes_out_as_one_7_bit_message_with_the_umlaut);

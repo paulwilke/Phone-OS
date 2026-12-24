@@ -252,6 +252,7 @@ Tests in `test/test_messaging/`.
 | MSG-71 | A radio message vibrates the message pattern, once for what came together (D-95) | `test_a_radio_message_vibrates_like_an_sms` | — | done |
 | MSG-72 | With message vibration off a radio message is stored and does not vibrate | `test_a_radio_message_does_not_vibrate_with_message_vibration_off` | — | done |
 | MSG-73 | In school time a radio message does not vibrate, whatever name it carries, until an emergency lifts the lock | `test_in_school_time_a_radio_message_does_not_vibrate_until_an_emergency_lifts_it` | — | done |
+| MSG-74 | A text to what is no phone number is refused and never waits, that of an emergency included | `test_a_text_to_what_is_no_number_is_refused_and_never_waits` | — | done |
 
 ## Dropped lines
 
@@ -489,6 +490,9 @@ Tests in `test/test_emergency_mode/`.
 | EMO-38 | The modem stays on as long as the text of an SOS waits; it can be switched off by hand, and the text gone it is off between the searches again | `test_the_modem_searches_on_after_an_sos_as_long_as_its_text_waits_and_then_spares_the_battery` | — | done |
 | EMO-39 | "Modem off" is kept on the card although the modem is slow to switch off | `test_a_modem_that_is_slow_to_switch_off_is_kept_as_switched_off` | — | done |
 | EMO-40 | The file of the mode read during an SOS does not switch the modem or the search off for it | `test_a_file_read_during_an_sos_does_not_switch_the_modem_off_for_it` | — | done |
+| EMO-41 | A second SOS switches the modem and the search on, also while the text of the first still waits | `test_a_second_sos_switches_the_modem_on_while_the_text_of_the_first_waits` | — | done |
+| EMO-42 | An SOS contact whose number cannot be dialled is logged, does not wait and does not keep the modem on; the others get the text | `test_an_sos_contact_that_cannot_be_dialled_neither_waits_nor_keeps_the_modem_on` | — | done |
+| EMO-43 | A text the modem has taken and cannot send without a network prolongs the search by two minutes, that of an SOS until it has left | `test_a_text_the_modem_cannot_send_keeps_it_on_for_a_while_and_that_of_an_sos_until_it_has_left` | — | done |
 
 ## One Wi-Fi controller and the parents' page
 

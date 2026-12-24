@@ -66,9 +66,11 @@ void Connectivity::pollSaveMode() {
   held_ = hold;
   if (begins && savePhase_ == SavePhase::Off) startSearch("an SOS");
   if (goingDown_) return;   // a search begins when the modem is on again (settleModem)
-  // A text the modem has taken and not sent yet would be lost with it.
-  const bool keepOn = hold || (emergencyMode_ && modem_.sending());
+  // A text the modem has taken and not sent yet would be lost with it. With a network it leaves or fails soon; without
+  // one (the modem restarted and kept it) it gets some time beyond the search and not the whole outage.
+  const bool sending = emergencyMode_ && modem_.sending();
   const uint32_t since = now > savePhaseSince_ ? now - savePhaseSince_ : 0;
+  const uint32_t window = kSaveSearchWindowSeconds + (sending ? kSendingSeconds : 0);
   switch (savePhase_) {
     case SavePhase::Off:
       if (searchMinutes() == 0 || since < searchMinutes() * 60u) return;
@@ -79,7 +81,7 @@ void Connectivity::pollSaveMode() {
         savePhase_ = SavePhase::Online;
         savePhaseSince_ = now;
         log_.log("Save mode: network found, the modem stays on");
-      } else if (since >= kSaveSearchWindowSeconds && !keepOn) {
+      } else if (since >= window && !hold) {
         switchModem(false);
         savePhase_ = SavePhase::Off;
         savePhaseSince_ = now;
@@ -87,7 +89,7 @@ void Connectivity::pollSaveMode() {
       }
       return;
     case SavePhase::Online:
-      if (byHandOff_ && since >= kVisitSeconds && !modemNeeded_ && !keepOn) {
+      if (byHandOff_ && since >= kVisitSeconds && !modemNeeded_ && !hold && !sending) {
         switchModem(false);
         savePhase_ = SavePhase::Off;
         savePhaseSince_ = now;

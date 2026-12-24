@@ -83,8 +83,8 @@ public:
   // is awake.
   bool poll();
 
-  // Sends a text by SMS, or queues it until there is a network. False when the recipient or text is empty or
-  // the queue is full. An `urgent` text (an emergency's or a pickup's) has places of its own when the child's texts
+  // Sends a text by SMS, or queues it until there is a network. False when the recipient is no
+  // number, the text is empty or the queue is full. An `urgent` text (an emergency's or a pickup's) has places of its own when the child's texts
   // fill the queue, and leaves before them.
   bool sendText(const std::string& peer, const std::string& text, bool urgent = false);
   // Sends over the radio and nothing else, to a named radio contact ("" = the default one).
@@ -96,8 +96,9 @@ public:
   bool remove(uint32_t seq) { return store_.remove(seq); }
 
   size_t pending() const { return outbox_.size(); }
-  // Does the text of an emergency or a pickup still wait for a network?
-  bool urgentWaiting() const { return !outbox_.empty() && outbox_.front().urgent; }   // the urgent ones are in front
+  // Has the text of an emergency or a pickup not left yet: it waits for a network (the urgent ones are in front), or the
+  // modem has taken it and is still at it?
+  bool urgentWaiting() const { return (!outbox_.empty() && outbox_.front().urgent) || (urgentSending_ && modem_.sending()); }
   // Is there queued work the device should stay awake for? Only while the modem is powered: it will register and
   // the queue goes.
   bool hasWork();
@@ -108,6 +109,7 @@ public:
   MessageStore& store() { return store_; }
 
 private:
+  bool urgentSending_ = false;   // the modem has taken the text of an emergency and was not idle since
   struct Waiting {
     std::string peer, text;
     uint32_t seq;

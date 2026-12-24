@@ -683,6 +683,74 @@ void test_the_modem_searches_on_after_an_sos_as_long_as_its_text_waits_and_then_
   TEST_ASSERT_FALSE(d.cellular());
 }
 
+// The beginning of an SOS is its own, not that of an earlier one whose text still waits.
+void test_a_second_sos_switches_the_modem_on_while_the_text_of_the_first_waits() {
+  Device d;
+  d.slowModem(5, 6);
+  d.noNetwork();
+  d.run(1);
+  d.core.startEmergencyMode();
+  d.sos();
+  d.run(300);
+  TEST_ASSERT_TRUE(d.core.setCellularEnabled(false));
+  TEST_ASSERT_TRUE(d.core.setEmergencySearch(false));
+  d.run(300);
+  TEST_ASSERT_FALSE(d.cellular());
+  TEST_ASSERT_EQUAL(1, d.core.state().queued);
+  d.sos();
+  d.run(5);
+  TEST_ASSERT_TRUE(d.cellular());
+  TEST_ASSERT_TRUE(d.mode().search);
+  TEST_ASSERT_EQUAL_STRING("on\n", d.core.emergencyModeWords().c_str());
+  d.network();
+  d.run(200);
+  TEST_ASSERT_EQUAL(2, d.modem.sent().size());             // both have left
+}
+
+void test_an_sos_contact_that_cannot_be_dialled_neither_waits_nor_keeps_the_modem_on() {
+  Profile typo = noSchool();
+  typo.sosContacts = {kParentOne, "+49 17O 2222222"};      // a letter O
+  Device d(typo);
+  d.slowModem(5, 6);
+  d.core.startEmergencyMode();
+  d.sos();
+  d.run(200);
+  TEST_ASSERT_EQUAL(1, d.modem.sent().size());
+  TEST_ASSERT_EQUAL(0, d.core.state().queued);
+  TEST_ASSERT_TRUE(d.log.contains("SOS text not taken for"));
+  d.noNetwork();
+  d.run(Connectivity::kSaveSearchWindowSeconds + 30);
+  TEST_ASSERT_FALSE(d.cellular());
+}
+
+// The modem keeps what it has taken over a restart of its own and cannot send it without a network. A text of an SOS is
+// worth the battery, any other one is not.
+void test_a_text_the_modem_cannot_send_keeps_it_on_for_a_while_and_that_of_an_sos_until_it_has_left() {
+  Device d;
+  d.slowModem(5, 60);
+  d.core.startEmergencyMode();
+  TEST_ASSERT_TRUE(d.core.send(kParentOne, "we are safe"));
+  d.run(1);
+  d.noNetwork();
+  d.run(Connectivity::kSaveSearchWindowSeconds + 60);
+  TEST_ASSERT_TRUE(d.cellular());
+  d.run(Connectivity::kSendingSeconds);
+  TEST_ASSERT_FALSE(d.cellular());
+
+  Device s;
+  s.slowModem(5, 60);
+  s.core.startEmergencyMode();
+  s.sos();
+  for (int i = 0; i < 300 && !s.modem.sending(); ++i) s.run(1);
+  TEST_ASSERT_TRUE(s.modem.sending());
+  s.noNetwork();
+  s.run(3600);
+  TEST_ASSERT_TRUE(s.cellular());
+  s.network();
+  s.run(5);
+  TEST_ASSERT_EQUAL(1, s.modem.sent().size());
+}
+
 // ---- kept over a restart -------------------------------------------------------------------------------------------
 
 void test_the_choices_are_words_and_come_back_from_them() {
@@ -854,6 +922,9 @@ int main(int, char**) {
   RUN_TEST(test_the_search_after_a_slow_switching_off_lasts_as_long_as_any);
   RUN_TEST(test_a_text_that_is_being_sent_is_not_cut_off_by_the_end_of_a_visit);
   RUN_TEST(test_the_modem_searches_on_after_an_sos_as_long_as_its_text_waits_and_then_spares_the_battery);
+  RUN_TEST(test_a_second_sos_switches_the_modem_on_while_the_text_of_the_first_waits);
+  RUN_TEST(test_an_sos_contact_that_cannot_be_dialled_neither_waits_nor_keeps_the_modem_on);
+  RUN_TEST(test_a_text_the_modem_cannot_send_keeps_it_on_for_a_while_and_that_of_an_sos_until_it_has_left);
   RUN_TEST(test_the_choices_are_words_and_come_back_from_them);
   RUN_TEST(test_it_lasts_over_a_restart_with_what_was_chosen);
   RUN_TEST(test_a_modem_switched_off_by_hand_stays_off_after_a_restart_but_for_the_visits);

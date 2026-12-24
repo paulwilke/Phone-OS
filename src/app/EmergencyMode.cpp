@@ -41,7 +41,7 @@ void EmergencyMode::restore(const std::string& words) {
   const Choices stored = decode(words);
   if (!stored.on || choices_.on) return;
   choices_ = stored;
-  if (sosRunning_) {   // the card gave the file late: what an SOS switches on when it begins is on
+  if (sosRunning_ || sosTextWaits_) {   // the card gave the file late: what an SOS switches on when it begins is on
     unsaved_ = choices_.modemOff || !choices_.search;
     choices_.modemOff = false;
     choices_.search = true;
@@ -90,9 +90,10 @@ bool EmergencyMode::setGps(bool on) {
   return true;
 }
 
-void EmergencyMode::watchSos(bool running) {
+void EmergencyMode::watchSos(bool running, bool textWaits) {
   const bool begins = running && !sosRunning_;
   sosRunning_ = running;
+  sosTextWaits_ = textWaits;
   if (!choices_.on || !begins) return;
   setModem(true);
   if (!choices_.search) setSearch(true);

@@ -61,6 +61,7 @@ uint32_t Messaging::record(MsgSource source, MsgDir dir, const std::string& peer
 
 bool Messaging::poll() {
   bool modemActive = false;
+  if (!modem_.sending()) urgentSending_ = false;
   SmsMessage sms;
   while (modem_.pollSms(sms)) {
     modemActive = true;
@@ -147,9 +148,11 @@ void Messaging::awaitReport(uint32_t seq) {
 bool Messaging::sendText(const std::string& peer, const std::string& text, bool urgent) {
   // A text the modem would refuse for ever must not sit in the queue keeping the device awake.
   if (peer.empty() || text.empty() || text.size() > kMaxSmsBytes) return false;
-  if (!urgent && !phone::isNumber(peer, profile_.contacts.countryCode())) return false;
+  // Not an emergency's either: its other recipients get theirs, and Emergency says for whom it was not taken.
+  if (!phone::isNumber(peer, profile_.contacts.countryCode())) return false;
 
   if (sendSms(peer, text)) {
+    urgentSending_ = urgentSending_ || urgent;
     record(MsgSource::Sms, MsgDir::Out, peer, text);
     log_.log("Message sent to " + nameOf(peer) + " (SMS): " + text.substr(0, 60));
     return true;
@@ -191,6 +194,7 @@ void Messaging::flushQueue() {
   std::deque<Waiting> kept;
   for (Waiting& w : outbox_) {
     if (sendSms(w.peer, w.text)) {
+      urgentSending_ = urgentSending_ || w.urgent;
       store_.markSent(w.seq, MsgSource::Sms);
       sent = true;
     } else {
