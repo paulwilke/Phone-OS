@@ -356,6 +356,15 @@ void test_a_stranger_may_be_answered_only_where_free_recipients_are_allowed() {
   TEST_ASSERT_EQUAL_STRING(kStranger, open.rig.session.recipient.c_str());
 }
 
+void test_a_text_from_a_name_cannot_be_answered() {
+  Page page(ProfileBuilder().freeText(true).build());
+  page.rig.core.startEmergencyMode();
+  page.receive("Provider", "Your balance");
+  page.key(Key::Select);
+  TEST_ASSERT_TRUE(page.screen.mode() == MessageListScreen::Mode::Message);
+  TEST_ASSERT_TRUE(page.screen.softKeys().action.empty());
+}
+
 void test_a_radio_message_is_answered_over_the_radio() {
   Page page(ProfileBuilder().radio(true).radioPeer("Node One").freeText(true).build());
   page.rig.radio.setUp(true);
@@ -741,6 +750,20 @@ void test_the_pictures_in_english_and_german() {
   }
 }
 
+// D-96: who may write in the mode may be answered in it, if it is a number.
+void test_a_stranger_may_be_answered_in_the_emergency_mode() {
+  Page page(ProfileBuilder().childName("Alex").freeText(false).build());
+  page.rig.core.startEmergencyMode();
+  page.receive(kStranger, "Hi");
+  page.key(Key::Select);
+  TEST_ASSERT_EQUAL_STRING("Reply", page.screen.softKeys().action.c_str());
+  page.key(Key::Select);
+  TEST_ASSERT_EQUAL_STRING(kStranger, page.rig.session.recipient.c_str());
+  page.rig.core.endEmergencyMode();
+  page.draw();
+  TEST_ASSERT_TRUE(page.screen.softKeys().action.empty());
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_an_empty_history_says_so_in_both_lists);
@@ -762,6 +785,8 @@ int main(int, char**) {
   RUN_TEST(test_a_long_name_is_shortened_in_the_row_and_in_the_head_and_a_number_never);
   RUN_TEST(test_reply_goes_to_the_sender_who_is_a_contact_even_without_free_text);
   RUN_TEST(test_a_stranger_may_be_answered_only_where_free_recipients_are_allowed);
+  RUN_TEST(test_a_text_from_a_name_cannot_be_answered);
+  RUN_TEST(test_a_stranger_may_be_answered_in_the_emergency_mode);
   RUN_TEST(test_a_radio_message_is_answered_over_the_radio);
   RUN_TEST(test_a_missed_call_can_be_called_back_when_the_number_may_be_called);
   RUN_TEST(test_nothing_is_offered_for_an_outgoing_message);

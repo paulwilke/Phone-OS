@@ -194,6 +194,36 @@ void test_modem_reports_a_scripted_send_failure_once() {
   TEST_ASSERT_EQUAL(2, m.sent().size());
 }
 
+void test_modem_can_take_its_time_to_send_and_to_switch_off() {
+  FakeClock clock;
+  FakeModem m(clock);
+  FakePower p(&clock);
+  p.drive(m);
+  m.takeTimeToSend(6);
+  m.takeTimeToShutDown(20);
+  SmsMessage none;
+  SmsFailure f;
+  TEST_ASSERT_TRUE(p.setEnabled(PowerDomain::Cellular, true));
+  TEST_ASSERT_TRUE(m.sendSms("+491701111111", "one"));
+  TEST_ASSERT_TRUE(m.sending());
+  TEST_ASSERT_EQUAL(0, m.sent().size());
+  clock.advanceSeconds(6);
+  m.pollSms(none);
+  TEST_ASSERT_FALSE(m.sending());
+  TEST_ASSERT_EQUAL(1, m.sent().size());
+  TEST_ASSERT_TRUE(m.sendSms("+491701111111", "two"));
+  TEST_ASSERT_TRUE(p.setEnabled(PowerDomain::Cellular, false));
+  TEST_ASSERT_TRUE(m.pollSendFailure(f));                  // it is lost, and told
+  TEST_ASSERT_EQUAL_STRING("modem switched off", f.reason.c_str());
+  TEST_ASSERT_TRUE(p.isEnabled(PowerDomain::Cellular));
+  TEST_ASSERT_FALSE(m.sendSms("+491701111111", "three"));
+  p.setEnabled(PowerDomain::Cellular, true);               // no order is taken now
+  clock.advanceSeconds(20);
+  m.pollSms(none);
+  TEST_ASSERT_FALSE(p.isEnabled(PowerDomain::Cellular));
+  TEST_ASSERT_EQUAL(1, m.sent().size());
+}
+
 void test_modem_incoming_call_events() {
   FakeClock clock;
   FakeModem m(clock);
@@ -558,6 +588,7 @@ int main(int, char**) {
   RUN_TEST(test_gnss_restarts_its_scenario_on_every_switch_on);
   RUN_TEST(test_modem_settles_by_network_and_sim);
   RUN_TEST(test_modem_reports_a_scripted_send_failure_once);
+  RUN_TEST(test_modem_can_take_its_time_to_send_and_to_switch_off);
   RUN_TEST(test_modem_incoming_call_events);
   RUN_TEST(test_modem_reports_a_late_caller_number_as_a_second_incoming_event);
   RUN_TEST(test_modem_refused_and_unanswered_incoming_calls_are_missed);

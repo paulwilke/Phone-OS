@@ -116,4 +116,13 @@ std::string dialable(const std::string& input, const char* countryCode) {
   return c.empty() ? input : c;
 }
 
+bool isNumber(const std::string& input, const char* countryCode) {
+  const std::string d = dialable(input, countryCode);
+  const size_t digits = d.size() - (!d.empty() && d[0] == '+' ? 1 : 0);
+  if (digits == 0 || digits > kMaxSmsDigits) return false;
+  for (size_t i = 0; i < d.size(); ++i)
+    if (!(d[i] >= '0' && d[i] <= '9') && d[i] != '*' && d[i] != '#' && !(d[i] == '+' && i == 0)) return false;
+  return true;
+}
+
 }  // namespace phone

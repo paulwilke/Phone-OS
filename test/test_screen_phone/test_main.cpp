@@ -320,6 +320,22 @@ void test_the_pictures_in_english_and_german() {
   }
 }
 
+// D-96: in the emergency mode every number may be called, so the page leads to the one where a number is typed.
+void test_in_the_emergency_mode_a_number_can_be_typed_to_call_it() {
+  for (const bool contacts : {true, false}) {
+    Page page(contacts ? ProfileBuilder().build() : ProfileBuilder().noContacts().build());
+    TEST_ASSERT_FALSE(hasWord(page.rig.frame, "New number"));
+    page.rig.core.startEmergencyMode();
+    page.screen.onEnter();
+    page.draw();
+    TEST_ASSERT_TRUE(hasWord(page.rig.frame, "New number"));
+    press(page.screen, Key::Down, contacts ? 2 : 0);       // behind the target and "Other"
+    page.screen.handle(Input::pressed(Key::Select));
+    TEST_ASSERT_TRUE(page.rig.nav.opened(screen::kNumber));
+    TEST_ASSERT_TRUE(page.rig.session.toCall);
+  }
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_the_short_list_is_the_call_targets_then_other_and_cancel);
@@ -343,5 +359,6 @@ int main(int, char**) {
   RUN_TEST(test_the_soft_keys_are_back_the_arrows_and_pick);
   RUN_TEST(test_the_page_is_drawn_inside_the_screen_in_every_language);
   RUN_TEST(test_the_pictures_in_english_and_german);
+  RUN_TEST(test_in_the_emergency_mode_a_number_can_be_typed_to_call_it);
   return UNITY_END();
 }

@@ -296,7 +296,9 @@ public:
   static std::string screenOf(Simulator& sim) {
     static const char* const names[] = {"home", "lock", "clock", "phone", "number", "call", "messages", "compose",
                                         "recipient", "sos", "settings", "wifi", "net", "status", "language",
-                                        "gnss", "radio", "motion", "selftest", "power", "recorder", "reader"};
+                                        "gnss", "radio", "motion", "selftest", "power", "recorder", "reader",
+                                        "set-clock", "emergency-mode"};
+    static_assert(sizeof(names) / sizeof(names[0]) == ui::screen::kCount, "a screen name is missing");
     return names[sim.runtime().stack().visibleId()];
   }
 

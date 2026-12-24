@@ -502,6 +502,23 @@ void test_the_pictures_in_english_and_german() {
   }
 }
 
+// D-96: without free text the ready-made messages go to any number while the mode is on, and to none afterwards.
+void test_a_draft_to_a_stranger_is_not_sent_when_the_emergency_mode_has_ended() {
+  Page page(ProfileBuilder().childName("Alex").freeText(false).build());
+  page.rig.core.startEmergencyMode();
+  page.rig.session.recipient = kStranger;
+  page.key(Key::Select);
+  TEST_ASSERT_EQUAL(1, page.rig.modem.sent().size());
+  TEST_ASSERT_EQUAL_STRING(kStranger, page.rig.modem.sent()[0].phone.c_str());
+  page.rig.session.recipient = kStranger;
+  page.rig.core.endEmergencyMode();
+  page.rig.nav.clear();
+  page.key(Key::Select);
+  TEST_ASSERT_EQUAL(1, page.rig.modem.sent().size());
+  TEST_ASSERT_TRUE(page.rig.core.state().notice.kind == NoticeKind::CallNotAllowed);
+  TEST_ASSERT_EQUAL(0, page.rig.nav.calls.size());
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_with_nobody_chosen_it_starts_with_the_first_call_target);
@@ -523,6 +540,7 @@ int main(int, char**) {
   RUN_TEST(test_the_page_opens_on_the_text_even_when_the_list_was_open_before);
   RUN_TEST(test_without_a_network_the_message_waits_and_the_page_still_goes_home);
   RUN_TEST(test_when_the_core_cannot_take_the_message_the_text_stays);
+  RUN_TEST(test_a_draft_to_a_stranger_is_not_sent_when_the_emergency_mode_has_ended);
   RUN_TEST(test_school_time_does_not_stop_a_message);
   RUN_TEST(test_a_radio_contact_gets_the_message_over_the_radio);
   RUN_TEST(test_the_page_says_which_way_a_message_goes_where_there_are_two);

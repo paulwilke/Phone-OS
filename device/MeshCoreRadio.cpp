@@ -12,6 +12,7 @@
 
 #include <deque>
 
+#include <board/AirtimeCarry.h>
 #include <board/PinMap.h>
 
 #include "Esp32Spi.h"
@@ -30,6 +31,7 @@ namespace {
 constexpr size_t kMaxInbox = 16;     // received messages waiting for poll(); the oldest is dropped beyond this
 constexpr size_t kMaxPending = 16;   // sent messages waiting for their report
 constexpr uint8_t kPacketPool = 16;  // as MeshCore's companion firmware
+constexpr unsigned long kLaterThanAnyDelayMs = 3600000;  // MeshCore holds a packet for 32 s at most
 // The answer to a node heard for the first time (D-91): after a random pause, so that several phones that hear the
 // same newcomer do not all speak at once, and at most one a minute.
 constexpr uint32_t kAnswerAfterMinMs = 1000;
@@ -72,16 +74,58 @@ struct Pending {
 };
 
 // MeshCore builds its clock and its packet pool once, at the start of its own firmware, and never frees them: the
-// pool's packets and queues are allocated with new and have no destructor. So each start of the radio leaves
-// about 5 KB of the heap behind (16 packets of 260 bytes and their queues), once per emergency; a restart of the
-// firmware gives it back.
+// pool's packets and queues are allocated with new and have no destructor. A pair for every start of the radio would
+// leave about 5 KB of the heap behind each time (16 packets of 260 bytes and their queues), and in the emergency mode
+// the radio is switched off and on by hand, for days (D-96). So both are made at the first start and used again.
+ArduinoMillis& meshMillis() {
+  static ArduinoMillis* millisClock = new ArduinoMillis();
+  return *millisClock;
+}
+StaticPoolPacketManager& packetPool() {
+  static StaticPoolPacketManager* pool = new StaticPoolPacketManager(kPacketPool);
+  return *pool;
+}
+
+// The airtime limit (D-61), see getAirtimeBudgetFactor() below.
+constexpr uint32_t kAirtimeFactor = 20;
+constexpr uint32_t kAirtimeWindowMs = 3600000;
+// Outlives the radio object: the emergency mode switches the radio off and on by hand (D-96).
+board::AirtimeCarry airtime(kAirtimeWindowMs / (1 + kAirtimeFactor), kAirtimeFactor);
+
+// The chip's driver, which also knows how long the packet that is out just now has been on the air: MeshCore keeps that to
+// itself, and a stop in the middle of a packet must not lose it from the budget (AirtimeCarry::cut).
+class MeteredRadio : public CustomSX1262Wrapper {
+public:
+  using CustomSX1262Wrapper::CustomSX1262Wrapper;
+  bool startSendRaw(const uint8_t* bytes, int len) override {
+    onAir_ = CustomSX1262Wrapper::startSendRaw(bytes, len);
+    startedAt_ = millis();
+    return onAir_;
+  }
+  void onSendFinished() override {
+    onAir_ = false;
+    CustomSX1262Wrapper::onSendFinished();
+  }
+  uint32_t onAirMs() const { return onAir_ ? static_cast<uint32_t>(millis()) - startedAt_ : 0; }
+
+private:
+  bool onAir_ = false;
+  uint32_t startedAt_ = 0;
+};
+
 class ChatNode : public BaseChatMesh {
 public:
   ChatNode(CustomSX1262Wrapper& radio, mesh::RNG& rng, mesh::RTCClock& rtc, SimpleMeshTables& tables)
-      : BaseChatMesh(radio, *new ArduinoMillis(), rng, rtc, *new StaticPoolPacketManager(kPacketPool), tables),
+      : BaseChatMesh(radio, meshMillis(), rng, rtc, packetPool(), tables),
         radio_(&radio) {}
 
   void startWith(const mesh::LocalIdentity& id) { self_id = id; }
+  // Starts the mesh with this much sending time in the bucket instead of a full one.
+  void beginWithBudget(uint32_t budgetMs) {
+    window_ = static_cast<unsigned long>(budgetMs) * (1 + kAirtimeFactor);
+    begin();
+    window_ = kAirtimeWindowMs;
+  }
   mesh::LocalIdentity& identityNow() { return self_id; }
   mesh::RTCClock* clock() { return getRTCClock(); }
   unsigned long now() { return _ms->getMillis(); }
@@ -89,6 +133,14 @@ public:
   // answers, a message or an advertisement of ours, or a packet the airtime budget or a busy channel holds back.
   // MeshCore's own firmware does not sleep then (`hasPendingWork()` of its examples tests the same count).
   bool sending() const { return _mgr->getOutboundTotal() > 0; }
+
+  // The radio stops: what waits to be sent or read goes back to the pool, for the next start. The packet that is on
+  // the air just now cannot be reached and is replaced by a new one.
+  void emptyQueues() {
+    while (mesh::Packet* p = _mgr->removeOutboundByIdx(0)) _mgr->free(p);
+    while (mesh::Packet* p = _mgr->getNextInbound(now() + kLaterThanAnyDelayMs)) _mgr->free(p);
+    while (_mgr->getFreeCount() < kPacketPool) _mgr->free(new mesh::Packet());
+  }
 
   std::deque<RadioMessage> inbox;
   std::deque<Pending> pending;
@@ -171,12 +223,16 @@ protected:
   // 1 / (1 + factor), so a full bucket plus the refill can send twice the share within one hour. 20 gives
   // 4.8 %, and at most 9.6 % in any hour (plus half of one packet MeshCore lets overdraw), under the 10 %
   // of the EU sub-band that LORA_FREQ is in.
-  float getAirtimeBudgetFactor() const override { return 20.0f; }
+  float getAirtimeBudgetFactor() const override { return kAirtimeFactor; }
+  // MeshCore fills the bucket from this window when the mesh starts, and caps the refill by it. At the start it is
+  // the window whose share is what the last run of the radio left (board/AirtimeCarry.h), afterwards the full hour.
+  unsigned long getDutyCycleWindowMs() const override { return window_; }
   // A chat node answers at once; the delays MeshCore uses to space out repeaters do not apply.
   int calcRxDelay(float, uint32_t) const override { return 0; }
 
 private:
   CustomSX1262Wrapper* radio_;
+  unsigned long window_ = kAirtimeWindowMs;
   int known_ = 0;
   bool replaced_ = false;
 };
@@ -197,7 +253,7 @@ struct MeshCoreRadio::Impl {
   SPIClass& spi;
   Module module;
   CustomSX1262 chip;
-  CustomSX1262Wrapper driver;
+  MeteredRadio driver;
   StdRNG rng;
   SimpleMeshTables tables;
   ChatNode node;
@@ -275,7 +331,7 @@ bool MeshCoreRadio::begin(const std::string& nodeName) {
     }
     m.node.startWith(fresh);
   }
-  m.node.begin();
+  m.node.beginWithBudget(airtime.atStart(m.node.now()));
   m.nodeName = nodeName;
   m.up = true;
   return true;
@@ -288,6 +344,8 @@ void MeshCoreRadio::end() {
   }
   // The handler only sets a flag of MeshCore's, but a handler of an object that is gone has no business on the line.
   m.chip.clearDio1Action();
+  airtime.cut(m.driver.onAirMs());
+  m.node.emptyQueues();
   m.up = false;
 }
 
@@ -297,6 +355,7 @@ void MeshCoreRadio::loop() {
     return;
   }
   m.node.loop();
+  airtime.seen(m.node.getRemainingTxBudget(), m.node.now());
   m.node.clock()->tick();
   m.node.expire();
   const unsigned long now = m.node.now();

@@ -100,7 +100,7 @@ config.radio.name.help = "Názov tohto zariadenia v rádiovej sieti s dlhým dos
 config.radio.peer.label = "Predvolený partner"
 config.radio.peer.help = "Zatiaľ nemá žiadny účinok: rádiová správa ide len zariadeniu vybranému na stránke rádia."
 config.radio.cellular_retry.label = "Hľadanie mobilnej siete (minúty)"
-config.radio.cellular_retry.help = "Počas núdzového režimu rádia je mobilný modem vypnutý. Vždy po toľkých minútach sa zapne a až 90 sekúnd hľadá sieť. 0 = nikdy sám od seba."
+config.radio.cellular_retry.help = "Počas núdzového režimu rádia je mobilný modem vypnutý. Vždy po toľkých minútach sa zapne a až 90 sekúnd hľadá sieť. 0 = nikdy sám od seba. V núdzovom režime platí 0 ako 30."
 
 # Home screen: which tiles of the second page the child sees
 config.home.label = "Domovská obrazovka: druhá strana"

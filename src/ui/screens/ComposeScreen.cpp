@@ -119,7 +119,7 @@ void ComposeScreen::draw(Display& display, const Rect& area) {
   std::string counter;
   if (!isCanned) counter = std::to_string(characters()) + "/" + std::to_string(limit());
   const int counterWidth = counter.empty() ? 0 : text::drawRight(display, small, area.right() - 4, area.y, counter);
-  const std::string to = t().get(session().viaRadio ? "compose.to-radio" : context().app.profile().radioAllowed ? "compose.to-sms" : "compose.to");
+  const std::string to = t().get(session().viaRadio ? "compose.to-radio" : context().app.profile().radioAvailable() ? "compose.to-sms" : "compose.to");
   text::draw(display, small, area.x + 4, area.y, text::ellipsize(small, to, area.w - 12 - counterWidth));
 
   // The recipient: a name, or a number (never shortened), and a tap on it opens the choice.
@@ -181,8 +181,8 @@ SoftKeys ComposeScreen::keys() {
 
 bool ComposeScreen::send(const std::string& body) {
   if (session().recipient.empty() || body.empty()) return false;
-  const bool sent = session().viaRadio ? app().sendRadio(session().recipient, body) : app().send(session().recipient, body);
-  if (!sent) return false;   // the core said why (a full queue); the text stays
+  const bool sent = session().viaRadio ? app().sendRadio(session().recipient, body) : app().write(session().recipient, body);
+  if (!sent) return false;   // the core said why (a full queue, a number not allowed any more); the text stays
   const bool radio = session().viaRadio;
   text_.clear();
   session().clear();

@@ -1,10 +1,10 @@
 # The phone page
 
-Code: `src/ui/screens/PhoneScreen.{h,cpp}`; tests in `test/test_screen_phone/`. Whom to call: the one place where a call starts. The home tile only opens this page (a press in a pocket never calls); choosing a name dials.
+Code: `src/ui/screens/PhoneScreen.{h,cpp}`; tests in `test/test_screen_phone/`. Whom to call: the place where a call starts. The home tile only opens this page (a press in a pocket never calls); choosing a name dials.
 
 ## Who is on it
 
-Only numbers the child may call: a contact, or a number a call action reaches (`Profile::mayCall`). Nothing is typed here.
+Only numbers the child may call: a contact, or a number a call action reaches (`Profile::mayCall`). Nothing is typed here. **In the emergency mode** (D-96) every number may be called: the short list then has the row "New number" before "Cancel", also with an empty contact book, and it opens the [number page](screen-number.md) to call.
 
 - **Short list:** the call targets in the order the parents arranged them, then "Other", then "Cancel". A target that is in the contact book is shown by its name, one that is not by its number.
 - **Other** opens the rest of the contacts (title "Whom to call? (Other)"); Back returns to the short list, a second Back leaves.

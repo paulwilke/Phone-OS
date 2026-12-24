@@ -9,7 +9,7 @@ Code: `src/ui/screens/SetClockScreen.{h,cpp}`, the keys `src/ui/Keypad.{h,cpp}` 
 
 **Ten digits in one fixed order**, `24.12.2026 01:45` (the century is given), on twelve large keys or the keyboard. The line above the field asks for the part that comes next, with an example. When all are typed, the date stands under the field in words ("Thursday", "December 24, 2026") under the question "Is this right?", so that a month taken for a day is seen before it is set.
 
-**What a wrong time does** stands under the field while typing, where the profile allows the radio: other radios may not notice that this one is in range. Messages are not affected ([emergency-radio.md](../core/emergency-radio.md)).
+**What a wrong time does** stands under the field while typing, where the profile allows the radio or while the emergency mode is on: other radios may not notice that this one is in range. Messages are not affected ([emergency-radio.md](../core/emergency-radio.md)).
 
 A date or time that does not exist, or is outside 2020 to 2069, is refused with "That cannot be right", and the page stays. Set hands the wall clock time to `AppCore::setClockByHand`, which turns it into an instant with the device's zone, summer time included, and goes back; a time that a source told meanwhile is not overwritten.
 

@@ -19,7 +19,8 @@ AppCore::AppCore(Clock& clock, Power& power, Modem& modem, GnssReceiver& gnss, H
       emergency_(clock, positioning_, messaging_, school_, store_, profile_, translator, haptic, logger_),
       powerCoordination_(clock, power, modem, profile_, notices_, logger_),
       connectivity_(clock, power, modem, profile_, notices_, powerCoordination_, logger_),
-      emergencyRadio_(profile_, connectivity_, logger_) {
+      emergencyRadio_(profile_, connectivity_, logger_),
+      emergencyMode_(profile_, connectivity_, positioning_, emergencyRadio_, logger_) {
   messaging_.setHooks(this);
   emergency_.setRadioEmergency(&emergencyRadio_);
 }
@@ -104,16 +105,28 @@ PowerDecision AppCore::poll(bool displayOn, uint32_t nextRenderInMs) {
 
   positioning_.poll();
   emergency_.poll();
-  connectivity_.poll();
+  const bool sosRuns = emergency_.emergencyRunning();
+  const bool sosWaits = messaging_.urgentWaiting();
+  emergencyMode_.watchSos(sosRuns, sosWaits);
+  connectivity_.setSosNeedsModem(sosRuns || sosWaits || emergency_.phase() != SosFlow::Phase::Idle);
 
   PowerCoordination::Needs needs;
   needs.callActive = calls_.modemBusy();
-  needs.pendingWork = messaging_.hasWork() || emergency_.ping().active() || emergency_.phase() != SosFlow::Phase::Idle;
+  const bool searching = emergency_.ping().active() || emergency_.phase() != SosFlow::Phase::Idle;
+  connectivity_.setModemNeeded(needs.callActive || messaging_.hasWork() || searching);
+  connectivity_.poll();
+  needs.pendingWork = messaging_.hasWork() || searching;   // asked again: the modem may be off now
   // The chip is awake while the radio software runs, not only once it knows a contact: a radio that has
   // just started knows nobody yet and must not be put to sleep for that. Its supply is never cut (D-79).
   needs.radioUsable = connectivity_.radioAttached();
   needs.wifiActive = connectivity_.wifiActive();
   return powerCoordination_.apply(needs, displayOn, nextRenderInMs);
+}
+
+bool AppCore::write(const std::string& peer, const std::string& text) {
+  if (profile_.mayWriteTo(peer)) return send(peer, text);
+  notices_.set(NoticeKind::CallNotAllowed);   // "Number not allowed"
+  return false;
 }
 
 size_t AppCore::radioPeerCount() { return radio_ ? radio_->peerCount() : 0; }
@@ -184,6 +197,15 @@ AppCore::State AppCore::state() {
   s.cellularEnabled = connectivity_.cellularEnabled();
   s.radioAttached = connectivity_.radioAttached();
   s.emergencyRadio = emergencyRadio_.active();
+  const EmergencyMode::Choices& mode = emergencyMode_.choices();
+  if (mode.on) {
+    s.emergencyMode.on = true;
+    s.emergencyMode.radio = mode.radio;
+    s.emergencyMode.radioFailed = emergencyMode_.radioFailed();
+    s.emergencyMode.search = mode.search;
+    s.emergencyMode.searchMinutes = connectivity_.emergencySearchMinutes();
+    s.emergencyMode.gps = mode.gps;
+  }
   if (radio_) {
     s.radioReady = radio_->ready();
     s.radioRssi = radio_->lastRssi();

@@ -177,6 +177,7 @@ private:
       if (ok) rig_.pump(6000);
       return ok;
     }
+    bool sending() const override { return rig_.driver_->sending(); }
     bool pollSms(SmsMessage& out) override { return rig_.driver_->pollSms(out); }
     bool pollSendFailure(SmsFailure& out) override { return rig_.driver_->pollSendFailure(out); }
     bool dial(const std::string& phone) override {

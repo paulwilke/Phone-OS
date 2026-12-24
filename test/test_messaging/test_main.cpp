@@ -54,6 +54,20 @@ Profile inSchool() { return ProfileBuilder().schoolTime("tue", "14:00", "15:00")
 
 // ---- incoming ------------------------------------------------------------------------------------
 
+void test_a_text_to_what_is_no_number_is_refused_and_never_waits() {
+  Rig r;
+  r.networkLost();
+  for (const bool urgent : {false, true})
+    for (const char* peer : {"Provider", "+49 17O 2222222", "+491702222222491702222222"}) {
+      TEST_ASSERT_FALSE_MESSAGE(r.messaging.sendText(peer, "ok", urgent), peer);
+    }
+  TEST_ASSERT_EQUAL(0, r.messaging.pending());
+  TEST_ASSERT_EQUAL(0, r.store.count());
+  TEST_ASSERT_FALSE(r.messaging.urgentWaiting());
+  TEST_ASSERT_TRUE(r.messaging.sendText("0170 2222222", "ok", true));
+  TEST_ASSERT_TRUE(r.messaging.urgentWaiting());
+}
+
 void test_an_incoming_sms_is_stored() {
   Rig r;
   r.receive(kParentOne, "School is cancelled");
@@ -920,6 +934,7 @@ void test_an_empty_radio_text_is_refused_quietly() {
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_an_incoming_sms_is_stored);
+  RUN_TEST(test_a_text_to_what_is_no_number_is_refused_and_never_waits);
   RUN_TEST(test_a_remote_query_is_not_stored_as_a_message);
   RUN_TEST(test_a_remote_query_is_logged_recorded_and_noticed_as_the_profile_says);
   RUN_TEST(test_a_refused_remote_query_is_recorded);

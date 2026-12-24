@@ -38,6 +38,7 @@
 #include "../ui/screens/CallScreen.h"
 #include "../ui/screens/ClockScreen.h"
 #include "../ui/screens/ComposeScreen.h"
+#include "../ui/screens/EmergencyModeScreen.h"
 #include "../ui/screens/GnssScreen.h"
 #include "../ui/screens/HomeScreen.h"
 #include "../ui/screens/LanguageScreen.h"
@@ -56,6 +57,7 @@
 #include "../ui/screens/SosScreen.h"
 #include "../ui/screens/StatusScreen.h"
 #include "../ui/screens/WifiScreen.h"
+#include "EmergencyModeFile.h"
 #include "SensorMotionSource.h"
 #include "AppServices.h"
 #include "../apps/Apps.h"
@@ -161,6 +163,7 @@ private:
   void loadUserWebCatalogs();
   void persistSettings();
   AppCore core_;
+  EmergencyModeFile emergencyModeFile_;
   ui::Session session_;
   ui::ScreenStack stack_;
   ui::HomeScreen home_;
@@ -182,6 +185,7 @@ private:
   ui::LanguageScreen language_;
   ui::GnssScreen gnssPage_;
   ui::RadioScreen radioPage_;
+  ui::EmergencyModeScreen emergencyModePage_;
   SensorMotionSource motionSource_;
   ui::MotionScreen motion_;
   ui::SelfTestScreen selfTest_;

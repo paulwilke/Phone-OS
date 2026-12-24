@@ -50,11 +50,11 @@ void RecipientScreen::rebuild() {
   const std::vector<Entry>& shown = other_ ? others : (targets.empty() ? others : targets);
   for (const Entry& e : shown) rows_.push_back({Row::Kind::Contact, e.label, e.phone, e.isNumber});
   if (other_) {
-    if (profile.freeText) rows_.push_back({Row::Kind::NewNumber, t().get("recipient.new-number"), "", false});
+    if (profile.freeText && !profile.emergencyMode) rows_.push_back({Row::Kind::NewNumber, t().get("recipient.new-number"), "", false});
   } else {
     if (!targets.empty() && !others.empty()) rows_.push_back({Row::Kind::Other, t().get("recipient.other"), "", false});
-    // With nobody on the short list a free number is still a way to write.
-    if (profile.freeText && targets.empty() && others.empty())
+    // With nobody on the short list a free number is still a way to write; in the emergency mode it is always there (D-96).
+    if (profile.emergencyMode || (profile.freeText && targets.empty() && others.empty()))
       rows_.push_back({Row::Kind::NewNumber, t().get("recipient.new-number"), "", false});
     if (!rows_.empty()) rows_.push_back({Row::Kind::Cancel, t().get("recipient.cancel"), "", false});
   }
@@ -135,7 +135,10 @@ void RecipientScreen::activate(const Row& row) {
       other_ = true;
       list_.resetSelection();
       return;
-    case Row::Kind::NewNumber: nav().open(screen::kNumber); return;
+    case Row::Kind::NewNumber:
+      session().toCall = false;
+      nav().open(screen::kNumber);
+      return;
     case Row::Kind::Cancel: nav().back(); return;
   }
 }

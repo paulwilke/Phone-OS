@@ -565,7 +565,7 @@ inline void Simulator::printState() {
   const AppCore::State s = rig_->runtime->core().state();
   static const char* const screens[] = {"home", "lock", "clock", "phone", "number", "call", "messages", "compose",
                                         "recipient", "sos", "settings", "wifi", "net", "status", "language",
-                                        "gnss", "radio", "motion", "selftest", "power", "recorder", "reader", "set-clock"};
+                                        "gnss", "radio", "motion", "selftest", "power", "recorder", "reader", "set-clock", "emergency-mode"};
   static_assert(sizeof(screens) / sizeof(screens[0]) == ui::screen::kCount, "a screen name is missing");
   out_ << "screen:    " << screens[rig_->runtime->stack().visibleId()] << (rig_->runtime->stack().locked() ? " (locked)" : "") << "\n";
   out_ << "language:  " << translator_.language() << "\n";
@@ -617,6 +617,7 @@ inline void Simulator::printHelp() {
           "    language <code>              the interface language (en de fr qps-ploc, or a user catalog)\n"
           "    sos begin [number]|choose emergency|pickup|tap|leave   the SOS button's entry points, as the SOS page calls them\n"
           "    cellular on|off              what the network page does\n"
+          "    restart                      the device loses its power and starts again on the same card\n"
           "    radio start                  the child asks for the radio; the simulator starts it\n"
           "  Looking\n"
           "    state                        a summary of the device\n"
@@ -631,7 +632,7 @@ inline void Simulator::printHelp() {
           "    see-not <catalog key> [name=value...]\n"
           "    say <text> | say-not <text>         the screen says this literal text (a name, an operator)\n"
           "    check <what> <value>         screen, locked, time, unread, school, call, sos, registered, cellular, radio (attached),\n"
-          "                                 emergency-radio (yes while the radio's emergency lasts),\n"
+          "                                 emergency-radio (yes while the radio's emergency lasts), emergency-mode, gps,\n"
           "                                 battery, sms-sent, last-sms-to, last-sms-has, language, boots, log-has, wifi,\n"
           "                                 wifi-seconds-left, web-status, web-has, settings-has (a line of the card's settings.toml),\n"
           "                                 recorder (idle, recording, playing), memos (recordings on the card),\n"
@@ -870,6 +871,12 @@ inline bool Simulator::command(const std::vector<std::string>& w, const std::str
     return true;
   }
 
+  if (name == "restart") {
+    // No farewell, like an empty battery: what the device wants to know afterwards must be on the card already.
+    out_ << "the device loses its power and starts again\n";
+    boot();
+    return true;
+  }
   if (name == "sos") {
     AppCore& core = r.runtime->core();
     bool done = false;
@@ -1146,7 +1153,7 @@ inline bool Simulator::check(const std::vector<std::string>& w, const std::strin
   std::string actual;
   static const char* const screens[] = {"home", "lock", "clock", "phone", "number", "call", "messages", "compose",
                                         "recipient", "sos", "settings", "wifi", "net", "status", "language",
-                                        "gnss", "radio", "motion", "selftest", "power", "recorder", "reader", "set-clock"};
+                                        "gnss", "radio", "motion", "selftest", "power", "recorder", "reader", "set-clock", "emergency-mode"};
   auto yesNo = [](bool b) { return std::string(b ? "yes" : "no"); };
   const std::vector<FakeModem::SentSms>& sent = rig_->modem.sent();
   if (what == "screen") actual = screens[rig_->runtime->stack().visibleId()];
@@ -1158,6 +1165,8 @@ inline bool Simulator::check(const std::vector<std::string>& w, const std::strin
   else if (what == "cellular") actual = s.cellularEnabled ? "on" : "off";
   else if (what == "radio") actual = yesNo(s.radioAttached);
   else if (what == "emergency-radio") actual = yesNo(s.emergencyRadio);
+  else if (what == "emergency-mode") actual = yesNo(s.emergencyMode.on);
+  else if (what == "gps") actual = s.positioningActive ? "on" : "off";
   else if (what == "battery") actual = std::to_string(s.batteryPercent);
   else if (what == "language") actual = translator_.language();
   else if (what == "boots") actual = std::to_string(boots_);

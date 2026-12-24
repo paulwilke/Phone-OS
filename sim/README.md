@@ -12,7 +12,7 @@ python3 scripts/make_demo.py                              # the pictures and the
 
 | Directory | What it holds |
 |---|---|
-| `data/`, `data-parent/`, `data-school/`, `data-school-off/`, `data-recorder/`, `data-reader/` | the demo cards: the child's device, a parent's, one on which school time never ends, the same with its windows switched off, one with the voice recorder and one with the book reader and public-domain books (invented values only; the books' sources in `data-reader/SOURCES.md`) |
+| `data/`, `data-parent/`, `data-school/`, `data-school-off/`, `data-recorder/`, `data-reader/`, `data-strict/` | the demo cards: the child's device, a parent's, one on which school time never ends, the same with its windows switched off, one with everything closed the parents can close, one with the voice recorder and one with the book reader and public-domain books (invented values only; the books' sources in `data-reader/SOURCES.md`) |
 | `scripts/` | the scenarios, one story each, run by CI headless |
 | `golden/` | the pictures the smoke scenario compares with (`#` and `.`, like `test/golden/`) |
 | `demo/` | the world, the scenes and the page of the generated demo |

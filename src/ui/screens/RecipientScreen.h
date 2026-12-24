@@ -8,7 +8,8 @@
 // Where the profile lets the child choose **any** recipient (`Profile::freeText`), the list behind
 // "Other" ends with "New number", which opens the number page. Without that switch there is no way
 // to a number that is in no list. Radio contacts are chosen on the radio page, which also leaves them
-// in the session.
+// in the session. In the emergency mode (D-96) any number may be written to: "New number" is then on the short
+// list, as on the phone page.
 //
 // Layout and rules of the list are those of the phone page ([screen-phone.md](screen-phone.md)): names
 // are shortened with "...", a number never is, the page opens afresh each time.

@@ -14,7 +14,7 @@ Every quoted screen text is in the English catalogs (`lang/en.toml`, `lang/web/e
 6. **The web password** at hand (it is in `secrets.toml` on the card). It is never written into notes or into this repository.
 7. **Paper, or a notes file outside the repository**: for each step "ok" or what you saw. Notes and logs hold phone numbers and stay outside the repository.
 
-How the device is used: **↵ twice** unlocks ("Press ↵ twice to unlock"); **Back** on the home screen locks. The first page of the home screen holds Phone, Text, SOS, Inbox, Light, Recorder (when it is switched on) and the power symbol; the second page holds Network, GPS, Clock, Settings, Motion, Tests, Wi-Fi and Status. A tap on the right half of the strip under the tiles shows the second page, on the left half the first.
+How the device is used: **↵ twice** unlocks ("Press ↵ twice to unlock"); **Back** on the home screen locks. The first page of the home screen holds Phone, Text, SOS, Inbox, Light, Recorder (when it is switched on) and the power symbol; the second page holds Network, GPS, Clock, Settings, Motion, Tests, Wi-Fi, Status and Emergency mode (always the last). A tap on the right half of the strip under the tiles shows the second page, on the left half the first.
 
 ## Block A. At the desk
 

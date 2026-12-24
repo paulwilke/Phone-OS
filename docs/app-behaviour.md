@@ -2,7 +2,7 @@
 
 This is the inventory of what the application does, taken from the previous code base: the one class that did everything (`EmergencyApp`), its test suite, the application behaviour exercised by the screen tests, and the Wi-Fi controller with its tests. Every row is one observable behaviour, the component that owns it, and the test that pins it. **Every previous test case appears** in the column *Previous* (`EA:` is the application test, `SC:` the screen tests, `WF:` the Wi-Fi tests), or in the list of what is not ported at the end, with the reason.
 
-**One rule stands above the tables:** only the contact book may write to the device and call it (`Profile::mayReceiveFrom`, [contacts.md](core/contacts.md)); the rows PRO-09, PRO-10, MSG-46 to 57 and CAL-39 to 49 pin it, and every other row about incoming texts and calls is about an allowed number.
+**One rule stands above the tables:** only the contact book may write to the device and call it (`Profile::mayReceiveFrom`, [contacts.md](core/contacts.md)); the rows PRO-09, PRO-10, MSG-46 to 57 and CAL-39 to 49 pin it, and every other row about incoming texts and calls is about an allowed number. **One exception:** while the emergency mode is on everybody may call and write and be called and written to (D-96, PRO-11, CAL-58 to 60, EMO-01 to 03, EMO-30 to 32).
 
 The application core is split into small components with one owner each, composed by a thin facade (`AppCore`). The core contains **no sentence**: it produces notices and system entries as codes with arguments (`src/app/Notice.h`, `src/app/SystemEntry.h`), and the interface words them from the catalogs when it draws. The only text the core produces is the body of an SMS that leaves the device, and that wording also comes from the catalogs.
 
@@ -15,6 +15,7 @@ The application core is split into small components with one owner each, compose
 | Calls | dialling and answering rules, school-time rejection, failed-call reasons, volume |
 | Emergency | the SOS flow, the SOS ping and the reply to a remote query, one search at a time |
 | Connectivity | cellular on and off, radio start, stop and restart requests, save mode, Wi-Fi |
+| EmergencyMode | the emergency mode (D-96): what is chosen in it, kept over a restart; looks on when an SOS begins and changes nothing of it |
 | EmergencyRadio | the radio's emergency (D-62): begins with an SOS without a mobile network, lasts until the SOS is ended on the device |
 | WifiController | Wi-Fi modes, the idle switch-off, the access point password |
 | PowerCoordination | the power policy applied to modem, radio chip and processor; the front light |
@@ -41,6 +42,7 @@ Tests in `test/test_profile/`.
 | PRO-08 | A number may be called when it is in the contact book (any spelling) or a call target of the home actions | `test_who_may_be_called` | EA:test_calls_only_to_known_numbers | done |
 | PRO-09 | A number may reach the child (SMS or call) exactly when it is in the contact book in any spelling or is a call target; a name, a short code and nothing are refused | `test_who_may_reach_the_child` | — | done |
 | PRO-10 | Receiving and calling are one notion: for every number `mayReceiveFrom` and `mayCall` agree | `test_receiving_and_calling_are_one_notion` | — | done |
+| PRO-11 | While the emergency mode is on every phone number may be called and written to, anybody may call and write, and the radio is available; what the parents set does not change and holds again afterwards (D-96) | `test_in_the_emergency_mode_every_number_may_call_and_be_called` | — | done |
 
 ## Notices
 
@@ -102,6 +104,7 @@ Tests in `test/test_school_time/`.
 | SCH-33 | A lift ends when that school time would have ended, also when the clock is corrected backwards (D-94) | `test_a_lift_is_not_stretched_when_the_clock_is_corrected_backwards` | — | done |
 | SCH-34 | A lift holds when the clock is corrected forwards (D-94) | `test_a_lift_is_not_taken_away_when_the_clock_is_corrected_forwards` | — | done |
 | SCH-10 | The windows may change while the device runs | `test_the_profile_may_change_while_the_device_runs` | — | done |
+| SCH-35 | The emergency mode has no school time, and the window holds again when it ends (D-96) | `test_the_emergency_mode_has_no_school_time` | — | done |
 
 ### Windows that can be switched off
 
@@ -249,7 +252,8 @@ Tests in `test/test_messaging/`.
 | MSG-71 | A radio message vibrates the message pattern, once for what came together (D-95) | `test_a_radio_message_vibrates_like_an_sms` | — | done |
 | MSG-72 | With message vibration off a radio message is stored and does not vibrate | `test_a_radio_message_does_not_vibrate_with_message_vibration_off` | — | done |
 | MSG-73 | In school time a radio message does not vibrate, whatever name it carries, until an emergency lifts the lock | `test_in_school_time_a_radio_message_does_not_vibrate_until_an_emergency_lifts_it` | — | done |
-| MSG-74 | An unread message that is deleted counts as unread no more, and the others stay unread (D-97; the page asks before it deletes one, `test_screen_messages`) | `test_an_unread_message_deleted_counts_no_more_and_the_others_stay_unread` | — | done |
+| MSG-74 | A text to what is no phone number is refused and never waits, that of an emergency included | `test_a_text_to_what_is_no_number_is_refused_and_never_waits` | — | done |
+| MSG-75 | An unread message that is deleted counts as unread no more, and the others stay unread (D-97; the page asks before it deletes one, `test_screen_messages`) | `test_an_unread_message_deleted_counts_no_more_and_the_others_stay_unread` | — | done |
 
 ## Dropped lines
 
@@ -334,6 +338,9 @@ Tests in `test/test_calls/`.
 | CAL-55 | A modem restart while dialling is a failed call with the reason "modem restarted", with the modem's line in the log | `test_a_modem_restart_while_dialling_is_reported_as_such_and_logged` | — | done |
 | CAL-56 | A modem restart in a connected call is an end, not a failure | `test_a_modem_restart_in_a_connected_call_is_an_end_not_a_failure` | — | done |
 | CAL-57 | A dial the modem refuses outright says "did not connect" | `test_a_refused_dial_with_a_code_of_refused_says_not_connected` | — | done |
+| CAL-58 | In the emergency mode a stranger rings, in school time too, and is recorded as missed | `test_a_stranger_rings_and_is_recorded_as_missed_in_the_emergency_mode` | — | done |
+| CAL-59 | In the emergency mode a call without a number rings after three seconds and can be answered | `test_a_hidden_number_rings_after_three_seconds_in_the_emergency_mode` | — | done |
+| CAL-60 | After the emergency mode a call without a number is rejected again | `test_after_the_emergency_mode_a_hidden_number_is_rejected_again` | — | done |
 
 ## Emergency
 
@@ -409,6 +416,8 @@ Tests in `test/test_connectivity/`.
 | CON-25 | The timer searches at the set interval, counted from the switching off | `test_the_timer_searches_at_the_set_interval` | — | done |
 | CON-26 | A network found during a search keeps the modem on; a network lost starts a new window | `test_a_network_found_keeps_the_modem_on_and_a_lost_one_starts_the_search_again` | — | done |
 | CON-27 | Leaving save mode leaves no timer, and a search outside save mode is nothing | `test_leaving_save_mode_stops_the_timer` | — | done |
+| CON-28 | A modem switched on again while it is still switching off comes back when it is off; the last wish counts | `test_a_modem_switched_on_while_it_switches_off_comes_back` | — | done |
+| CON-29 | Asking for the radio takes back a stop the host has not carried out yet | `test_a_start_takes_back_a_stop_the_host_has_not_carried_out` | — | done |
 
 ## The radio's emergency
 
@@ -435,6 +444,56 @@ Tests in `test/test_emergency_radio/`.
 | RAD-17 | The search control does nothing outside the emergency | `test_the_search_control_does_nothing_outside_the_emergency` | — | done |
 | RAD-18 | With the modem off between searches the processor may sleep; during a search it does not | `test_the_device_may_sleep_while_the_modem_is_off_during_the_emergency` | — | done |
 | RAD-19 | A radio message still awaiting its report when the SOS is ended is unconfirmed once the host detaches the radio, and the next radio's report goes to its own message, not to that one | `test_a_message_awaiting_its_report_when_the_sos_ends_is_unconfirmed_and_the_next_radio_reports_its_own` | — | done |
+
+## The emergency mode
+
+Tests in `test/test_emergency_mode/`.
+
+| Id | Behaviour | Test | Previous | Status |
+|---|---|---|---|---|
+| EMO-01 | With the mode on every number may be called, also in school time | `test_everybody_may_be_called_in_the_mode_and_in_school_time` | — | done |
+| EMO-02 | Everybody may call the device, and the call can be answered | `test_everybody_may_call_the_device_in_the_mode` | — | done |
+| EMO-03 | An SMS of a stranger arrives in the mode, and is dropped before it and after it | `test_an_sms_of_a_stranger_arrives_in_the_mode_only` | — | done |
+| EMO-30 | A stranger's trigger word is an ordinary text in the mode, and no position is sent | `test_a_position_query_of_a_stranger_is_only_a_text_in_the_mode` | — | done |
+| EMO-31 | An SMS may be written to every number in the mode, and before it and after it only to those the parents allow | `test_an_sms_may_be_written_to_every_number_in_the_mode_only` | — | done |
+| EMO-32 | An SMS to a stranger that waits for a network when the mode ends still leaves, by SMS | `test_an_sms_to_a_stranger_that_waits_when_the_mode_ends_still_leaves` | — | done |
+| EMO-04 | The radio runs and carries messages although the profile does not allow it; it does not start by itself | `test_the_radio_runs_in_the_mode_although_the_parents_did_not_allow_it` | — | done |
+| EMO-05 | The radio is switched off and on again without a restart | `test_the_radio_can_be_switched_off_and_on_again_without_a_restart` | — | done |
+| EMO-06 | A radio that does not start is told and can be tried again; the mode stays on | `test_a_radio_that_does_not_start_is_told_and_can_be_tried_again` | — | done |
+| EMO-07 | With a network the modem stays on | `test_with_a_network_the_modem_stays_on` | — | done |
+| EMO-08 | Without a network the modem searches for 90 seconds at once and then every 30 minutes | `test_without_a_network_it_searches_at_once_and_then_every_half_hour` | — | done |
+| EMO-09 | Where the parents set `[radio] cellular_retry`, that is the interval | `test_the_parents_interval_counts_where_they_set_one` | — | done |
+| EMO-10 | The automatic search can be switched off, a search by hand still goes | `test_the_automatic_search_can_be_switched_off_and_a_search_by_hand_still_goes` | — | done |
+| EMO-11 | A network that comes back is found by the next search, and a waiting message arrives | `test_a_network_that_comes_back_is_found_and_brings_the_waiting_message` | — | done |
+| EMO-12 | A modem switched off by hand comes back at each search for two minutes only; switched on by hand it stays | `test_a_modem_switched_off_by_hand_comes_back_for_a_visit_only` | — | done |
+| EMO-13 | Such a visit is not ended during a call | `test_a_visit_is_not_ended_during_a_call` | — | done |
+| EMO-14 | The receiver runs while it is switched on in the mode | `test_the_receiver_runs_while_it_is_switched_on_in_the_mode` | — | done |
+| EMO-15 | Wi-Fi is switched off at the beginning and may be switched on again | `test_wifi_is_switched_off_at_the_beginning_and_may_be_switched_on_again` | — | done |
+| EMO-16 | Ending it stops the radio and the receiver, switches the modem on, and the parents' rules hold again | `test_the_end_puts_the_parents_rules_back` | — | done |
+| EMO-17 | It never ends by itself | `test_it_never_ends_by_itself` | — | done |
+| EMO-18 | An SOS in the mode switches the modem and the automatic search on, and its text leaves with the next network; where the parents did not allow the radio it starts none, as without the mode | `test_the_sos_works_in_the_mode_and_its_text_leaves_with_the_next_network` | — | done |
+| EMO-19 | An SOS with a network leaves the radio as it is | `test_an_sos_with_a_network_leaves_the_radio_as_it_is` | — | done |
+| EMO-20 | Without a network an SOS begins its radio emergency in the mode too, "End SOS" ends it, the modem stays on until the text has left, and then the mode's searches go on | `test_an_sos_without_a_network_begins_and_ends_its_radio_emergency_in_the_mode` | — | done |
+| EMO-21 | The choices are written as words and read back; an unknown word is ignored | `test_the_choices_are_words_and_come_back_from_them` | — | done |
+| EMO-22 | The mode lasts over a restart with what was chosen, an ended one stays ended, and a device that never used it has no file | `test_it_lasts_over_a_restart_with_what_was_chosen` | — | done |
+| EMO-23 | A modem switched off by hand stays off after a restart but for the visits | `test_a_modem_switched_off_by_hand_stays_off_after_a_restart_but_for_the_visits` | — | done |
+| EMO-24 | A card that refuses the file is asked again, and the file is not written over | `test_a_card_that_refuses_the_file_is_asked_again` | — | done |
+| EMO-25 | A listing that is empty or leaves the file out once does not lose the mode | `test_a_listing_that_leaves_the_file_out_once_does_not_lose_the_mode` | — | done |
+| EMO-26 | A write the card refuses is tried again | `test_a_write_the_card_refuses_is_tried_again` | — | done |
+| EMO-27 | What somebody does at the device counts more than a file not read yet | `test_what_is_done_at_the_device_counts_more_than_a_file_not_read_yet` | — | done |
+| EMO-28 | A radio switched on in the mode runs on when an SOS is ended | `test_a_radio_switched_on_in_the_mode_runs_on_when_an_sos_is_ended` | — | done |
+| EMO-29 | The radio emergency of an SOS runs on when the mode is switched on or ended during it | `test_the_radio_emergency_of_an_sos_outlasts_the_mode` | — | done |
+| EMO-33 | The text of an SOS leaves as early in the mode as without it: with a network, between two searches, at the end of one, with a network lost right after, while the modem switches off, after switching it off by hand | `test_the_text_of_an_sos_leaves_as_early_in_the_mode_as_without_it` | — | done |
+| EMO-34 | An SOS while the modem is still switching off gets a search that lasts | `test_an_sos_while_the_modem_switches_off_gets_a_whole_search` | — | done |
+| EMO-35 | Ending the mode while the modem is still switching off leaves it on | `test_ending_the_mode_while_the_modem_switches_off_leaves_it_on` | — | done |
+| EMO-36 | A search asked for while the modem is still switching off lasts 90 seconds from when it is on again | `test_the_search_after_a_slow_switching_off_lasts_as_long_as_any` | — | done |
+| EMO-37 | The end of a visit waits for a text that is being sent, also for the answer to a parent's query that is ready only then | `test_a_text_that_is_being_sent_is_not_cut_off_by_the_end_of_a_visit` | — | done |
+| EMO-38 | The modem stays on as long as the text of an SOS waits; it can be switched off by hand, and the text gone it is off between the searches again | `test_the_modem_searches_on_after_an_sos_as_long_as_its_text_waits_and_then_spares_the_battery` | — | done |
+| EMO-39 | "Modem off" is kept on the card although the modem is slow to switch off | `test_a_modem_that_is_slow_to_switch_off_is_kept_as_switched_off` | — | done |
+| EMO-40 | The file of the mode read during an SOS does not switch the modem or the search off for it | `test_a_file_read_during_an_sos_does_not_switch_the_modem_off_for_it` | — | done |
+| EMO-41 | A second SOS switches the modem and the search on, also while the text of the first still waits | `test_a_second_sos_switches_the_modem_on_while_the_text_of_the_first_waits` | — | done |
+| EMO-42 | An SOS contact whose number cannot be dialled is logged, does not wait and does not keep the modem on; the others get the text | `test_an_sos_contact_that_cannot_be_dialled_neither_waits_nor_keeps_the_modem_on` | — | done |
+| EMO-43 | A text the modem has taken and cannot send without a network prolongs the search by two minutes, that of an SOS until it has left | `test_a_text_the_modem_cannot_send_keeps_it_on_for_a_while_and_that_of_an_sos_until_it_has_left` | — | done |
 
 ## One Wi-Fi controller and the parents' page
 

@@ -6,7 +6,7 @@ For the parents. This guide is written from the code and the other documents of 
 
 An emergency phone for a child, on the LilyGO T-Deck Pro MAX: a small black-and-white screen that keeps its picture without power, a keyboard, three keys under the screen, a SIM card for calls and texts, a satellite receiver (GPS) and a card with the settings. It does a few things and nothing else: the child calls and writes to the people the parents allowed, sends an emergency with its position, and the device keeps quiet during school time. The parents set it up from their phone in a browser.
 
-The child's home screen is a grid of tiles, three in a row, on two pages. The first page is the child's: **Phone**, **Text**, **SOS**, **Inbox**, when the parents allowed the radio **Radio**, **Light**, when the parents switched it on **Recorder** and **Books**, and the **power symbol** (a circle with a bar). The second page is the device's: **Network**, **GPS**, **Clock**, **Settings**, **Motion** (when the device has a motion sensor) and **Tests**, and, only when the parents switched on the parent tools in the settings, **Wi-Fi** and **Status**. The parents can hide each tile of the second page (`[home]` in `settings.toml`, the tab **Advanced** of the parents' page); without the **Wi-Fi** tile the parents' page is still reached over the USB cable. A tap on the left or right half of the strip under the tiles shows the first or the second page; the keys ▲ and ▼ go through all tiles. A tile that has nothing to do is not there: without anybody to call there are no **Phone**, **Text** and **SOS** tiles.
+The child's home screen is a grid of tiles, three in a row, on two pages. The first page is the child's: **Phone**, **Text**, **SOS**, **Inbox**, when the parents allowed the radio **Radio**, **Light**, when the parents switched it on **Recorder** and **Books**, and the **power symbol** (a circle with a bar). The second page is the device's: **Network**, **GPS**, **Clock**, **Settings**, **Motion** (when the device has a motion sensor) and **Tests**, and, only when the parents switched on the parent tools in the settings, **Wi-Fi** and **Status**. The parents can hide each tile of the second page (`[home]` in `settings.toml`, the tab **Advanced** of the parents' page); without the **Wi-Fi** tile the parents' page is still reached over the USB cable. The last tile of the second page, **Emergency mode**, is always there (below). A tap on the left or right half of the strip under the tiles shows the first or the second page; the keys ▲ and ▼ go through all tiles. A tile that has nothing to do is not there: without anybody to call there are no **Phone**, **Text** and **SOS** tiles.
 
 ## What the child can do
 
@@ -30,6 +30,7 @@ The limits of this rule, so that nobody trusts it too much:
 - **A family member who withholds the number is rejected** like any other hidden call.
 - A flood does not fill the log: one line per sender in ten minutes, then one line that counts the rest.
 - **The radio is the exception.** It is off unless the parents allowed it and somebody switched it on. While it runs, anybody in range with such a radio can write to the child, and the child can answer. A name on the radio proves nothing.
+- While the **emergency mode** is on, everybody may call and write (below).
 
 A contact has a role: **parent** or **family** (`role`). A parent may also ask the device for its position by text (below); family may call and write.
 
@@ -54,6 +55,21 @@ Outside school time the page offers three choices: "Emergency! I am here", "Come
 In school time the page says "School time until 13:30. The device is locked." and "A real emergency? Tap 5 times, each within 10 s of the last." The fifth tap, each within ten seconds of the one before, sends the emergency and lifts the school-time lock until the end of that school time (so that the child can call and be called). Four taps do nothing; a pause of ten seconds starts the count again. The lift is written to the log.
 
 A parent can also ask where the child is: a text that consists of nothing but `#WhereAreYou` (or `#WoBistDu`, `#OuEsTu`; capitals do not matter), sent from a parent's number, makes the device answer with its position. A stranger gets no answer and does not learn that the command exists. On the **Status** page the line "Remote queries" says how visible this is to the child: "silent", "in the history" or "with a notice"; Enter (soft key "Queries") steps through the three.
+
+## The emergency mode
+
+For a disaster in which the mobile network fails for a long time. The last tile of the second page, **Emergency mode**, is on every device, whatever the parents set; no setting hides it. Its page says what the mode does and shows a word; type it on the keyboard and press **Switch on**.
+
+While the mode is on (the tile has a "!"):
+
+- **everybody may call and write an SMS, and be called and written to.** The pages **Phone** and **Text** have the row **New number** to type a number. A hidden number rings too. Where the parents did not switch on free text, the ready-made messages can be sent, to any number. An SMS that still waits for a network when the mode is ended is sent all the same; an answer that comes later from somebody who is not in the contact book does not arrive;
+- there is **no school time**;
+- the **radio** may be used, also when the parents did not allow it. The tile **Radio** is on the first page. Radio reaches only other MeshCore radios in range, not telephones;
+- the phone **saves its battery**: without a network it looks for one every 30 minutes for 90 seconds, or at the interval set on the parents' page (**Advanced**), and stays in it when it finds one. Wi-Fi goes off at the beginning.
+
+The page of the mode can be opened again at any time. It switches the **radio**, the **mobile network** (off, or on: then it looks for one at once), the **automatic search** and **GPS** on and off. An **SOS** works as always; its text leaves as soon as there is a network; until then the phone may look for one all the time, which costs battery.
+
+**The mode stays on until somebody ends it**: over a switch-off and an empty battery too. To end it, press **End emergency mode**, the last row, twice. Then everything is as the parents set it. A child can use the mode to get round school time; the system log says when it was switched on and ended. The mode has not been tried on the device yet.
 
 ## The parents' page
 

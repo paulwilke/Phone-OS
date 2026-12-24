@@ -2,7 +2,7 @@
 
 Code: `src/app/Positioning.{h,cpp}`; tests in `test/test_positioning/`. It uses the clock, power and positioning capabilities ([hardware-capabilities.md](../hardware/hardware-capabilities.md)).
 
-**The satellite receiver does not run all the time.** It costs battery, and a device that locates in secret is what this one must not be. There are exactly six reasons to switch it on, and each is its own switch:
+**The satellite receiver does not run all the time.** It costs battery, and a device that locates in secret is what this one must not be. There are exactly seven reasons to switch it on, and each is its own switch:
 
 | Reason | While it holds |
 |---|---|
@@ -12,6 +12,7 @@ Code: `src/app/Positioning.{h,cpp}`; tests in `test/test_positioning/`. It uses 
 | `RemoteQuery` | a parent's location query is being answered |
 | `PositionPage` | the position page is open |
 | `TestPage` | the self-test page is open |
+| `EmergencyMode` | somebody switched GPS on in the emergency mode ([emergency-mode.md](emergency-mode.md)) |
 
 The receiver is on while **any** reason holds. That is the point of keeping them apart: two sources that once wanted the receiver shared one switch, and whichever finished first took it away from the other (the position page closing while a parent's query was still waiting for its fix). `want(reason, on)` holds or releases one reason; holding twice is holding once. The switch goes to the power capability, and the answer to "is it on" is asked of it, not remembered: when a switch fails it is tried again at the next `poll()`, in both directions, so a failed switch-off cannot leave the receiver running.
 

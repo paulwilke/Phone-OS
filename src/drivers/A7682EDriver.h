@@ -96,6 +96,7 @@ public:
   // AT+CPOF, then the supply off. The call that is on ends as the capability says, what was queued but not
   // sent is reported as failed, and the state is Off when the job is done.
   void shutdown() override;
+  bool sending() const override { return !outbox_.empty(); }
   // Sleeping keeps the modem registered (AT+CSCLK=1, DTR high). It starts when nothing else is to be done,
   // and the modem is woken by whatever needs it: a message to send, a call, a question, wake().
   void sleep() override;

@@ -6,7 +6,7 @@ Pour les parents. Ce guide est écrit à partir du code et des autres documents 
 
 Un téléphone d'urgence pour un enfant, sur le LilyGO T-Deck Pro MAX : un petit écran noir et blanc qui garde son image sans courant, un clavier, trois touches sous l'écran, une carte SIM pour les appels et les textos, un récepteur de satellites (GPS) et une carte avec les réglages. Il fait peu de choses et rien d'autre : l'enfant appelle et écrit aux personnes que les parents ont autorisées, envoie une urgence avec sa position, et l'appareil se tait pendant les heures de classe. Les parents le règlent depuis leur propre téléphone, dans un navigateur.
 
-L'écran d'accueil de l'enfant est une grille de tuiles, trois par rangée, sur deux pages. La première page est celle de l'enfant : **Appels**, **Écrire**, **SOS**, **Courrier**, si les parents ont autorisé la radio **Radio**, **Lumière**, si les parents les ont activés **Dictaphone** et **Livres**, et le **symbole d'arrêt** (un cercle avec un trait). La seconde page est celle de l'appareil : **Réseau**, **GPS**, **Heure**, **Options**, **Mouv.** (si l'appareil a un capteur de mouvement) et **Tests**, et, seulement si les parents ont activé les outils des parents dans les réglages, **Wi-Fi** et **État**. Les parents peuvent masquer chaque tuile de la seconde page (`[home]` dans `settings.toml`, onglet **Avancé** de la page des parents) ; sans la tuile **Wi-Fi**, la page des parents reste accessible par le câble USB. Un contact sur la moitié gauche ou droite de la bande sous les tuiles montre la première ou la seconde page ; les touches ▲ et ▼ parcourent toutes les tuiles. Une tuile sans objet n'est pas là : sans personne à appeler, il n'y a pas de tuiles **Appels**, **Écrire** et **SOS**.
+L'écran d'accueil de l'enfant est une grille de tuiles, trois par rangée, sur deux pages. La première page est celle de l'enfant : **Appels**, **Écrire**, **SOS**, **Courrier**, si les parents ont autorisé la radio **Radio**, **Lumière**, si les parents les ont activés **Dictaphone** et **Livres**, et le **symbole d'arrêt** (un cercle avec un trait). La seconde page est celle de l'appareil : **Réseau**, **GPS**, **Heure**, **Options**, **Mouv.** (si l'appareil a un capteur de mouvement) et **Tests**, et, seulement si les parents ont activé les outils des parents dans les réglages, **Wi-Fi** et **État**. Les parents peuvent masquer chaque tuile de la seconde page (`[home]` dans `settings.toml`, onglet **Avancé** de la page des parents) ; sans la tuile **Wi-Fi**, la page des parents reste accessible par le câble USB. La dernière tuile de la seconde page, **Mode urgence**, est toujours là (plus bas). Un contact sur la moitié gauche ou droite de la bande sous les tuiles montre la première ou la seconde page ; les touches ▲ et ▼ parcourent toutes les tuiles. Une tuile sans objet n'est pas là : sans personne à appeler, il n'y a pas de tuiles **Appels**, **Écrire** et **SOS**.
 
 ## Ce que l'enfant peut faire
 
@@ -30,6 +30,7 @@ Les limites de cette règle, pour que personne ne lui fasse trop confiance :
 - **Un membre de la famille qui masque son numéro est refusé** comme tout appel masqué.
 - Une inondation ne remplit pas le journal : une ligne par expéditeur en dix minutes, puis une ligne qui compte le reste.
 - **La radio est l'exception.** Elle est éteinte tant que les parents ne l'ont pas autorisée et que personne ne l'allume. Tant qu'elle marche, toute personne à portée avec une telle radio peut écrire à l'enfant, et l'enfant peut répondre. Un nom à la radio ne prouve rien.
+- Tant que le **mode urgence** est activé, tout le monde peut appeler et écrire (plus bas).
 
 Un contact a un rôle : **parent** ou **family** (famille) (`role`). Un parent peut aussi demander sa position à l'appareil par texto (ci-dessous) ; la famille peut appeler et écrire.
 
@@ -54,6 +55,21 @@ Hors des heures de classe, la page offre trois choix : "Urgence ! Je suis ici", 
 Pendant les heures de classe, la page dit "Classe jusqu'à 13:30. L'appareil est verrouillé." et "Une vraie urgence ? Tapez 5 fois, chaque fois dans les 10 s après la précédente." La cinquième frappe, chacune dans les dix secondes après la précédente, envoie l'urgence et lève le verrouillage jusqu'à la fin de ces heures de classe (pour que l'enfant puisse appeler et être appelé). Quatre frappes ne font rien ; une pause de dix secondes recommence le compte. La levée est écrite dans le journal.
 
 Un parent peut aussi demander où est l'enfant : un texto qui ne contient que `#OuEsTu` (ou `#WhereAreYou`, `#WoBistDu` ; les majuscules ne comptent pas), envoyé depuis le numéro d'un parent, fait répondre l'appareil avec sa position. Un inconnu n'a pas de réponse et ne sait pas que la commande existe. Sur la page **État**, la ligne "Requêtes à distance" dit à quel point c'est visible pour l'enfant : "silencieuses", "dans l'historique" ou "avec notification" ; la touche Entrée (touche programmable "Requêtes") fait défiler les trois.
+
+## Le mode urgence
+
+Pour une catastrophe où le réseau mobile est coupé longtemps. La dernière tuile de la seconde page, **Mode urgence**, est sur chaque appareil, quels que soient les réglages des parents ; aucun réglage ne la masque. La page dit ce que fait le mode et montre un mot : tapez-le au clavier et appuyez sur **Activer**.
+
+Tant que le mode est activé (la tuile porte un "!") :
+
+- **les appels et les textos sont permis avec tout le monde**, dans les deux sens. Les pages **Appels** et **Écrire** ont la ligne **Nouveau numéro** pour taper un numéro. Un numéro masqué sonne aussi. Si les parents n'ont pas activé le texte libre, les messages tout prêts peuvent être envoyés, à n'importe quel numéro. Un texto qui attend encore un réseau quand le mode est arrêté part quand même ; une réponse qui arrive plus tard de quelqu'un qui n'est pas dans le carnet de contacts n'est pas reçue ;
+- il n'y a **pas d'heures de classe** ;
+- la **radio** peut servir, même si les parents ne l'ont pas autorisée. La tuile **Radio** est sur la première page. La radio n'atteint que d'autres radios MeshCore à portée, pas des téléphones ;
+- l'appareil **économise la batterie** : sans réseau, il en cherche un toutes les 30 minutes pendant 90 secondes, ou à l'intervalle réglé sur la page des parents (**Avancé**), et y reste s'il en trouve un. Le Wi-Fi s'éteint au début.
+
+La page du mode peut être rouverte à tout moment. Elle active et désactive la **radio**, le **réseau mobile** (activé, il est cherché aussitôt), la **recherche automatique** et le **GPS**. Un **SOS** marche comme toujours ; son texto part dès qu'il y a un réseau ; d'ici là, l'appareil peut en chercher un sans pause, ce qui use la batterie.
+
+**Le mode reste activé jusqu'à ce que quelqu'un l'arrête**, même après un arrêt de l'appareil ou une batterie vide. Pour l'arrêter, appuyer deux fois sur la dernière ligne, **Arrêter le mode urgence**. Tout est alors comme les parents l'ont réglé. Un enfant peut contourner les heures de classe avec ce mode ; le journal du système dit quand il a été activé et arrêté. Le mode n'a pas encore été essayé sur l'appareil.
 
 ## La page des parents
 

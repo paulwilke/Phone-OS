@@ -296,6 +296,44 @@ void test_the_radio_starts_only_on_request_and_if_permitted() {
   TEST_ASSERT_FALSE(running.net.takeRadioStartRequest());
 }
 
+// Off and on again before the host has stopped it: it runs on, instead of stopping after "on" was taken.
+void test_a_start_takes_back_a_stop_the_host_has_not_carried_out() {
+  Rig r;
+  r.attachRadio();
+  TEST_ASSERT_TRUE(r.net.requestRadioStop());
+  TEST_ASSERT_TRUE(r.net.requestRadioStart());
+  TEST_ASSERT_FALSE(r.net.takeRadioStopRequest());
+  TEST_ASSERT_FALSE(r.net.takeRadioStartRequest());
+}
+
+// The real modem takes no order while it switches off (the driver finishes what it is doing first).
+void test_a_modem_switched_on_while_it_switches_off_comes_back() {
+  Rig r;
+  r.power.drive(r.modem);
+  r.modem.takeTimeToShutDown(30);
+  const auto pass = [&](uint32_t seconds) {
+    for (uint32_t i = 0; i < seconds; ++i) {
+      r.advance(1);
+      SmsMessage none;
+      r.modem.pollSms(none);
+      r.net.poll();
+    }
+  };
+  TEST_ASSERT_TRUE(r.net.setCellularEnabled(false));
+  pass(5);
+  TEST_ASSERT_FALSE(r.net.cellularEnabled());
+  TEST_ASSERT_FALSE(r.net.registered());
+  TEST_ASSERT_TRUE(r.net.setCellularEnabled(true));
+  TEST_ASSERT_TRUE(r.net.cellularEnabled());
+  pass(30);
+  TEST_ASSERT_TRUE(r.modem.state() == ModemState::Ready);
+  TEST_ASSERT_TRUE(r.net.setCellularEnabled(false));
+  TEST_ASSERT_TRUE(r.net.setCellularEnabled(true));
+  TEST_ASSERT_TRUE(r.net.setCellularEnabled(false));                // the last word counts
+  pass(60);
+  TEST_ASSERT_TRUE(r.modem.state() == ModemState::Off);
+}
+
 void test_a_restart_can_be_requested() {
   Rig r;
   TEST_ASSERT_FALSE(r.net.restartRequested());
@@ -374,6 +412,8 @@ int main() {
   RUN_TEST(test_the_network_label_is_data);
   RUN_TEST(test_the_label_says_connecting_until_the_first_network_since_switching_on);
   RUN_TEST(test_the_radio_starts_only_on_request_and_if_permitted);
+  RUN_TEST(test_a_start_takes_back_a_stop_the_host_has_not_carried_out);
+  RUN_TEST(test_a_modem_switched_on_while_it_switches_off_comes_back);
   RUN_TEST(test_save_mode_switches_the_modem_off_wifi_off_and_refuses_the_opposite);
   RUN_TEST(test_save_mode_with_cellular_off_before_leaves_it_off);
   RUN_TEST(test_a_search_on_demand_ends_after_the_window_without_a_network);

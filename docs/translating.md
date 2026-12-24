@@ -11,6 +11,8 @@ The product's words are in **two files per language**, with English as the refer
 
 A language does not have to be shipped to be used: a catalog with a new code on the card, in `/lang/`, adds a language to the device and to the web page, and the configuration can ask for it (`[interface] language = "xx"`). The words of the page go on the card as `/lang/web/xx.toml`; the page reads them when it is opened, so a change shows after the device has been restarted (as the page asks for after saving the language).
 
+**One word is typed by the reader:** `emergency-mode.word` switches the emergency mode on. It is one word of letters from a to z, without accents and blanks ("urgence", "nouze"), or no key could type it, and at most 16 of them. Instead of a word that is empty, longer or has anything else in it the device shows and takes "emergency". Take at least 5 letters, so that nobody types it by accident; a shipped language must.
+
 ## The limit
 
 **A catalog on the card may be at most 32,768 bytes** (`ConfigLoader::kMaxCatalogBytes`), **each file for itself** (the device's and the page's are not added up); a larger file is skipped with an `OversizedFile` diagnostic. The device must not load unlimited text from the card into a small memory. The limit is the owner's decision ([open-points.md](open-points.md)).

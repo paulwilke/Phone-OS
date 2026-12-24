@@ -1276,6 +1276,19 @@ void test_special_characters_in_password_survive() {
   TEST_ASSERT_EQUAL_STRING("p\\w&test", r.webPassword.c_str());
 }
 
+// D-96: the emergency mode is no setting. Saving the settings while it is on writes neither it nor a permission it gives.
+void test_the_emergency_mode_never_reaches_the_settings() {
+  FakeConfigStore plain, during;
+  Profile p;
+  TEST_ASSERT_TRUE(ConfigWriter(plain).writeSettings(p));
+  p.emergencyMode = true;
+  TEST_ASSERT_TRUE(ConfigWriter(during).writeSettings(p));
+  std::string a, b;
+  TEST_ASSERT_TRUE(plain.read("/config/settings.toml", a, 100000));
+  TEST_ASSERT_TRUE(during.read("/config/settings.toml", b, 100000));
+  TEST_ASSERT_TRUE(!a.empty() && a == b);
+}
+
 int main() {
   UNITY_BEGIN();
 
@@ -1356,5 +1369,6 @@ int main() {
   RUN_TEST(test_file_at_exact_size_limit_is_accepted);
   RUN_TEST(test_special_characters_in_password_survive);
 
+  RUN_TEST(test_the_emergency_mode_never_reaches_the_settings);
   return UNITY_END();
 }

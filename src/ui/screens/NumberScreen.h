@@ -2,9 +2,11 @@
 
 // A number typed in: for the child who has to write to somebody who is in no list — a relative on
 // holiday, a neighbour, the hospital. It is the way to a *message*, and only where the profile lets
-// the child choose any recipient (`Profile::freeText`); it never starts a call. Calls go to the
-// numbers the profile allows (`Profile::mayCall`), and that is a security limit of the parents, not of
-// this page.
+// the child choose any recipient (`Profile::freeText`). Calls go to the numbers the profile allows
+// (`Profile::mayCall`), and that is a security limit of the parents, not of this page.
+//
+// In the emergency mode (D-96) every number may be written to and called. The phone page then opens this page to call
+// (`Session::toCall`), and "Next" is "Call": it dials the number, and the core says why when it refuses.
 //
 // Twelve large keys on the screen, as on every phone, because on the keyboard the digits are on the
 // second layer, two keys each, and nobody reading a number out to a child has the patience for that.

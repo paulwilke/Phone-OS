@@ -46,7 +46,7 @@ void Messaging::configure(const std::vector<std::string>& triggers) {
 // and keeps the device awake until it has left; with cellular switched off it cannot leave and is none.
 bool Messaging::hasWork() { return !outbox_.empty() && power_.isEnabled(PowerDomain::Cellular); }
 
-bool Messaging::radioUsable() { return radio_ != nullptr && profile_.radioAllowed && radio_->ready(); }
+bool Messaging::radioUsable() { return radio_ != nullptr && profile_.radioAvailable() && radio_->ready(); }
 
 uint32_t Messaging::record(MsgSource source, MsgDir dir, const std::string& peer, const std::string& text, bool pending) {
   Message m;
@@ -61,6 +61,7 @@ uint32_t Messaging::record(MsgSource source, MsgDir dir, const std::string& peer
 
 bool Messaging::poll() {
   bool modemActive = false;
+  if (!modem_.sending()) urgentSending_ = false;
   SmsMessage sms;
   while (modem_.pollSms(sms)) {
     modemActive = true;
@@ -79,12 +80,13 @@ void Messaging::handleSms(const SmsMessage& sms) {
   // in the book anyway). The log line stays so that parents can see that something knocked, and it
   // carries the start of the text, so that they can read what the network or the provider sent
   // (a balance, a tariff, a PIN notice); a flood is one line per sender per ten minutes (DropLog.h).
-  if (!profile_.mayReceiveFrom(sms.phone)) {
+  // In the emergency mode anybody may write (D-96), and a stranger's text is only that, never a query.
+  if (!profile_.mayReach(sms.phone)) {
     drops_.smsDropped(sms.phone, sms.body, profile_.contacts.countryCode());
     return;
   }
   // A query is recognised first and never stored as a message.
-  if (command_.handle(sms.phone, sms.body) == SmsCommand::Result::Handled) return;
+  if (profile_.mayReceiveFrom(sms.phone) && command_.handle(sms.phone, sms.body) == SmsCommand::Result::Handled) return;
   record(MsgSource::Sms, MsgDir::In, sms.phone, sms.body);
   // In school time only a parent's message makes itself felt.
   if (profile_.messageVibration && (!school_.active() || profile_.contacts.isAdmin(sms.phone.c_str())))
@@ -97,7 +99,7 @@ void Messaging::handleSms(const SmsMessage& sms) {
 // parents allowed it and somebody switched it on, and then whoever answers counts. The name is the one the
 // radio reports; anybody within range can give any name (docs/core/messaging.md).
 void Messaging::handleRadio() {
-  if (radio_ == nullptr || !profile_.radioAllowed) return;
+  if (radio_ == nullptr || !profile_.radioAvailable()) return;
   RadioMessage msg;
   bool came = false;
   while (radio_->poll(msg)) {
@@ -146,8 +148,11 @@ void Messaging::awaitReport(uint32_t seq) {
 bool Messaging::sendText(const std::string& peer, const std::string& text, bool urgent) {
   // A text the modem would refuse for ever must not sit in the queue keeping the device awake.
   if (peer.empty() || text.empty() || text.size() > kMaxSmsBytes) return false;
+  // Not an emergency's either: its other recipients get theirs, and Emergency says for whom it was not taken.
+  if (!phone::isNumber(peer, profile_.contacts.countryCode())) return false;
 
   if (sendSms(peer, text)) {
+    urgentSending_ = urgentSending_ || urgent;
     record(MsgSource::Sms, MsgDir::Out, peer, text);
     log_.log("Message sent to " + nameOf(peer) + " (SMS): " + text.substr(0, 60));
     return true;
@@ -189,6 +194,7 @@ void Messaging::flushQueue() {
   std::deque<Waiting> kept;
   for (Waiting& w : outbox_) {
     if (sendSms(w.peer, w.text)) {
+      urgentSending_ = urgentSending_ || w.urgent;
       store_.markSent(w.seq, MsgSource::Sms);
       sent = true;
     } else {

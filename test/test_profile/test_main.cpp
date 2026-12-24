@@ -171,6 +171,35 @@ void test_the_log_follows_a_level_that_changes_while_the_core_runs() {
   TEST_ASSERT_FALSE(out.contains("slept"));
 }
 
+// D-96: in the emergency mode every number may be called and may call; who may write does not change.
+void test_in_the_emergency_mode_every_number_may_call_and_be_called() {
+  Profile p = ProfileBuilder().build();
+  TEST_ASSERT_FALSE(p.radioAvailable());
+  p.emergencyMode = true;
+  TEST_ASSERT_TRUE(p.radioAvailable());
+  TEST_ASSERT_FALSE(p.radioAllowed);                       // what the parents set is not touched
+  for (const char* n : {kStranger, "0170 9999999", kParentOne}) {
+    TEST_ASSERT_TRUE_MESSAGE(p.mayCall(n), n);
+    TEST_ASSERT_TRUE_MESSAGE(p.mayReach(n), n);
+  }
+  TEST_ASSERT_FALSE(p.mayCall(""));
+  TEST_ASSERT_FALSE(p.mayCall("Provider"));
+  TEST_ASSERT_TRUE(p.mayReach(""));                        // hidden, or a name: it may come, but there is no way to answer
+  TEST_ASSERT_TRUE(p.mayWriteTo(kStranger));
+  TEST_ASSERT_FALSE(p.mayWriteTo("Provider"));
+  p.freeText = true;
+  TEST_ASSERT_FALSE(p.mayWriteTo("Provider"));            // free text makes no number of a name
+  TEST_ASSERT_TRUE(p.mayWriteTo(kStranger));
+  p.freeText = false;
+  TEST_ASSERT_FALSE(p.freeText);
+  TEST_ASSERT_FALSE(p.mayReceiveFrom(kStranger));          // the rule itself, which holds again afterwards
+  p.emergencyMode = false;
+  TEST_ASSERT_FALSE(p.mayReach(kStranger));
+  TEST_ASSERT_FALSE(p.mayWriteTo(kStranger));
+  TEST_ASSERT_TRUE(p.mayWriteTo(kGrandma));
+  TEST_ASSERT_TRUE(p.mayReceiveFrom(kGrandma));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_defaults_match_the_defaults);
@@ -185,5 +214,6 @@ int main() {
   RUN_TEST(test_the_country_code_of_the_contact_book_is_readable);
   RUN_TEST(test_the_log_applies_the_log_level_of_the_profile_but_never_drops_what_must_stay);
   RUN_TEST(test_the_log_follows_a_level_that_changes_while_the_core_runs);
+  RUN_TEST(test_in_the_emergency_mode_every_number_may_call_and_be_called);
   return UNITY_END();
 }

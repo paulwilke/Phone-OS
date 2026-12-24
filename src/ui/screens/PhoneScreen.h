@@ -1,12 +1,13 @@
 #pragma once
 
-// Whom to call: the one place where a call starts. Choosing a name dials; nothing else on the
-// device does, and a press in a pocket never calls, because the home tile only opens this page.
+// Whom to call: the place where a call starts. Choosing a name dials; nothing else on the
+// device does, except the number page in the emergency mode, and a press in a pocket never calls, because the home tile only opens this page.
 //
 // **Only numbers the child may call are on it** — the whitelist rule is the profile's
 // (`Profile::mayCall`): a contact, or a number a call action reaches — so the page lists exactly
 // those two kinds and nothing is typed here. A call to a number that is not allowed would be
-// refused by the core anyway; the page does not offer it.
+// refused by the core anyway; the page does not offer it. In the emergency mode (D-96) every number may be
+// called: there is then one more row, "New number", which opens the page where a number is typed.
 //
 // The short list is who the parents arranged as call targets, in their order, then "Other", which
 // opens the rest of the contacts, and "Cancel". Without any call target the short list is all the
@@ -40,7 +41,7 @@ protected:
 
 private:
   struct Row {
-    enum class Kind { Contact, Other, Cancel };
+    enum class Kind { Contact, Other, Number, Cancel };
     Kind kind;
     std::string label;
     std::string phone;

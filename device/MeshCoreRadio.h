@@ -5,7 +5,7 @@
 // firmware, and the layer check, never see it.
 //
 // Driven by device/main.cpp (D-62): created when the application asks for the radio, destroyed when the
-// emergency ends. The radio's rail is never switched (D-79): the caller wakes the chip through the Radio power
+// emergency ends or the emergency mode's page switches it off (D-96). The airtime budget outlives the object. The radio's rail is never switched (D-79): the caller wakes the chip through the Radio power
 // domain and chooses the antenna before begin(), calls loop() on every pass of its main loop, and calls end()
 // before it puts the chip back to sleep and destroys the object.
 
