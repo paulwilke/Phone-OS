@@ -99,7 +99,14 @@ void Messaging::handleSms(const SmsMessage& sms) {
 void Messaging::handleRadio() {
   if (radio_ == nullptr || !profile_.radioAllowed) return;
   RadioMessage msg;
-  while (radio_->poll(msg)) record(MsgSource::Radio, MsgDir::In, msg.peer, msg.text);
+  bool came = false;
+  while (radio_->poll(msg)) {
+    record(MsgSource::Radio, MsgDir::In, msg.peer, msg.text);
+    came = true;
+  }
+  // Felt like an SMS (D-95), once for what came together. In school time it stays quiet: a name on the radio proves
+  // nothing, so nobody there counts as a parent.
+  if (came && profile_.messageVibration && !school_.active()) haptic_.play(HapticPattern::Message);
 }
 
 void Messaging::handleSendFailures(bool& activity) {

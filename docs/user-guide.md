@@ -40,7 +40,7 @@ School time is a set of windows (`[[quiet_hours]]` in `settings.toml`: `days`, `
 - the status bar says "School time" and the lock page says "School time until 13:30";
 - the child cannot call: the **Phone** tile says "School time until 13:30" and stays;
 - **every incoming call from a contact is rejected without ringing, parents included.** The child sees "(name) is trying to call", and the call is in the inbox as "Missed call from (name)", so a parent can call back;
-- texts still arrive and are stored; only a text from a parent makes the device vibrate;
+- texts still arrive and are stored; only a text from a parent makes the device vibrate, a radio message does not;
 - **SOS** still works, but needs five taps (below).
 
 Without a known time of day there is no school time: the device has no clock of its own and takes the time from the network. A device that has just started without network does not lock. When no time has come three minutes after the start, date and time can be set by hand: on the **Clock** page with **Set**, and on the **Radio** page while the radio runs. The network's time replaces it as soon as there is one.

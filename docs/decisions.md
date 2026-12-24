@@ -707,8 +707,8 @@ Consequences: `src/app` (Messaging's acceptance rule, the start and stop of the 
 Verified: host-tested: the acceptance rule, the start and stop requests and save mode (`test_emergency_radio`, `test_connectivity`, `test_messaging`, the scenario `radio-emergency`); compiled: the start and stop in `device/main.cpp`; not verified on the device
 
 ## D-63: How the radio's emergency is built (details of D-59, D-61 and D-62 that the agent chose)
-Date: 2026-11-03   Status: open; item (8) changed by D-79: the chip is awake while a radio is attached and asleep otherwise, and its rail is never cut; in (4) the fallback of other texts to the radio superseded by D-93
-Decided by: agent (waiting for the owner's confirmation)
+Date: 2026-11-03   Status: decided; item (8) changed by D-79: the chip is awake while a radio is attached and asleep otherwise, and its rail is never cut; in (4) the fallback of other texts to the radio superseded by D-93; in (9) "no sound or vibration" superseded by D-95
+Decided by: agent (confirmed by owner on 2026-12-24, as far as later entries have not replaced it)
 
 Context: D-62 says the emergency begins when the SOS is used without a mobile network, lasts until the SOS is ended on the device, and brings save mode back. Building it left choices that those decisions do not make and that have reasonable alternatives.
 Options: Each item names the alternative.
@@ -925,8 +925,8 @@ Consequences: `LanguageScreen::onInput`; the reasoning in `LanguageScreen.h` rep
 Verified: host-tested and in the simulator; not verified on the device yet
 
 ## D-82: How the MeshCore adapter is built and set (details of D-59 that the agent chose)
-Date: 2026-11-03   Status: open; item (2) superseded by D-61; numbered D-60 in pull request 89 until 2026-12-21, when main had given D-60 to Czech and Slovak
-Decided by: agent (waiting for the owner's confirmation)
+Date: 2026-11-03   Status: decided, except item (5), which was not put to the owner; item (2) superseded by D-61; numbered D-60 in pull request 89 until 2026-12-21, when main had given D-60 to Czech and Slovak
+Decided by: agent (confirmed by owner on 2026-12-24)
 
 Context: D-59 fixed MeshCore as it is, fetched at build time, one adapter, a chat node. Building it left choices that D-59 does not make and that have a reasonable alternative.
 Options: See the decision; each item names the alternative.
@@ -1083,3 +1083,14 @@ Decision: (1) "Radio off" stops the radio without a restart, is not offered duri
 Reason: Each keeps a promise already made with the least change.
 Consequences: Each start of the radio leaves about 5 KB of memory until the next restart (open point 9), which the restart of the radio page used to give back. The queue is still in memory: a restart from another page, or an empty battery, loses what waits. `RadioScreen`, `Messaging`, `Emergency`, `SchoolTime`, `AppCore::switchRadioOff`; the words `radio.stop` and `sos.failed-detail`; also in `device/MeshCoreRadio.cpp`: a contact heard before the time was known shows no age instead of seven years.
 Verified: host-tested (`test_screen_radio`, `test_messaging`, `test_emergency`, `test_school_time`); compiled (`device/`); not verified on the device
+
+## D-95: A radio message vibrates like an SMS
+Date: 2026-12-24   Status: decided; the rule for school time and the pattern open
+Decided by: owner (2026-12-24, confirming D-63 and D-82: yes, with a vibration); agent (the pattern, the setting, school time)
+
+Context: D-63 (9) left a radio message without a sound or vibration. A child with the phone in the pocket would not notice an answer, in an emergency least of all.
+Options: Silent as before. A vibration of its own. The vibration of an SMS. In school time: always, never, or only for a parent as with an SMS.
+Decision: The pattern of an SMS, under the same setting (`message_vibration`), once for what came together. Never in school time; an SOS in school time lifts that. No sound.
+Reason: The owner's for the vibration. The same pattern, because it says the same thing: read your messages. In school time only a parent's SMS vibrates, and on the radio nobody can prove to be a parent.
+Consequences: `Messaging::handleRadio`; whoever is in range can make the device vibrate while the radio runs, as whoever knows the number of a contact can with an SMS. [messaging.md](core/messaging.md), the help text of the setting, the guides.
+Verified: host-tested (`test_messaging`); not verified on the device
