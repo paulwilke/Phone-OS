@@ -40,6 +40,7 @@
 #include <vector>
 
 #include <drivers/AtParser.h>
+#include <drivers/SmsPdu.h>
 #include <hal/Clock.h>
 #include <hal/Modem.h>
 
@@ -76,6 +77,9 @@ public:
 
   bool sendSms(const std::string& phone, const std::string& body) override {
     if (!canSend() || !at::isValidDialString(phone.c_str()) || body.empty() || body.size() > kMaxSmsBytes) return false;
+    sms::Coding coding;
+    std::vector<sms::Part> parts;
+    if (!sms::encode(phone, body, 1, coding, parts)) return false;   // more than 20 digits, bad UTF-8
     if (sendSeconds_ > 0) outbox_.push_back({{phone, body}, clock_.uptimeMillis() + sendSeconds_ * 1000ull});
     else sent_.push_back({phone, body});
     if (failingSms_ > 0) {

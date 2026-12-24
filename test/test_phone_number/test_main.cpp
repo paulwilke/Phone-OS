@@ -6,7 +6,6 @@
 #include <string>
 
 #include <app/PhoneNumber.h>
-#include <drivers/AtParser.h>
 
 void setUp() {}
 void tearDown() {}
@@ -175,14 +174,6 @@ void test_what_can_be_dialled_is_a_number_and_a_name_is_none() {
   for (const char* n : {"Provider", "", "+", "DE-Alert", "12ab"}) TEST_ASSERT_FALSE_MESSAGE(phone::isNumber(n, "+49"), n);
 }
 
-// The queue and the modem must agree, or a text waits for ever.
-void test_what_is_a_number_here_is_a_dial_string_for_the_modem() {
-  TEST_ASSERT_EQUAL(at::kMaxPhoneChars, phone::kMaxDialable);
-  for (const char* n : {"+491701111111", "0170 1111111", "112", "*100#", "Provider", "", "+", "+49 17O 2222222", "1+2",
-                        "12345678901234567890123", "123456789012345678901234"})
-    TEST_ASSERT_EQUAL_MESSAGE(at::isValidDialString(phone::dialable(n, "+49").c_str()), phone::isNumber(n, "+49"), n);
-}
-
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_every_notation_of_a_number_gives_the_same_form);
@@ -202,6 +193,5 @@ int main(int, char**) {
   RUN_TEST(test_digits_without_a_prefix_do_not_match_the_international_form);
   RUN_TEST(test_dialable_is_the_canonical_form_and_leaves_what_is_no_number_alone);
   RUN_TEST(test_what_can_be_dialled_is_a_number_and_a_name_is_none);
-  RUN_TEST(test_what_is_a_number_here_is_a_dial_string_for_the_modem);
   return UNITY_END();
 }

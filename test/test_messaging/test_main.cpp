@@ -58,7 +58,7 @@ void test_a_text_to_what_is_no_number_is_refused_and_never_waits() {
   Rig r;
   r.networkLost();
   for (const bool urgent : {false, true})
-    for (const char* peer : {"Provider", "+49 17O 2222222", "012345678901234567890123"}) {
+    for (const char* peer : {"Provider", "+49 17O 2222222", "+491702222222491702222222"}) {
       TEST_ASSERT_FALSE_MESSAGE(r.messaging.sendText(peer, "ok", urgent), peer);
     }
   TEST_ASSERT_EQUAL(0, r.messaging.pending());
