@@ -93,7 +93,7 @@ The tile **Books** exists only with `[reader] enabled` (tab **Basics**, "Book re
 *After the restart* wait until the device has the network again (the time comes from the network; without it there is no school time). Unlock.
 *Must happen:*
 - The status bar at the top says "School time".
-- Tile **Phone**: the notice "School time until <time>", and no list opens.
+- Tile **Phone**: the notice "School time until <time>", and no list opens. If 112 is entered, the list does open: choose the **parent**, the same notice appears and nothing is dialled. **Do not choose 112.**
 - Call the device from the parent's phone: it **does not ring**; the device shows "<parent> is trying to call", and **Inbox** has "Missed call from <parent>".
 - Tile **SOS**: "School time until <time>. The device is locked." and "A real emergency? Tap 5 times, each within 10 s of the last." **Do not tap.** Press Back.
 - Tile **Recorder** (when it is switched on), "Record a minute": "Not during school time."

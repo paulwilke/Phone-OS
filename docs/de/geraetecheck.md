@@ -93,7 +93,7 @@ Die Kachel **Bücher** gibt es nur mit `[reader] enabled` (Reiter **Allgemein**,
 *Nach dem Neustart* warten, bis das Gerät wieder Netz hat (die Uhrzeit kommt aus dem Netz; ohne sie gibt es keine Schulzeit). Entsperren.
 *Muss passieren:*
 - Die Statusleiste oben sagt "Schulzeit".
-- Kachel **Telefon**: der Hinweis "Schulzeit bis <Uhrzeit>", und keine Liste öffnet sich.
+- Kachel **Telefon**: der Hinweis "Schulzeit bis <Uhrzeit>", und keine Liste öffnet sich. Ist die 112 eingetragen, öffnet sich die Liste: Den **Elternteil** wählen, derselbe Hinweis erscheint, und nichts wird gewählt. **Nicht die 112 wählen.**
 - Das Gerät vom Telefon des Elternteils anrufen: Es **klingelt nicht**; das Gerät zeigt "<Elternteil> will anrufen", und im **Eingang** steht "Verpasster Anruf von <Elternteil>".
 - Kachel **SOS**: "Schulzeit bis <Uhrzeit>. Das Gerät ist gesperrt." und "Echter Notfall? 5 Mal tippen, jedes Mal höchstens 10 s nach dem letzten." **Nicht tippen.** Zurück drücken.
 - Kachel **Diktat** (wenn eingeschaltet), "Eine Minute aufnehmen": "Nicht während der Schulzeit."

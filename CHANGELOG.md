@@ -8,7 +8,7 @@ Four small corrections to 4.4.0 (D-98). Host-tested and compiled; not verified o
 
 - **An answer goes to who wrote the message on show.** A text that arrived while another one was open took its place, and **Reply** went to the new sender.
 - **An SOS always finds a place among the waiting texts.** Eight texts of the child waiting for a network kept the text of an SOS out. It has places of its own now and leaves first.
-- **112 can be called in school time too**, when the parents have entered it as a contact. Every other call stays refused in school time. **Without that contact 112 cannot be called at all**, as before: only entered numbers are called. Please enter it, and never call it to try.
+- **112 can be called in school time too**, when the parents have entered it as a contact (or as a call button). Every other call stays refused in school time. **If it is not entered, 112 cannot be called at all**, as before: only entered numbers are called. Please enter it, and never call it to try.
 - **The modem no longer stays dead** when it is switched off while it starts (this happened only with the emergency radio on).
 - **Leave the emergency radio off** (**Basics**, `[features] radio`, off by default). With it on, known faults remain: "Radio off (restart)" loses an SOS text that waits for a network, a text can reach a radio contact instead of the parent, and an SOS ended too early can leave the mobile network off.
 

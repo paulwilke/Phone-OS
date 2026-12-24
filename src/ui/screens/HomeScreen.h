@@ -27,7 +27,7 @@
 // Back locks the device: without it the child could not lock it before it goes into the pocket.
 //
 // School time: the phone tile does not open the phone page; it says "School time until 15:00" and
-// stays on the home screen. Everything else opens as usual, SOS with its warning.
+// stays on the home screen, unless 112 is among those to call (D-98). Everything else opens as usual, SOS with its warning.
 
 #include <vector>
 

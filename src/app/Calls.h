@@ -5,8 +5,8 @@
 //
 // **Dialling** is allowed only outside school time, to an allowed number (the contact book or a
 // call action), with cellular switched on and the device registered. Each refusal is a notice
-// saying which. **The one exception is 112** (D-98): when the parents have it in the contact book, it is dialled in
-// school time too. It lifts nothing: every other call stays refused.
+// saying which. **The one exception is 112** (D-98): when the parents have it in the contact book or as a call
+// target, it is dialled in school time too. It lifts nothing: every other call stays refused.
 //
 // **Only the contact book may call the child** (Profile::mayReceiveFrom). A call from any other
 // number, or with no number, is hung up at once: no ring, no vibration, no notice, no history
