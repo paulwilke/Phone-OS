@@ -317,6 +317,11 @@ void test_a_radio_contact_gets_the_message_over_the_radio() {
   TEST_ASSERT_EQUAL(1, page.rig.radio.sent().size());
   TEST_ASSERT_EQUAL_STRING("Hello", page.rig.radio.sent()[0].text.c_str());
   TEST_ASSERT_EQUAL(0, page.rig.modem.sent().size());
+  // Back to the page the message was written from, not to the start (D-89), and with nobody chosen any more.
+  TEST_ASSERT_EQUAL(1, page.rig.nav.calls.size());
+  TEST_ASSERT_EQUAL_STRING("back", page.rig.nav.last().c_str());
+  TEST_ASSERT_EQUAL_STRING("", page.rig.session.recipient.c_str());
+  TEST_ASSERT_FALSE(page.rig.session.viaRadio);
   // A radio contact has no number to choose another from: a tap on the name does nothing.
   Page again(ProfileBuilder().freeText(true).radio(true).build());
   again.rig.session.recipient = "Node One";

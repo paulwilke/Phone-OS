@@ -181,10 +181,13 @@ bool ComposeScreen::send(const std::string& body) {
   if (session().recipient.empty() || body.empty()) return false;
   const bool sent = session().viaRadio ? app().sendRadio(session().recipient, body) : app().send(session().recipient, body);
   if (!sent) return false;   // the core said why (a full queue); the text stays
+  const bool radio = session().viaRadio;
   text_.clear();
   session().clear();
-  // Back to the start, not to the list the child came from.
-  nav().home();
+  // A radio message goes back to the page it was written from (the radio page or the messages), because a
+  // conversation goes on there (D-89). Every other message goes back to the start.
+  if (radio) nav().back();
+  else nav().home();
   return true;
 }
 
