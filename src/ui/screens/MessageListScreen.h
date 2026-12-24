@@ -23,6 +23,9 @@
 // is offered for an entry of the device about a number the child may call (a missed call). Neither
 // is offered for anything else.
 //
+// **The open message stays the open one** when another arrives: it is held by its number (`Message::seq`), not by its
+// row, so that Reply, Call back and Delete always mean what is on show (D-98).
+//
 // Opening a message marks the history read (the store has one mark, "everything up to here").
 // The letters O (the other list) and X (delete) are shortcuts on the keyboard, written in the hints.
 
@@ -64,6 +67,7 @@ private:
   int rowHeight() const;
   size_t rowsOnShow(const Rect& area);
   void clampSelection();
+  bool followOpen();
   void open();
   void remove();
 
@@ -71,6 +75,7 @@ private:
   Mode before_ = Mode::List;  // where "Keep" returns to
   bool sent_ = false;
   size_t selection_ = 0;
+  uint32_t open_ = 0;         // the number of the message that is open or asked about, outside the list
   size_t first_ = 0;
   TextBlock text_;
   // The words `text_` holds: asked again at every frame, because the language may have changed since

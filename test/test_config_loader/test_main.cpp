@@ -400,6 +400,15 @@ void test_contacts_are_loaded_with_roles() {
   TEST_ASSERT_EQUAL_STRING("Grandma", r.profile.contacts.displayName("+493012345678"));
 }
 
+void test_112_is_a_contact_like_any_other() {
+  FakeConfigStore store;
+  store.put("/config/contacts.toml", "[[contact]]\nname = \"Emergency call\"\nnumber = \"112\"\n");
+  auto r = loadWith(store);
+  TEST_ASSERT_EQUAL(1, (int)r.profile.contacts.count());
+  TEST_ASSERT_TRUE(r.profile.mayCall("112"));
+  TEST_ASSERT_FALSE(hasDiag(r.diagnostics, Diagnostic::Code::ContactNoNumber));
+}
+
 void test_contact_without_number_is_skipped_with_diagnostic() {
   FakeConfigStore store;
   store.put("/config/contacts.toml",
@@ -1303,6 +1312,7 @@ int main() {
   RUN_TEST(test_the_file_the_page_once_wrote_has_exactly_one_complaint);
   RUN_TEST(test_a_string_for_the_trigger_word_list_is_a_wrong_type);
   RUN_TEST(test_contacts_are_loaded_with_roles);
+  RUN_TEST(test_112_is_a_contact_like_any_other);
   RUN_TEST(test_contact_without_number_is_skipped_with_diagnostic);
   RUN_TEST(test_unknown_contact_role_is_reported_and_treated_as_family);
   RUN_TEST(test_secrets_are_loaded);

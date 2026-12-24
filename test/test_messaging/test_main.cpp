@@ -455,6 +455,28 @@ void test_a_queued_message_goes_out_by_radio() {
   TEST_ASSERT_TRUE(r.at(0).delivery == MsgDelivery::Confirmed);
 }
 
+void test_an_emergency_text_has_places_of_its_own_and_leaves_first() {
+  Rig r;
+  r.networkLost();
+  for (size_t i = 0; i < Messaging::kOutboxSize; ++i) TEST_ASSERT_TRUE(r.messaging.sendText(kParentTwo, "x"));
+  TEST_ASSERT_FALSE(r.messaging.sendText(kParentTwo, "one more"));
+  TEST_ASSERT_FALSE(r.messaging.sendText(kParentTwo, "the reply to a query", true));
+  TEST_ASSERT_TRUE(r.messaging.sendText(kParentOne, "Emergency 1", true, true));
+  TEST_ASSERT_TRUE(r.messaging.sendText(kParentTwo, "Emergency 2", true, true));
+  r.networkBack();
+  r.messaging.poll();
+  TEST_ASSERT_GREATER_OR_EQUAL(2, r.modem.sent().size());
+  TEST_ASSERT_EQUAL_STRING("Emergency 1", r.modem.sent()[0].body.c_str());
+  TEST_ASSERT_EQUAL_STRING("Emergency 2", r.modem.sent()[1].body.c_str());
+}
+
+void test_the_places_for_an_emergency_are_bounded_too() {
+  Rig r;
+  r.networkLost();
+  for (size_t i = 0; i < Messaging::kOutboxSize + Messaging::kUrgentPlaces; ++i) TEST_ASSERT_TRUE(r.messaging.sendText(kParentOne, "x", true, true));
+  TEST_ASSERT_FALSE(r.messaging.sendText(kParentOne, "x", true, true));
+}
+
 void test_the_queue_is_bounded() {
   Rig r;
   r.networkLost();
@@ -944,6 +966,8 @@ int main() {
   RUN_TEST(test_a_cellular_only_text_never_takes_the_radio_and_waits_for_the_network);
   RUN_TEST(test_a_text_that_cannot_leave_is_no_work);
   RUN_TEST(test_the_queue_is_bounded);
+  RUN_TEST(test_an_emergency_text_has_places_of_its_own_and_leaves_first);
+  RUN_TEST(test_the_places_for_an_emergency_are_bounded_too);
   RUN_TEST(test_the_queue_goes_out_in_order_and_keeps_what_cannot_leave_yet);
   RUN_TEST(test_a_message_without_any_path_does_not_keep_the_modem_awake);
   RUN_TEST(test_a_message_with_a_path_is_pending_work);

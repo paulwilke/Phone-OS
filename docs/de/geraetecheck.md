@@ -1,6 +1,6 @@
 # Der Gerätecheck
 
-Ein Durchgang am Schreibtisch, in dieser Reihenfolge, der zeigt, dass alles, worauf sich eine Familie verlässt, auf dem Gerät noch funktioniert: bevor das Telefon dem Kind gegeben wird, und nach einem Update. Er ist für die Firmware 4.4.0 geschrieben. Die Schritte brauchen etwa 20 Minuten, die freiwilligen etwa 10 mehr, das Lesen des Protokolls am Kabel (Block B) noch 5. Das ist die deutsche Fassung; maßgeblich ist die englische, [testing/device-check.md](../testing/device-check.md) (bei einem Unterschied gilt sie). Der längere Abnahmetest mit einer Spalte für Datum und Ergebnis ist [abnahmetest.md](abnahmetest.md).
+Ein Durchgang am Schreibtisch, in dieser Reihenfolge, der zeigt, dass alles, worauf sich eine Familie verlässt, auf dem Gerät noch funktioniert: bevor das Telefon dem Kind gegeben wird, und nach einem Update. Er ist für die Firmware 4.4.1 geschrieben. Die Schritte brauchen etwa 20 Minuten, die freiwilligen etwa 10 mehr, das Lesen des Protokolls am Kabel (Block B) noch 5. Das ist die deutsche Fassung; maßgeblich ist die englische, [testing/device-check.md](../testing/device-check.md) (bei einem Unterschied gilt sie). Der längere Abnahmetest mit einer Spalte für Datum und Ergebnis ist [abnahmetest.md](abnahmetest.md).
 
 Jeder zitierte Bildschirmtext steht so in den deutschen Katalogen (`lang/de.toml`, `lang/web/de.toml`): Das Gerät ist hier auf Deutsch gestellt. Die Zeilen des Protokolls sind immer englisch und stehen so in `src/` oder `device/`.
 
@@ -21,8 +21,8 @@ So wird das Gerät bedient: **zweimal ↵** entsperrt ("Zum Entsperren zweimal �
 ### 1. Start und Version
 
 *Tun:* das Gerät mit dem kleinen Schalter rechts am Gehäuse einschalten.
-*Muss passieren:* Das Startbild sagt "Phone OS", "T-Deck Pro MAX" und "Version 4.4.0". Danach zeigt der Sperrbildschirm den Namen des Netzes und nach etwa einer Minute "Verbunden" (nicht "Nicht verbunden").
-*Dann:* entsperren, zweite Seite, Kachel **Status**. Die Seite sagt "Firmware: 4.4.0", "Kind: Alex" (der Name Ihres Kindes), "Kontakte: <n>" (so viele, wie Sie eingetragen haben) und "Abfragen: im Verlauf" (oder was Sie gewählt haben). Es darf **keine** Zeile "Konfiguration: 1 Problem" (oder "Probleme") dastehen: Sie hieße, dass die Karte nicht so gelesen wurde, wie sie beschrieben ist. Auf dieser Seite nicht ↵ drücken: Das schaltet die Sichtbarkeit der Abfragen weiter.
+*Muss passieren:* Das Startbild sagt "Phone OS", "T-Deck Pro MAX" und "Version 4.4.1". Danach zeigt der Sperrbildschirm den Namen des Netzes und nach etwa einer Minute "Verbunden" (nicht "Nicht verbunden").
+*Dann:* entsperren, zweite Seite, Kachel **Status**. Die Seite sagt "Firmware: 4.4.1", "Kind: Alex" (der Name Ihres Kindes), "Kontakte: <n>" (so viele, wie Sie eingetragen haben) und "Abfragen: im Verlauf" (oder was Sie gewählt haben). Es darf **keine** Zeile "Konfiguration: 1 Problem" (oder "Probleme") dastehen: Sie hieße, dass die Karte nicht so gelesen wurde, wie sie beschrieben ist. Auf dieser Seite nicht ↵ drücken: Das schaltet die Sichtbarkeit der Abfragen weiter.
 
 ### 2. Sprache
 
@@ -80,7 +80,7 @@ Die Kachel **Bücher** gibt es nur mit `[reader] enabled` (Reiter **Allgemein**,
 
 *Tun:* zweite Seite, Kachel **WLAN**, **Zugangspunkt** wählen. Die Seite zeigt "Netz: ...", "Passwort: ..." und "Seite: http://...". Mit dem Telefon des Elternteils oder einem Computer in dieses Netz gehen (es hat kein Internet; das ist richtig), die angezeigte Adresse öffnen und mit dem Web-Passwort anmelden.
 *Muss passieren:*
-- Reiter **Status**: "Firmware" 4.4.0. **WLAN eingeschaltet lassen** startet die zehn Minuten neu, nach denen sich das WLAN selbst ausschaltet.
+- Reiter **Status**: "Firmware" 4.4.1. **WLAN eingeschaltet lassen** startet die zehn Minuten neu, nach denen sich das WLAN selbst ausschaltet.
 - Reiter **Kontakte**: Das Telefon des Elternteils hat die Rolle **Elternteil** und das Häkchen **SOS**.
 - Reiter **Protokoll**: die neuesten Zeilen, darunter die Anrufe und Texte aus den Schritten 3 und 4.
 - Die Auswahl **Sprache** der Seite schaltet ihre Wörter um.
@@ -131,7 +131,7 @@ Die Datei enthält Telefonnummern und Teile von Texten: außerhalb des Repositor
 | `Boot: started after ...` | warum das Gerät gestartet ist (D-76); **nie** "after a crash of the firmware" oder "after the watchdog" |
 | `Board: expander answers, started` | der Port-Expander hat beim ersten Versuch geantwortet (D-75); "answers at the second try" funktioniert, kommt aber in die Notizen (offener Punkt 50); "silent at two tries" ist ein Fehler |
 | `Radio: asleep, its supply stays on` | der Funkchip schläft und behält seine Versorgung (D-79, offener Punkt 51); **nie** "Radio: the chip did not go to sleep" |
-| `Boot: the runtime runs, firmware 4.4.0` | die Version |
+| `Boot: the runtime runs, firmware 4.4.1` | die Version |
 | `Cellular: network <Name>`, dann `Cellular: IMS registered`, dann `Modem sleeps` | das Netz, Anrufe bereit, das Modem schläft (offener Punkt 37) |
 
 *Muss je einmal da sein,* aus den Schritten: `Call rejected in quiet hours: <Elternteil>` (Schritt 9); `WEB: /config/settings.toml written (<n> bytes)` zweimal (Schritte 8 und 10); `WEB: restart requested` (Schritt 8); mit Schritt 6 `Recorder: recording ...`, `Recorder: ... ended after <n> s: saved` und `Recorder: deleted ...`; mit Schritt 5b `SOS ping (pickup) started to <Elternteil>` und `SOS ping sent`.

@@ -54,6 +54,21 @@ void MessageListScreen::clampSelection() {
   if (first_ > selection_) first_ = selection_;
 }
 
+// A message that arrives pushes the rows down, and what is open must not become another one under the reader's eyes.
+// False when the open message is gone (a full history drops its oldest): the list is on show again then.
+bool MessageListScreen::followOpen() {
+  if (mode_ == Mode::List) return true;
+  const std::vector<const Message*> list = visible();
+  for (size_t i = 0; i < list.size(); ++i)
+    if (list[i]->seq == open_) {
+      selection_ = i;
+      return true;
+    }
+  mode_ = Mode::List;
+  clampSelection();
+  return false;
+}
+
 MessageListScreen::Reply MessageListScreen::replyFor(const Message& m) const {
   if (m.dir != MsgDir::In || m.peer[0] == '\0') return Reply::None;
   const Profile& profile = context().app.profile();
@@ -136,8 +151,8 @@ void MessageListScreen::draw(Display& display, const Rect& area) {
   const Font& small = font(FontSize::Small);
   const Font& body_ = font(FontSize::Text);
   const std::vector<const Message*> list = visible();
+  followOpen();
   clampSelection();
-  if (mode_ != Mode::List && selected() == nullptr) mode_ = Mode::List;
 
   if (mode_ == Mode::Delete) {
     const std::string title = t().get("messages.delete-title");
@@ -237,6 +252,7 @@ void MessageListScreen::open() {
   const Message* m = selected();
   if (!m) return;
   mode_ = Mode::Message;
+  open_ = m->seq;
   app().markAllRead();
   worded_ = body(*m);
   text_.setText(worded_);
@@ -259,6 +275,7 @@ std::vector<Rect> MessageListScreen::targets(const Rect& area) {
 }
 
 bool MessageListScreen::onInput(const Input& input, const Rect& area) {
+  if (!followOpen()) return true;   // the key meant a message that is gone: it does nothing to another one
   const std::vector<const Message*> list = visible();
   const bool hasX = input.kind == Input::Kind::Text && (input.character == 'x' || input.character == 'X');
   const bool hasO = input.kind == Input::Kind::Text && (input.character == 'o' || input.character == 'O');
@@ -277,6 +294,7 @@ bool MessageListScreen::onInput(const Input& input, const Rect& area) {
 
   if (hasX && !list.empty()) {
     before_ = mode_;
+    open_ = selected()->seq;
     mode_ = Mode::Delete;
     return true;
   }

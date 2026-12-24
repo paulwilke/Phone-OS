@@ -1,5 +1,6 @@
 #include "Messaging.h"
 
+#include <algorithm>
 #include <cstdio>
 
 #include "PhoneNumber.h"
@@ -164,7 +165,7 @@ void Messaging::awaitReport(uint32_t seq) {
   awaiting_.push_back(seq);
 }
 
-bool Messaging::sendText(const std::string& peer, const std::string& text, bool cellularOnly) {
+bool Messaging::sendText(const std::string& peer, const std::string& text, bool cellularOnly, bool urgent) {
   // A text the modem would refuse for ever must not sit in the queue keeping the device awake.
   if (peer.empty() || text.empty() || text.size() > kMaxSmsBytes) return false;
 
@@ -180,12 +181,15 @@ bool Messaging::sendText(const std::string& peer, const std::string& text, bool 
   }
 
   // No path: wait until one comes back.
-  if (outbox_.size() >= kOutboxSize) {
+  if (outbox_.size() >= kOutboxSize + (urgent ? kUrgentPlaces : 0)) {
     notices_.set(NoticeKind::QueueFull);
     return false;
   }
   const uint32_t seq = record(MsgSource::Sms, MsgDir::Out, peer, text, true);
-  outbox_.push_back({peer, text, seq, cellularOnly});
+  // An emergency goes before what the child wrote, behind an earlier emergency.
+  auto place = outbox_.end();
+  if (urgent) place = std::find_if(outbox_.begin(), outbox_.end(), [](const Waiting& w) { return !w.urgent; });
+  outbox_.insert(place, {peer, text, seq, cellularOnly, urgent});
   log_.log("Message waiting: no network and no radio, queued");
   notices_.set(NoticeKind::MessageWaiting);
   return true;

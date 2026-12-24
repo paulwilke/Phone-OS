@@ -6,7 +6,7 @@ Code: `src/ui/screens/HomeScreen.{h,cpp}`; tests in `test/test_screen_home/`. A 
 
 | Page | Tile | Label key | Exists when | Select does |
 |---|---|---|---|---|
-| 1 | phone | `home.phone` | there is somebody to call: a contact or a call target | school time: says "School time until 15:00" and stays; otherwise opens the phone page. It dials nothing: the child chooses whom first |
+| 1 | phone | `home.phone` | there is somebody to call: a contact or a call target | school time: says "School time until 15:00" and stays, unless 112 is among those to call; otherwise opens the phone page. It dials nothing: the child chooses whom first |
 | 1 | text | `home.text` | the same | opens the recipient page |
 | 1 | SOS | `home.sos` | `Profile::sosRecipient` is not empty | `beginSos()`, then the SOS page. In school time the core opens its warning instead of the choice |
 | 1 | inbox | `home.inbox` | always | opens the messages |

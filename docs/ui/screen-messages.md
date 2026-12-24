@@ -20,6 +20,8 @@ Code: `src/ui/screens/MessageListScreen.{h,cpp}`; tests in `test/test_screen_mes
 
 **Delete** asks first. Keep returns to where it came from; deleting returns to the list and keeps the selection inside it. The history is a record, not the queue: deleting a message that still waits to be sent does not cancel its sending (the core's rule, pinned here too).
 
+**A message that arrives while one is open does not replace it**: the open message is held by its number, not by its row, so Reply, Call back and Delete mean what is on show ([D-98](../decisions.md)). When a full history drops the open message, the list is on show again and the key pressed next does nothing.
+
 Opening a message marks the history read (the store has one mark, "everything up to here"). The page opens on the inbox each time. The letters `O` and `X` are keyboard shortcuts, written in the hints.
 
 Received text outside the character set (an emoji, another alphabet) is drawn as the font's box, one for each, as [i18n.md](../core/i18n.md) says; the characters around it are as they were. A message in each language is tested with its accents, the ligatures and the euro sign.

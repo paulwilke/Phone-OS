@@ -68,6 +68,28 @@ void test_dialling_is_refused_in_school_time() {
   TEST_ASSERT_TRUE(r.calls.refuseInSchoolTime());                  // the same question for anything else the child starts
 }
 
+void test_112_in_the_contact_book_is_dialled_in_school_time_and_lifts_nothing() {
+  Rig r(ProfileBuilder().schoolTime("tue", "14:00", "15:00").contact("1 1 2", "Emergency call", false).build());
+  TEST_ASSERT_FALSE(r.calls.refusePhonePageInSchoolTime());
+  TEST_ASSERT_TRUE(r.calls.call("112"));
+  TEST_ASSERT_EQUAL_STRING("112", r.modem.callPhone().c_str());
+  r.calls.hangup();
+  r.poll();
+  TEST_ASSERT_FALSE(r.calls.call(kParentOne));                     // everybody else stays refused
+  TEST_ASSERT_TRUE(r.noticeIs(NoticeKind::SchoolTimeUntil));
+  TEST_ASSERT_TRUE(r.calls.refuseInSchoolTime());
+}
+
+void test_112_that_the_parents_did_not_enter_is_not_dialled() {
+  Rig r(inSchool());
+  TEST_ASSERT_TRUE(r.calls.refusePhonePageInSchoolTime());
+  TEST_ASSERT_FALSE(r.calls.call("112"));
+  Rig q;
+  TEST_ASSERT_FALSE(q.calls.call("112"));
+  TEST_ASSERT_TRUE(q.noticeIs(NoticeKind::CallNotAllowed));
+  TEST_ASSERT_EQUAL_STRING("", q.modem.callPhone().c_str());
+}
+
 void test_a_switched_off_window_does_not_stop_dialling_or_ringing() {
   Rig r(inSwitchedOffSchool());
   TEST_ASSERT_FALSE(r.calls.refuseInSchoolTime());
@@ -764,6 +786,8 @@ int main() {
   RUN_TEST(test_only_allowed_numbers_are_dialled);
   RUN_TEST(test_a_number_in_another_spelling_and_a_listed_non_parent_may_be_called);
   RUN_TEST(test_dialling_is_refused_in_school_time);
+  RUN_TEST(test_112_in_the_contact_book_is_dialled_in_school_time_and_lifts_nothing);
+  RUN_TEST(test_112_that_the_parents_did_not_enter_is_not_dialled);
   RUN_TEST(test_a_switched_off_window_does_not_stop_dialling_or_ringing);
   RUN_TEST(test_dialling_works_outside_school_time);
   RUN_TEST(test_dialling_is_refused_with_cellular_off);

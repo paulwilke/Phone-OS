@@ -116,4 +116,6 @@ std::string dialable(const std::string& input, const char* countryCode) {
   return c.empty() ? input : c;
 }
 
+bool isEmergencyNumber(const char* input) { return same(input, kEmergencyNumber, kDefaultCountryCode); }
+
 }  // namespace phone
